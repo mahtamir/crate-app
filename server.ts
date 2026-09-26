@@ -137,10 +137,19 @@ async function startServer() {
       console.log(`   library growth: ${growth.skipped ?? `+${growth.added} new (${growth.tracksSeen} seen from ${growth.artistsScanned} artists, ${growth.alreadyStored} already stored, ${growth.withoutData} without data)`}`);
       for (const err of growth.errors) console.log(`   growth error: ${err}`);
 
-      const matches = findMatches(seed, sortBy, minScore);
+      // The match-score floor exists to hide weak matches, not to hide the search entirely: on a
+      // young or thin part of the library (e.g. right after this artist's first-ever search), even
+      // the loose floor can have nothing above it yet. Fall back to the best available candidates in
+      // the BPM window rather than showing nothing, and say plainly that they're below the usual bar.
+      let matches = findMatches(seed, sortBy, minScore);
+      let belowUsualBar = false;
+      if (matches.length === 0) {
+        matches = findMatches(seed, sortBy, 0);
+        belowUsualBar = matches.length > 0;
+      }
       const librarySize = db.countTracks();
       console.log(`   seed: ${seed.artist} - ${seed.title} | ${seed.bpm} BPM | key ${toCamelot(seed.pitch, seed.mode) ?? "unknown"} | energy ${seed.energy ?? "unknown"} | source ${seed.source}`);
-      console.log(`   ${matches.length} matches (min score ${minScore}${looseMatches ? ", loose" : ""}) from a library of ${librarySize} tracks`);
+      console.log(`   ${matches.length} matches (min score ${minScore}${looseMatches ? ", loose" : ""}${belowUsualBar ? ", fell back below floor" : ""}) from a library of ${librarySize} tracks`);
 
       const [seedTrackRow, ...matchRows] = await Promise.all([seed, ...matches.map((m) => m.track)].map(withPlayback));
 
@@ -207,10 +216,12 @@ async function startServer() {
         library_size: librarySize,
         message: results.length === 0
           ? `Analyzed "${seed.artist} - ${seed.title}" (${Math.round(seed.bpm)} BPM), but nothing in the library (${librarySize} tracks) is within mixing range yet. The library grows with every search.`
-          : undefined,
+          : belowUsualBar
+            ? `These are the closest tracks found for "${seed.artist} - ${seed.title}" - weaker than the usual ${minScore}+ match quality, since the library around this artist is still small. Search it again later as the library grows.`
+            : undefined,
         analysis_attempts: outcome.attempts,
         library_growth: growth,
-        filters_applied: { followers: followerFilter, sort: sortBy, loose_matches: looseMatches, min_match_score: minScore },
+        filters_applied: { followers: followerFilter, sort: sortBy, loose_matches: looseMatches, min_match_score: belowUsualBar ? 0 : minScore },
       });
     } catch (error: any) {
       console.error("Search error:", error);
