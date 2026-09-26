@@ -23,8 +23,11 @@ export interface TransitionPreviewOptions {
 
 export interface SmartAuditionOptions {
   dropStart?: number;
-  /** phase is null when the audio couldn't be analyzed, so no section can be named */
-  onProgress?: (phase: AuditionPhase | null, progress: number) => void;
+  /** phase is null when the audio couldn't be analyzed, so no section can be named.
+   *  progress is relative to the current segment's own clip; currentTime/duration (when known)
+   *  are the segment's real absolute position in the full preview, for positioning a playhead
+   *  against the full-track waveform. */
+  onProgress?: (phase: AuditionPhase | null, progress: number, currentTime?: number, duration?: number) => void;
   onEnded?: () => void;
   onError?: (errorMsg: string) => void;
 }
@@ -688,8 +691,9 @@ class AudioEngine {
         const updateProg = () => {
           const elapsedSec = (performance.now() - startTimeMs) / 1000;
           const progress = Math.min(1, elapsedSec / seg.duration);
+          const currentTime = seg.start + elapsedSec;
 
-          onProgress?.(seg.phase, progress);
+          onProgress?.(seg.phase, progress, currentTime, buffer.duration);
 
           if (elapsedSec < seg.duration && this.isPlayingAudition) {
             this.animFrameId = requestAnimationFrame(updateProg);
