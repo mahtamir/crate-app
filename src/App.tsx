@@ -8,6 +8,7 @@ import { DiggingRadar } from './components/DiggingRadar';
 import { MiniPlayer } from './components/MiniPlayer';
 import { FullScreenPlayer } from './components/FullScreenPlayer';
 import { ToastContainer, ToastMessage } from './components/Toast';
+import { InstallBanner } from './components/InstallBanner';
 
 export default function App() {
   // Core Search & Match State - starts empty to show curated genre starting points
@@ -259,6 +260,9 @@ export default function App() {
       <div className="w-full max-w-[390px] h-[100dvh] flex flex-col bg-[#041208] border-x-[1.5px] border-[#47106B] relative overflow-hidden shadow-2xl">
         {/* Toast notifications */}
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+
+        {/* ADD TO HOME SCREEN HINT (dismissible, shown once) */}
+        <InstallBanner />
 
         {/* TOP SEARCH & BRAND HEADER */}
         <header className="shrink-0 bg-[#041208] border-b-[1.5px] border-[#47106B]/40">
