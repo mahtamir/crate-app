@@ -133,9 +133,14 @@ async function startServer() {
       }
 
       const seed = outcome.track;
-      const growth = await growLibraryAround(seed);
-      console.log(`   library growth: ${growth.skipped ?? `+${growth.added} new (${growth.tracksSeen} seen from ${growth.artistsScanned} artists, ${growth.alreadyStored} already stored, ${growth.withoutData} without data)`}`);
-      for (const err of growth.errors) console.log(`   growth error: ${err}`);
+
+      // Grow the library in the background rather than blocking this response on it - ReccoBeats'
+      // rate limits can make growth take many seconds, and the newly added tracks help future
+      // searches regardless of whether this exact search waits for them.
+      growLibraryAround(seed).then((growth) => {
+        console.log(`   library growth: ${growth.skipped ?? `+${growth.added} new (${growth.tracksSeen} seen from ${growth.artistsScanned} artists, ${growth.alreadyStored} already stored, ${growth.withoutData} without data)`}`);
+        for (const err of growth.errors) console.log(`   growth error: ${err}`);
+      }).catch((e) => console.log(`   growth error: ${e.message}`));
 
       const matches = findMatches(seed, sortBy);
       const librarySize = db.countTracks();
@@ -208,7 +213,6 @@ async function startServer() {
           ? `Analyzed "${seed.artist} - ${seed.title}" (${Math.round(seed.bpm)} BPM), but nothing in the library (${librarySize} tracks) is within mixing range yet. The library grows with every search.`
           : undefined,
         analysis_attempts: outcome.attempts,
-        library_growth: growth,
         filters_applied: { followers: followerFilter, sort: sortBy },
       });
     } catch (error: any) {

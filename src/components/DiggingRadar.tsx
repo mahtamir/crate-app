@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useEffect, useState } from 'react';
 import { Disc, AlertCircle, Sparkles } from 'lucide-react';
 import { Track, QueryAnalysis, SeedTrackData } from '../types';
 import { TrackCard } from './TrackCard';
@@ -161,20 +161,7 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
       )}
 
       {/* Searching Skeleton / Indicator */}
-      {isSearching && (
-        <div className="flex-1 flex flex-col items-center justify-center py-12">
-          <div className="relative w-12 h-12 mb-3">
-            <div className="absolute inset-0 rounded-full border-[2px] border-[#47106B] border-t-[#1F6131] animate-spin" />
-            <div className="absolute inset-2 rounded-full border-[1.5px] border-[#1F6131] border-b-transparent animate-spin-slow" />
-          </div>
-          <p className="text-xs font-sans font-bold uppercase tracking-widest text-white">
-            Matching Sonic DNA
-          </p>
-          <p className="text-[10.5px] font-mono text-[#A8A8B8] mt-1">
-            Analyzing BPM, Key, Energy &amp; Danceability
-          </p>
-        </div>
-      )}
+      {isSearching && <SearchingIndicator />}
 
       {/* Search Results List */}
       {!isSearching && (tracks.length > 0 || seedTrack) && (
@@ -230,6 +217,36 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
             </div>
           )}
         </div>
+      )}
+    </div>
+  );
+};
+
+/** Shows a reassuring second line if a search runs long, so it never reads as stuck. */
+const SearchingIndicator: React.FC = () => {
+  const [showReassurance, setShowReassurance] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setShowReassurance(true), 4000);
+    return () => clearTimeout(timer);
+  }, []);
+
+  return (
+    <div className="flex-1 flex flex-col items-center justify-center py-12">
+      <div className="relative w-12 h-12 mb-3">
+        <div className="absolute inset-0 rounded-full border-[2px] border-[#47106B] border-t-[#1F6131] animate-spin" />
+        <div className="absolute inset-2 rounded-full border-[1.5px] border-[#1F6131] border-b-transparent animate-spin-slow" />
+      </div>
+      <p className="text-xs font-sans font-bold uppercase tracking-widest text-white">
+        Matching Sonic DNA
+      </p>
+      <p className="text-[10.5px] font-mono text-[#A8A8B8] mt-1">
+        Analyzing BPM, Key, Energy &amp; Danceability
+      </p>
+      {showReassurance && (
+        <p className="text-[10.5px] font-sans text-[#A8A8B8]/70 mt-3 px-8 text-center leading-relaxed">
+          Still working — a track we haven't seen before takes a bit longer to analyze.
+        </p>
       )}
     </div>
   );
