@@ -88,7 +88,7 @@ export default function App() {
       setQueryAnalysis(res.data.queryAnalysis ? { ...res.data.queryAnalysis } : null);
 
       if (res.data.message) {
-        addToast(res.data.message, "info");
+        setSearchError(res.data.message);
       }
     } catch (err: any) {
       console.error("Search failed:", err);

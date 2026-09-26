@@ -109,8 +109,8 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
     <div className="flex-1 flex flex-col h-full bg-[#041208] overflow-y-auto px-3.5 py-2.5 select-none">
       {/* Search error notification */}
       {searchError && (
-        <div className="p-3 bg-red-950/80 border-[1.5px] border-red-500/50 text-red-200 rounded-[4px] text-xs flex items-center gap-2 mb-3 font-sans">
-          <AlertCircle className="w-4 h-4 shrink-0 text-red-400" />
+        <div className="p-3 bg-[#1a1a2e] border-[1.5px] border-[#7424A9]/50 text-white/90 rounded-[4px] text-xs flex items-center gap-2 mb-3 font-sans">
+          <AlertCircle className="w-4 h-4 shrink-0 text-[#9b39df]" />
           <p className="leading-snug">{searchError}</p>
         </div>
       )}

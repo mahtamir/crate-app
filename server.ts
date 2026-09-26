@@ -118,8 +118,7 @@ async function startServer() {
       }
 
       if (outcome.status !== "analyzed") {
-        const heard = outcome.status === "not-found" ? `"${query}"` : `"${outcome.artist} - ${outcome.title}"`;
-        const message = `Couldn't dig up ${heard} 🕳️ — might be a typo, might just be too underground for us right now. We're never gonna fake you a match though, so here's an honest nothing. Try another spelling or a different track!`;
+        const message = "Nothing found. I'm not gonna fake it — try something else. (Crate works best with electronic & techno.)";
         console.log(`   -> ${message}`);
         return res.json({
           results: [],
@@ -209,7 +208,7 @@ async function startServer() {
         total_matches: results.length,
         library_size: librarySize,
         message: results.length === 0
-          ? `Got "${seed.artist} - ${seed.title}" analyzed (${Math.round(seed.bpm)} BPM), but nothing in the crate (${librarySize} tracks) mixes with it yet 🤷 — not about to fake you a match, so it's a genuine "nothing yet" instead. The crate grows every time someone searches, so try again later!`
+          ? "Nothing found. I'm not gonna fake it — try something else. (Crate works best with electronic & techno.)"
           : undefined,
         analysis_attempts: outcome.attempts,
         filters_applied: { followers: followerFilter, sort: sortBy },
