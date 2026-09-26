@@ -88,6 +88,12 @@ export interface QueryAnalysis {
   };
 }
 
+export interface TitleCandidate {
+  artist: string;
+  title: string;
+  coverArt: string | null;
+}
+
 export interface SearchResponse {
   results: Track[];
   tracks?: Track[];
@@ -96,6 +102,7 @@ export interface SearchResponse {
   total_matches?: number;
   message?: string;
   unresolved_query?: string;
+  disambiguation?: TitleCandidate[];
   filters_applied?: {
     followers?: string;
     sort?: string;

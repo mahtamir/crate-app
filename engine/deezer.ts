@@ -2,7 +2,7 @@
 // related artists, and a BPM field that is 0 when unknown (which is most underground tracks).
 import { fetchJson } from "./http";
 import type { TrackIdentity } from "./types";
-import { normalize, normalizeTitle, queryMatchesTrack, sameArtist } from "./normalize";
+import { normalize, normalizeTitle, queryIsJustTitle, queryMatchesTrack, sameArtist } from "./normalize";
 
 const BASE = "https://api.deezer.com";
 
@@ -55,6 +55,26 @@ export async function findVerifiedTracks(query: string): Promise<DeezerTrack[]> 
 
 export async function findTrackByQuery(query: string): Promise<DeezerTrack | null> {
   return (await findVerifiedTracks(query))[0] ?? null;
+}
+
+/**
+ * When a query has no artist in it at all (e.g. just "Fatal Attraction"), queryMatchesTrack can
+ * never confirm a single track - several different artists can share the exact same title. Rather
+ * than guessing which one, this collects one track per distinct artist whose title exactly matches,
+ * so the caller can ask the person to pick.
+ */
+export async function findCandidatesByTitle(query: string, limit = 8): Promise<DeezerTrack[]> {
+  const res = await deezer<{ data: DeezerTrack[] }>(`/search?q=${encodeURIComponent(query)}&limit=25`);
+  const matches = (res.data || []).filter((t) => queryIsJustTitle(query, t.title));
+  const seenArtists = new Set<number>();
+  const out: DeezerTrack[] = [];
+  for (const t of matches) {
+    if (seenArtists.has(t.artist.id)) continue;
+    seenArtists.add(t.artist.id);
+    out.push(t);
+    if (out.length >= limit) break;
+  }
+  return out;
 }
 
 export async function findArtistExact(name: string): Promise<DeezerArtist | null> {

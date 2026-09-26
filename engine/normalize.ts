@@ -54,6 +54,11 @@ function queryMatchesArtistAndTitle(query: string, artist: string, title: string
   return rest.every((w) => titleWords.has(w));
 }
 
+/** True when a query is essentially just a track's title, with no artist name in it at all. */
+export function queryIsJustTitle(query: string, title: string): boolean {
+  return normalize(query) === normalizeTitle(title);
+}
+
 export function sameArtist(a: string, b: string): boolean {
   return normalize(a) === normalize(b);
 }

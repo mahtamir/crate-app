@@ -15,10 +15,17 @@ export interface AnalysisAttempt {
   detail?: string;
 }
 
+export interface TitleCandidate {
+  artist: string;
+  title: string;
+  coverArt: string | null;
+}
+
 export type AnalysisOutcome =
   | { status: "analyzed"; track: AnalyzedTrack; fromCache: boolean; attempts: AnalysisAttempt[] }
   | { status: "not-found"; attempts: AnalysisAttempt[] }        // no source could identify the track
-  | { status: "no-data"; artist: string; title: string; attempts: AnalysisAttempt[] }; // identified, but unmeasured
+  | { status: "no-data"; artist: string; title: string; attempts: AnalysisAttempt[] }  // identified, but unmeasured
+  | { status: "ambiguous"; candidates: TitleCandidate[]; attempts: AnalysisAttempt[] }; // title alone matches several different artists
 
 function errText(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
@@ -96,17 +103,46 @@ export async function analyzeQuery(query: string): Promise<AnalysisOutcome> {
     artist = deezerTrack.artist.name;
     title = deezerTrack.title;
   } else {
+    let found: { artist: string; track: RbTrack } | null = null;
     try {
-      const found = await identifyViaReccoBeats(query);
+      found = await identifyViaReccoBeats(query);
       attempts.push({ step: "identify:reccobeats", outcome: found ? "hit" : "no-data",
         detail: found ? `${found.artist} - ${found.track.trackTitle}` : undefined });
-      if (!found) return { status: "not-found", attempts };
+    } catch (e) {
+      attempts.push({ step: "identify:reccobeats", outcome: "error", detail: errText(e) });
+    }
+
+    if (found) {
       rbTrack = found.track;
       artist = found.artist;
       title = found.track.trackTitle;
-    } catch (e) {
-      attempts.push({ step: "identify:reccobeats", outcome: "error", detail: errText(e) });
-      return { status: "not-found", attempts };
+    } else {
+      // A title with no artist in the query (e.g. just "Fatal Attraction") can genuinely belong to
+      // several different songs - rather than picking one, offer every distinct artist that has it.
+      let titleCandidates: DeezerTrack[] = [];
+      try {
+        titleCandidates = await deezer.findCandidatesByTitle(query);
+      } catch (e) {
+        attempts.push({ step: "identify:title-only", outcome: "error", detail: errText(e) });
+      }
+
+      if (titleCandidates.length > 1) {
+        attempts.push({ step: "identify:title-only", outcome: "hit", detail: `${titleCandidates.length} artists share this title` });
+        return {
+          status: "ambiguous",
+          candidates: titleCandidates.map((t) => ({ artist: t.artist.name, title: t.title, coverArt: deezer.coverOf(t) })),
+          attempts,
+        };
+      }
+
+      if (titleCandidates.length === 1) {
+        attempts.push({ step: "identify:title-only", outcome: "hit", detail: "only one artist has this title" });
+        deezerTrack = titleCandidates[0];
+        artist = deezerTrack.artist.name;
+        title = deezerTrack.title;
+      } else {
+        return { status: "not-found", attempts };
+      }
     }
   }
 

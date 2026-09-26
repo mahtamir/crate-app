@@ -1,6 +1,6 @@
 import React, { useState, useCallback } from 'react';
 import axios from 'axios';
-import { Track, QueryAnalysis, SeedTrackData } from './types';
+import { Track, QueryAnalysis, SeedTrackData, TitleCandidate } from './types';
 import { audioEngine } from './lib/audioEngine';
 import { TopSearchBar } from './components/TopSearchBar';
 import { CompactFilterBar, FollowerFilterOption, SortOption } from './components/CompactFilterBar';
@@ -18,6 +18,7 @@ export default function App() {
   const [tracks, setTracks] = useState<Track[]>([]);
   const [seedTrack, setSeedTrack] = useState<SeedTrackData | null>(null);
   const [queryAnalysis, setQueryAnalysis] = useState<QueryAnalysis | null>(null);
+  const [disambiguation, setDisambiguation] = useState<TitleCandidate[] | null>(null);
 
   // Simplified DJ Horizontal Filters: Followers and Sort
   const [followerFilter, setFollowerFilter] = useState<FollowerFilterOption>('any');
@@ -60,6 +61,7 @@ export default function App() {
     setTracks([]);
     setSeedTrack(null);
     setQueryAnalysis(null);
+    setDisambiguation(null);
     setIsSearching(true);
     setSearchError(null);
 
@@ -87,7 +89,9 @@ export default function App() {
       setSeedTrack(fetchedSeed ? { ...fetchedSeed } : null);
       setQueryAnalysis(res.data.queryAnalysis ? { ...res.data.queryAnalysis } : null);
 
-      if (res.data.message) {
+      if (res.data.disambiguation && res.data.disambiguation.length > 0) {
+        setDisambiguation(res.data.disambiguation);
+      } else if (res.data.message) {
         setSearchError(res.data.message);
       }
     } catch (err: any) {
@@ -108,6 +112,12 @@ export default function App() {
   const handleSelectVibePreset = useCallback((presetVibe: string) => {
     setVibe(presetVibe);
     performSearch(presetVibe);
+  }, [performSearch]);
+
+  const handleSelectCandidate = useCallback((candidate: TitleCandidate) => {
+    const query = `${candidate.artist} - ${candidate.title}`;
+    setVibe(query);
+    performSearch(query);
   }, [performSearch]);
 
   // Audio Playback: Full Audition for match tracks
@@ -319,6 +329,8 @@ export default function App() {
             queryAnalysis={queryAnalysis}
             isSearching={isSearching}
             searchError={searchError}
+            disambiguation={disambiguation}
+            onSelectCandidate={handleSelectCandidate}
             followerFilter={followerFilter}
             sortBy={sortBy}
             onSelectVibePreset={handleSelectVibePreset}

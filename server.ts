@@ -117,6 +117,19 @@ async function startServer() {
         console.log(`   ${a.step.padEnd(26)} ${a.outcome}${a.detail ? `  (${a.detail})` : ""}`);
       }
 
+      if (outcome.status === "ambiguous") {
+        console.log(`   -> ${outcome.candidates.length} artists share this title, asking which one`);
+        return res.json({
+          results: [],
+          tracks: [],
+          seed_track: null,
+          total_matches: 0,
+          disambiguation: outcome.candidates,
+          message: "A few different songs share that title — pick the right one:",
+          analysis_attempts: outcome.attempts,
+        });
+      }
+
       if (outcome.status !== "analyzed") {
         const message = "Not gonna fake a match — couldn't find this one. Try another 🤷‍♀️";
         console.log(`   -> ${message}`);

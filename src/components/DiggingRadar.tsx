@@ -1,6 +1,6 @@
 import React, { useMemo, useEffect, useState } from 'react';
 import { Disc, AlertCircle, Sparkles } from 'lucide-react';
-import { Track, QueryAnalysis, SeedTrackData } from '../types';
+import { Track, QueryAnalysis, SeedTrackData, TitleCandidate } from '../types';
 import { TrackCard } from './TrackCard';
 import { SeedTrackHeader } from './SeedTrackHeader';
 import { FollowerFilterOption, SortOption } from './CompactFilterBar';
@@ -11,6 +11,8 @@ interface DiggingRadarProps {
   queryAnalysis: QueryAnalysis | null;
   isSearching: boolean;
   searchError: string | null;
+  disambiguation: TitleCandidate[] | null;
+  onSelectCandidate: (candidate: TitleCandidate) => void;
   followerFilter: FollowerFilterOption;
   sortBy: SortOption;
   onSelectVibePreset: (vibe: string) => void;
@@ -31,6 +33,8 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
   queryAnalysis,
   isSearching,
   searchError,
+  disambiguation,
+  onSelectCandidate,
   followerFilter,
   sortBy,
   onSelectVibePreset,
@@ -108,15 +112,51 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
   return (
     <div className="flex-1 flex flex-col h-full bg-[#041208] overflow-y-auto px-3.5 py-2.5 select-none">
       {/* Search error notification */}
-      {searchError && (
+      {searchError && !disambiguation && (
         <div className="p-3 bg-[#2A0F14] border-[1.5px] border-[#7A2E38] text-white/90 rounded-[4px] text-xs flex items-center gap-2 mb-3 font-sans">
           <AlertCircle className="w-4 h-4 shrink-0 text-[#C96470]" />
           <p className="leading-snug">{searchError}</p>
         </div>
       )}
 
+      {/* Several different songs share the searched title - pick the right one instead of guessing */}
+      {disambiguation && disambiguation.length > 0 && (
+        <div className="mb-3">
+          <div className="p-3 bg-[#1a1a2e] border-[1.5px] border-[#7424A9]/50 text-white/90 rounded-[4px] text-xs flex items-center gap-2 mb-2 font-sans">
+            <AlertCircle className="w-4 h-4 shrink-0 text-[#9b39df]" />
+            <p className="leading-snug">A few different songs share that title — pick the right one:</p>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            {disambiguation.map((candidate, idx) => (
+              <button
+                key={idx}
+                type="button"
+                onClick={() => onSelectCandidate(candidate)}
+                className="group p-2.5 rounded-[4px] bg-[#1a1a2e] border-[1.5px] border-[#47106B] hover:border-[#1F6131] hover:bg-[#1F6131]/10 text-left transition-all cursor-pointer flex items-center gap-2.5 shadow-sm active:scale-[0.99]"
+              >
+                <div className="w-10 h-10 rounded-[3px] overflow-hidden bg-[#041208] border-[1.5px] border-[#47106B] shrink-0 flex items-center justify-center">
+                  {candidate.coverArt ? (
+                    <img src={candidate.coverArt} alt="" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                  ) : (
+                    <Disc className="w-4 h-4 text-[#A8A8B8]" />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-sans font-bold text-white group-hover:text-[#2ebd54] transition-colors truncate">
+                    {candidate.artist}
+                  </p>
+                  <p className="text-[10.5px] font-sans text-[#A8A8B8] truncate">
+                    {candidate.title}
+                  </p>
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Startup Flow: 5 Pre-Curated Genre Entry Points - also shown below a "not found" message so the page never goes empty */}
-      {tracks.length === 0 && !isSearching && (
+      {tracks.length === 0 && !isSearching && !disambiguation && (
         <div className="flex-1 flex flex-col justify-center py-6 px-1 my-auto">
           {/* Header */}
           <div className="text-center mb-5">
