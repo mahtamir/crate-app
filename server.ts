@@ -223,9 +223,11 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    app.use(express.static(path.resolve(__dirname, "dist")));
+    // The build bundles this file itself into dist/server.cjs, so __dirname at runtime is
+    // already the dist folder (not the project root) - the built frontend sits right beside it.
+    app.use(express.static(__dirname));
     app.get("*", (req, res) => {
-      res.sendFile(path.resolve(__dirname, "dist", "index.html"));
+      res.sendFile(path.resolve(__dirname, "index.html"));
     });
   }
 
