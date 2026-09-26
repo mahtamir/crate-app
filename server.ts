@@ -118,9 +118,8 @@ async function startServer() {
       }
 
       if (outcome.status !== "analyzed") {
-        const message = outcome.status === "not-found"
-          ? `No data available for "${query}" yet.`
-          : `No data available for "${outcome.artist} - ${outcome.title}" yet.`;
+        const heard = outcome.status === "not-found" ? `"${query}"` : `"${outcome.artist} - ${outcome.title}"`;
+        const message = `Couldn't dig up ${heard} 🕳️ — might be a typo, might just be too underground for us right now. We're never gonna fake you a match though, so here's an honest nothing. Try another spelling or a different track!`;
         console.log(`   -> ${message}`);
         return res.json({
           results: [],
@@ -210,7 +209,7 @@ async function startServer() {
         total_matches: results.length,
         library_size: librarySize,
         message: results.length === 0
-          ? `Analyzed "${seed.artist} - ${seed.title}" (${Math.round(seed.bpm)} BPM), but nothing in the library (${librarySize} tracks) is within mixing range yet. The library grows with every search.`
+          ? `Got "${seed.artist} - ${seed.title}" analyzed (${Math.round(seed.bpm)} BPM), but nothing in the crate (${librarySize} tracks) mixes with it yet 🤷 — not about to fake you a match, so it's a genuine "nothing yet" instead. The crate grows every time someone searches, so try again later!`
           : undefined,
         analysis_attempts: outcome.attempts,
         filters_applied: { followers: followerFilter, sort: sortBy },
