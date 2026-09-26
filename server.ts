@@ -118,7 +118,7 @@ async function startServer() {
       }
 
       if (outcome.status !== "analyzed") {
-        const message = "Nothing found. I'm not gonna fake it — try something else. (Crate works best with electronic & techno.)";
+        const message = "Not gonna fake a match — couldn't find this one. Try another 🤷‍♀️";
         console.log(`   -> ${message}`);
         return res.json({
           results: [],
@@ -208,7 +208,7 @@ async function startServer() {
         total_matches: results.length,
         library_size: librarySize,
         message: results.length === 0
-          ? "Nothing found. I'm not gonna fake it — try something else. (Crate works best with electronic & techno.)"
+          ? "Not gonna fake a match — couldn't find this one. Try another 🤷‍♀️"
           : undefined,
         analysis_attempts: outcome.attempts,
         filters_applied: { followers: followerFilter, sort: sortBy },

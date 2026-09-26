@@ -109,14 +109,14 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
     <div className="flex-1 flex flex-col h-full bg-[#041208] overflow-y-auto px-3.5 py-2.5 select-none">
       {/* Search error notification */}
       {searchError && (
-        <div className="p-3 bg-[#1a1a2e] border-[1.5px] border-[#7424A9]/50 text-white/90 rounded-[4px] text-xs flex items-center gap-2 mb-3 font-sans">
-          <AlertCircle className="w-4 h-4 shrink-0 text-[#9b39df]" />
+        <div className="p-3 bg-[#2A0F14] border-[1.5px] border-[#7A2E38] text-white/90 rounded-[4px] text-xs flex items-center gap-2 mb-3 font-sans">
+          <AlertCircle className="w-4 h-4 shrink-0 text-[#C96470]" />
           <p className="leading-snug">{searchError}</p>
         </div>
       )}
 
-      {/* Startup Flow: 5 Pre-Curated Genre Entry Points */}
-      {tracks.length === 0 && !isSearching && !searchError && (
+      {/* Startup Flow: 5 Pre-Curated Genre Entry Points - also shown below a "not found" message so the page never goes empty */}
+      {tracks.length === 0 && !isSearching && (
         <div className="flex-1 flex flex-col justify-center py-6 px-1 my-auto">
           {/* Header */}
           <div className="text-center mb-5">
