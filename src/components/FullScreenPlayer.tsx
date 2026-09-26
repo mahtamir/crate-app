@@ -296,7 +296,7 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
             const isMissing = section === null;
             // A missing intro/outro means the loudest part starts right away or runs to the end —
             // expected for a short clip, so the label says that instead of reading as an error.
-            const missingLabel = segment === 'intro' ? 'Starts loud' : 'Runs to end';
+            const missingLabel = segment === 'intro' ? 'Starts loud' : 'Ends loud';
             const detail = section
               ? `${Math.round(section.start)}s–${Math.round(section.start + section.duration)}s`
               : isMissing

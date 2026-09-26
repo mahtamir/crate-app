@@ -205,7 +205,7 @@ export const TrackCard: React.FC<TrackCardProps> = ({
             const isMissing = section === null;
             // A missing intro/outro just means the loudest part starts right away or runs to the
             // end — expected for a short, punchy clip, not a broken button.
-            const missingLabel = segment === 'intro' ? 'Starts loud' : 'Runs to end';
+            const missingLabel = segment === 'intro' ? 'Starts loud' : 'Ends loud';
             const title = section
               ? `Preview ${segment}: ${Math.round(section.start)}s–${Math.round(section.start + section.duration)}s of the clip`
               : isMissing
