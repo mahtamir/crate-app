@@ -166,6 +166,18 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
 
       {/* Main Container */}
       <div className="flex-1 flex flex-col items-center justify-center px-6 py-2 max-w-md mx-auto w-full">
+        {/* Artwork + title area is also a drag-to-dismiss zone, with extra padding as a bigger touch
+            target - covers most of the upper screen, not just the thin header, without swallowing
+            taps on the buttons/waveform/scrubber below. */}
+        <div
+          className="flex flex-col items-center w-full py-2 touch-none cursor-grab active:cursor-grabbing"
+          onTouchStart={(e) => handleDragStart(e.touches[0].clientY)}
+          onTouchMove={(e) => handleDragMove(e.touches[0].clientY)}
+          onTouchEnd={handleDragEnd}
+          onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); handleDragStart(e.clientY); }}
+          onPointerMove={(e) => isDragging && handleDragMove(e.clientY)}
+          onPointerUp={handleDragEnd}
+        >
         {/* Album Artwork with Neon Violet Border */}
         <div className="relative w-56 h-56 max-w-[65vw] max-h-[65vw] rounded-[6px] overflow-hidden bg-[#1a1a2e] border-[2px] border-[#47106B] shadow-2xl flex items-center justify-center shrink-0">
           {track.coverArt ? (
@@ -211,6 +223,7 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
               {confidentGenreTags.join(', ')}
             </p>
           )}
+        </div>
         </div>
 
         {/* Stat Tiles: Match Score & BPM */}
