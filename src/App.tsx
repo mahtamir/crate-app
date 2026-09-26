@@ -326,7 +326,8 @@ export default function App() {
         </header>
 
         {/* Filters only appear once there's something to filter - kept off the empty start screen */}
-        {(tracks.length > 0 || seedTrack || isSearching || disambiguation) && (
+        {/* Hidden during the disambiguation picker - nothing there is analyzed yet, so filters have nothing to act on */}
+        {(tracks.length > 0 || seedTrack || isSearching) && !disambiguation && (
           <CompactFilterBar
             followerFilter={followerFilter}
             setFollowerFilter={setFollowerFilter}
