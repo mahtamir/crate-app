@@ -52,7 +52,7 @@ export const WaveformPlayhead: React.FC<WaveformPlayheadProps> = ({
       ? customPeaks.slice(0, barCount)
       : new Array(barCount).fill(0);
     // Normalize if needed
-    return raw.map(p => Math.max(0.12, Math.min(1.0, p)));
+    return raw.map(p => Math.max(0.05, Math.min(1.0, p)));
   }, [customPeaks, barCount]);
 
   const clampedProgress = Math.max(0, Math.min(1, progress));
@@ -69,7 +69,7 @@ export const WaveformPlayhead: React.FC<WaveformPlayheadProps> = ({
       const color = bandPeaks
         ? mixBandColor(bandPeaks.bass[i] ?? 0, bandPeaks.mid[i] ?? 0, bandPeaks.treble[i] ?? 0)
         : null;
-      return { x, y, width: barWidth * 0.72, height: h, color };
+      return { x, y, width: barWidth * 0.9, height: h, color };
     });
   }, [peaks, bandPeaks]);
 

@@ -47,14 +47,8 @@ export const TrackCard: React.FC<TrackCardProps> = ({
       audioEngine.getTrackAnalysis(track.previewUrl)
         .then(analysis => {
           if (isCancelled) return;
-          if (analysis.waveformPeaks.length > 0) setWaveformPeaks(analysis.waveformPeaks.slice(0, 28));
-          if (analysis.bandPeaks) {
-            setBandPeaks({
-              bass: analysis.bandPeaks.bass.slice(0, 28),
-              mid: analysis.bandPeaks.mid.slice(0, 28),
-              treble: analysis.bandPeaks.treble.slice(0, 28),
-            });
-          }
+          if (analysis.waveformPeaks.length > 0) setWaveformPeaks(analysis.waveformPeaks);
+          if (analysis.bandPeaks) setBandPeaks(analysis.bandPeaks);
           setSections(analysis.segments);
         })
         .catch(() => {});
@@ -185,7 +179,7 @@ export const TrackCard: React.FC<TrackCardProps> = ({
           customPeaks={waveformPeaks}
           bandPeaks={bandPeaks}
           height={26}
-          barCount={28}
+          barCount={110}
           className="border-none rounded-none bg-[#0a0a14]"
         />
       </div>

@@ -36,14 +36,8 @@ export const MiniPlayer: React.FC<MiniPlayerProps> = ({
       audioEngine.getTrackAnalysis(track.previewUrl)
         .then(analysis => {
           if (isCancelled) return;
-          if (analysis.waveformPeaks) setWaveformPeaks(analysis.waveformPeaks.slice(0, 24));
-          if (analysis.bandPeaks) {
-            setBandPeaks({
-              bass: analysis.bandPeaks.bass.slice(0, 24),
-              mid: analysis.bandPeaks.mid.slice(0, 24),
-              treble: analysis.bandPeaks.treble.slice(0, 24),
-            });
-          }
+          if (analysis.waveformPeaks) setWaveformPeaks(analysis.waveformPeaks);
+          if (analysis.bandPeaks) setBandPeaks(analysis.bandPeaks);
         })
         .catch(() => {});
     }
@@ -98,7 +92,7 @@ export const MiniPlayer: React.FC<MiniPlayerProps> = ({
             customPeaks={waveformPeaks}
             bandPeaks={bandPeaks}
             height={16}
-            barCount={24}
+            barCount={90}
           />
         </div>
       </div>

@@ -60,14 +60,8 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
       audioEngine.getTrackAnalysis(track.previewUrl)
         .then(result => {
           if (isCancelled) return;
-          setWaveformPeaks(result.waveformPeaks.slice(0, 36));
-          if (result.bandPeaks) {
-            setBandPeaks({
-              bass: result.bandPeaks.bass.slice(0, 36),
-              mid: result.bandPeaks.mid.slice(0, 36),
-              treble: result.bandPeaks.treble.slice(0, 36),
-            });
-          }
+          setWaveformPeaks(result.waveformPeaks);
+          if (result.bandPeaks) setBandPeaks(result.bandPeaks);
           setAnalysis({ sections: result.segments, duration: result.duration });
         })
         .catch(() => {
@@ -158,7 +152,11 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div
+          className="flex items-center gap-2"
+          onTouchStart={(e) => e.stopPropagation()}
+          onPointerDown={(e) => e.stopPropagation()}
+        >
           <BookmarkButton item={saveItem} size="md" />
           <a
             href={visitUrl}
@@ -283,7 +281,7 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
             customPeaks={waveformPeaks}
             bandPeaks={bandPeaks}
             height={36}
-            barCount={36}
+            barCount={150}
           />
           {/* Where each measured section sits in the preview */}
           {analysis && (

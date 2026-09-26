@@ -85,8 +85,8 @@ class AudioEngine {
     const channelData = buffer.getChannelData(0);
     const duration = buffer.duration;
 
-    // Waveform peaks (32 bars)
-    const numBars = 32;
+    // Waveform peaks - dense enough to read as a continuous DJ-style waveform, not a sparse bar chart
+    const numBars = 150;
     const blockSize = Math.floor(channelData.length / numBars);
     const peaks: number[] = [];
     for (let i = 0; i < numBars; i++) {
