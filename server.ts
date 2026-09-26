@@ -49,7 +49,9 @@ function spotifyUrl(t: AnalyzedTrack): string {
 
 async function startServer() {
   const app = express();
-  const PORT = 3000;
+  // Most hosting platforms assign their own port via this variable and route traffic to it;
+  // a hardcoded port would mean the deployed app never receives any requests.
+  const PORT = Number(process.env.PORT) || 3000;
 
   app.use(express.json());
 
