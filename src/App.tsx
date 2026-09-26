@@ -54,7 +54,7 @@ export default function App() {
   }, []);
 
   // Handle Search Flow
-  const performSearch = useCallback(async (searchQuery: string) => {
+  const performSearch = useCallback(async (searchQuery: string, priorityOverride?: MatchPriorityOption) => {
     const query = searchQuery.trim();
     if (!query) return;
 
@@ -72,7 +72,7 @@ export default function App() {
         filters: {
           followers: followerFilter,
           sort: sortBy,
-          priority: matchPriority
+          priority: priorityOverride ?? matchPriority
         }
       });
 
@@ -121,6 +121,16 @@ export default function App() {
     setVibe(query);
     performSearch(query);
   }, [performSearch]);
+
+  // Followers/Sort re-filter the already-fetched results instantly on the client, but Match
+  // Priority changes how the server itself scores and orders tracks - it has to re-fetch to take
+  // effect. Re-running the same search automatically here keeps all three filters feeling live.
+  const handleSetMatchPriority = useCallback((priority: MatchPriorityOption) => {
+    setMatchPriority(priority);
+    if (vibe.trim() && (seedTrack || tracks.length > 0)) {
+      performSearch(vibe, priority);
+    }
+  }, [vibe, seedTrack, tracks.length, performSearch]);
 
   // Audio Playback: Full Audition for match tracks
   const toggleAudition = useCallback(async (track: Track) => {
@@ -315,15 +325,17 @@ export default function App() {
           />
         </header>
 
-        {/* SIMPLIFIED HORIZONTAL FILTER ROW */}
-        <CompactFilterBar
-          followerFilter={followerFilter}
-          setFollowerFilter={setFollowerFilter}
-          sortBy={sortBy}
-          setSortBy={setSortBy}
-          matchPriority={matchPriority}
-          setMatchPriority={setMatchPriority}
-        />
+        {/* Filters only appear once there's something to filter - kept off the empty start screen */}
+        {(tracks.length > 0 || seedTrack || isSearching || disambiguation) && (
+          <CompactFilterBar
+            followerFilter={followerFilter}
+            setFollowerFilter={setFollowerFilter}
+            sortBy={sortBy}
+            setSortBy={setSortBy}
+            matchPriority={matchPriority}
+            setMatchPriority={handleSetMatchPriority}
+          />
+        )}
 
         {/* MAIN BODY VIEWPORT (Curated Starting Screen -> Digging Radar) */}
         <main className="flex-1 flex min-h-0 overflow-hidden relative">
