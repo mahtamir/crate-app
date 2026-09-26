@@ -6,7 +6,7 @@ export class ApiError extends Error {
   }
 }
 
-export async function fetchJson<T = any>(service: string, url: string, init: RequestInit = {}, timeoutMs = 8000): Promise<T> {
+export async function fetchJson<T = any>(service: string, url: string, init: RequestInit = {}, timeoutMs = 15000): Promise<T> {
   const res = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
   const text = await res.text();
   if (!res.ok) throw new ApiError(service, res.status, text.slice(0, 200));
