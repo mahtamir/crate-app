@@ -99,7 +99,7 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
           className="h-11 min-w-[44px] px-3.5 rounded-[4px] bg-[#1F6131] text-white border-[1.5px] border-[#2ebd54]/40 font-sans font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 hover:bg-[#2ebd54] hover:text-black transition-colors"
           title={visitLabel}
         >
-          <span>Visit</span>
+          <span>Spotify</span>
           <ExternalLink className="w-3.5 h-3.5" />
         </a>
       </div>

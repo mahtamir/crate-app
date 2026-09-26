@@ -192,7 +192,7 @@ export const TrackCard: React.FC<TrackCardProps> = ({
           className="min-h-[28px] px-2 rounded-[4px] text-[10px] font-sans font-bold uppercase tracking-wider transition-colors cursor-pointer border-[1.5px] border-[#1F6131]/60 bg-[#1F6131]/20 text-[#2ebd54] hover:bg-[#1F6131] hover:text-white flex items-center gap-1"
           title={visitLabel}
         >
-          <span>Visit</span>
+          <span>Spotify</span>
           <ExternalLink className="w-2.5 h-2.5" />
         </a>
 
