@@ -1,0 +1,227 @@
+// Permanent local store of every analyzed track. Checked before any API call;
+// matching runs against it, so it grows with every search.
+import { DatabaseSync } from "node:sqlite";
+import fs from "fs";
+import path from "path";
+import { normalize, normalizeTitle, queryMatchesTrack } from "./normalize";
+import { sourceRank } from "./adapters";
+import { AnalysisSource, AnalyzedTrack, AudioFeatures, TrackIdentity } from "./types";
+
+const DB_PATH = process.env.CRATE_DB_PATH || path.resolve(process.cwd(), "data", "crate.sqlite");
+fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
+
+const db = new DatabaseSync(DB_PATH);
+db.exec(`
+  PRAGMA journal_mode = WAL;
+  CREATE TABLE IF NOT EXISTS tracks (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    artist           TEXT NOT NULL,
+    title            TEXT NOT NULL,
+    artist_norm      TEXT NOT NULL,
+    title_norm       TEXT NOT NULL,
+    bpm              REAL NOT NULL,
+    pitch            INTEGER,
+    mode             INTEGER,
+    energy           REAL,
+    danceability     REAL,
+    instrumentalness REAL,
+    valence          REAL,
+    acousticness     REAL,
+    loudness         REAL,
+    isrc             TEXT UNIQUE,
+    deezer_id        INTEGER UNIQUE,
+    deezer_artist_id INTEGER,
+    reccobeats_id    TEXT,
+    spotify_id       TEXT,
+    preview_url      TEXT,
+    cover_url        TEXT,
+    artist_fans      INTEGER,
+    duration_sec     INTEGER,
+    release_date     TEXT,
+    source           TEXT NOT NULL,
+    analyzed_at      TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS tracks_artist_title ON tracks (artist_norm, title_norm);
+  CREATE INDEX IF NOT EXISTS tracks_bpm ON tracks (bpm);
+  CREATE TABLE IF NOT EXISTS expanded_artists (
+    deezer_artist_id INTEGER PRIMARY KEY,
+    artist           TEXT NOT NULL,
+    expanded_at      TEXT NOT NULL
+  );
+`);
+
+function rowToTrack(r: any): AnalyzedTrack {
+  return {
+    id: r.id,
+    artist: r.artist,
+    title: r.title,
+    bpm: r.bpm,
+    pitch: r.pitch,
+    mode: r.mode,
+    energy: r.energy,
+    danceability: r.danceability,
+    instrumentalness: r.instrumentalness,
+    valence: r.valence,
+    acousticness: r.acousticness,
+    loudness: r.loudness,
+    isrc: r.isrc,
+    deezerId: r.deezer_id,
+    deezerArtistId: r.deezer_artist_id,
+    reccobeatsId: r.reccobeats_id,
+    spotifyId: r.spotify_id,
+    previewUrl: r.preview_url,
+    coverUrl: r.cover_url,
+    artistFans: r.artist_fans,
+    durationSec: r.duration_sec,
+    releaseDate: r.release_date,
+    source: r.source as AnalysisSource,
+    analyzedAt: r.analyzed_at,
+  };
+}
+
+export function findByIsrc(isrc: string): AnalyzedTrack | null {
+  const r = db.prepare("SELECT * FROM tracks WHERE isrc = ?").get(isrc.toUpperCase());
+  return r ? rowToTrack(r) : null;
+}
+
+export function findByDeezerId(deezerId: number): AnalyzedTrack | null {
+  const r = db.prepare("SELECT * FROM tracks WHERE deezer_id = ?").get(deezerId);
+  return r ? rowToTrack(r) : null;
+}
+
+function findExisting(identity: TrackIdentity): AnalyzedTrack | null {
+  if (identity.isrc) {
+    const hit = findByIsrc(identity.isrc);
+    if (hit) return hit;
+  }
+  if (identity.deezerId) {
+    const hit = findByDeezerId(identity.deezerId);
+    if (hit) return hit;
+  }
+  const r = db
+    .prepare("SELECT * FROM tracks WHERE artist_norm = ? AND title_norm = ?")
+    .get(normalize(identity.artist), normalizeTitle(identity.title));
+  return r ? rowToTrack(r) : null;
+}
+
+/** Finds a stored track that a free-text search query refers to. */
+export function findByQuery(query: string): AnalyzedTrack | null {
+  const q = normalize(query);
+  const qWords = q.split(" ").filter((w) => w.length > 1);
+  if (qWords.length === 0) return null;
+  // Narrow with SQL on the longest query word, then apply the strict matcher.
+  const longest = qWords.reduce((a, b) => (b.length > a.length ? b : a));
+  const rows = db
+    .prepare("SELECT * FROM tracks WHERE artist_norm LIKE ? OR title_norm LIKE ?")
+    .all(`%${longest}%`, `%${longest}%`);
+  const hits = rows.map(rowToTrack).filter((t) => queryMatchesTrack(query, t.artist, t.title));
+  if (hits.length === 0) return null;
+  // Prefer an exact full-title match over a partial one, then the richest analysis.
+  hits.sort((a, b) => {
+    const aExact = q.endsWith(normalizeTitle(a.title)) || q.startsWith(normalizeTitle(a.title)) ? 1 : 0;
+    const bExact = q.endsWith(normalizeTitle(b.title)) || q.startsWith(normalizeTitle(b.title)) ? 1 : 0;
+    return bExact - aExact || sourceRank(b.source) - sourceRank(a.source);
+  });
+  return hits[0];
+}
+
+/**
+ * Stores an analysis. If the track is already stored, metadata (preview, cover, fan count) is refreshed,
+ * but measurements are only replaced by a source that is at least as good as the stored one.
+ */
+export function saveTrack(identity: TrackIdentity, features: AudioFeatures, source: AnalysisSource): AnalyzedTrack {
+  const existing = findExisting(identity);
+  const now = new Date().toISOString();
+
+  if (existing) {
+    const replaceFeatures = sourceRank(source) >= sourceRank(existing.source);
+    const f = replaceFeatures ? features : existing;
+    db.prepare(`
+      UPDATE tracks SET
+        bpm = ?, pitch = ?, mode = ?, energy = ?, danceability = ?, instrumentalness = ?, valence = ?,
+        acousticness = ?, loudness = ?, source = ?, analyzed_at = ?,
+        isrc = COALESCE(isrc, ?), deezer_id = COALESCE(deezer_id, ?), deezer_artist_id = COALESCE(?, deezer_artist_id),
+        reccobeats_id = COALESCE(?, reccobeats_id), spotify_id = COALESCE(?, spotify_id),
+        preview_url = COALESCE(?, preview_url), cover_url = COALESCE(?, cover_url),
+        artist_fans = COALESCE(?, artist_fans), duration_sec = COALESCE(duration_sec, ?),
+        release_date = COALESCE(release_date, ?)
+      WHERE id = ?
+    `).run(
+      f.bpm, f.pitch, f.mode, f.energy, f.danceability, f.instrumentalness, f.valence,
+      f.acousticness, f.loudness,
+      replaceFeatures ? source : existing.source, replaceFeatures ? now : existing.analyzedAt,
+      identity.isrc?.toUpperCase() ?? null, identity.deezerId, identity.deezerArtistId,
+      identity.reccobeatsId, identity.spotifyId,
+      identity.previewUrl, identity.coverUrl,
+      identity.artistFans, identity.durationSec,
+      identity.releaseDate,
+      existing.id,
+    );
+    return rowToTrack(db.prepare("SELECT * FROM tracks WHERE id = ?").get(existing.id));
+  }
+
+  const result = db.prepare(`
+    INSERT INTO tracks (
+      artist, title, artist_norm, title_norm, bpm, pitch, mode, energy, danceability, instrumentalness,
+      valence, acousticness, loudness, isrc, deezer_id, deezer_artist_id, reccobeats_id, spotify_id,
+      preview_url, cover_url, artist_fans, duration_sec, release_date, source, analyzed_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    identity.artist, identity.title, normalize(identity.artist), normalizeTitle(identity.title),
+    features.bpm, features.pitch, features.mode, features.energy, features.danceability, features.instrumentalness,
+    features.valence, features.acousticness, features.loudness,
+    identity.isrc?.toUpperCase() ?? null, identity.deezerId, identity.deezerArtistId, identity.reccobeatsId, identity.spotifyId,
+    identity.previewUrl, identity.coverUrl, identity.artistFans, identity.durationSec, identity.releaseDate,
+    source, now,
+  );
+  return rowToTrack(db.prepare("SELECT * FROM tracks WHERE id = ?").get(Number(result.lastInsertRowid)));
+}
+
+export function updatePreviewUrl(id: number, previewUrl: string): void {
+  db.prepare("UPDATE tracks SET preview_url = ? WHERE id = ?").run(previewUrl, id);
+}
+
+/** Tracks whose BPM is within `window` of the target, including half/double-time. */
+export function findByBpmWindow(bpm: number, window: number): AnalyzedTrack[] {
+  const rows = db.prepare(`
+    SELECT * FROM tracks
+    WHERE bpm BETWEEN ? AND ? OR bpm BETWEEN ? AND ? OR bpm BETWEEN ? AND ?
+  `).all(
+    bpm - window, bpm + window,
+    bpm * 2 - window, bpm * 2 + window,
+    bpm / 2 - window, bpm / 2 + window,
+  );
+  return rows.map(rowToTrack);
+}
+
+export function countTracks(): number {
+  return (db.prepare("SELECT COUNT(*) AS n FROM tracks").get() as any).n;
+}
+
+export function knownIsrcs(isrcs: string[]): Set<string> {
+  const found = new Set<string>();
+  const stmt = db.prepare("SELECT 1 FROM tracks WHERE isrc = ?");
+  for (const isrc of isrcs) if (stmt.get(isrc.toUpperCase())) found.add(isrc.toUpperCase());
+  return found;
+}
+
+/** When the library was last grown from this artist's neighbourhood (null = never). */
+export function artistExpandedAt(deezerArtistId: number): Date | null {
+  const r = db.prepare("SELECT expanded_at FROM expanded_artists WHERE deezer_artist_id = ?").get(deezerArtistId) as any;
+  return r ? new Date(r.expanded_at) : null;
+}
+
+export function markArtistExpanded(deezerArtistId: number, artist: string): void {
+  db.prepare("INSERT OR REPLACE INTO expanded_artists (deezer_artist_id, artist, expanded_at) VALUES (?, ?, ?)")
+    .run(deezerArtistId, artist, new Date().toISOString());
+}
+
+/** Adds Deezer playback metadata (preview clip, cover) to a stored track. */
+export function attachDeezer(id: number, deezerId: number, deezerArtistId: number, previewUrl: string | null, coverUrl: string | null): AnalyzedTrack {
+  db.prepare(`
+    UPDATE tracks SET deezer_id = ?, deezer_artist_id = COALESCE(deezer_artist_id, ?),
+      preview_url = COALESCE(?, preview_url), cover_url = COALESCE(?, cover_url)
+    WHERE id = ?
+  `).run(deezerId, deezerArtistId, previewUrl, coverUrl, id);
+  return rowToTrack(db.prepare("SELECT * FROM tracks WHERE id = ?").get(id));
+}

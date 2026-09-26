@@ -1,0 +1,143 @@
+// Grows the library around a searched track: the artist and their Deezer "related artists",
+// with each artist's catalog (and measured features) taken from ReccoBeats.
+// Only tracks with measured features are stored.
+import * as db from "./db";
+import * as deezer from "./deezer";
+import type { DeezerArtist, DeezerTrack } from "./deezer";
+import * as reccobeats from "./reccobeats";
+import type { RbTrack } from "./reccobeats";
+import { mapLimit } from "./http";
+import { featuresFromReccoBeats } from "./adapters";
+import { normalizeTitle } from "./normalize";
+import type { AnalyzedTrack, TrackIdentity } from "./types";
+
+const RELATED_ARTISTS = 10;
+const REEXPAND_AFTER_DAYS = 7;
+
+export interface GrowthReport {
+  skipped?: string;
+  artistsScanned: number;
+  artistsConfirmed: number;
+  tracksSeen: number;
+  alreadyStored: number;
+  added: number;
+  withoutData: number;
+  errors: string[];
+}
+
+interface ArtistCatalog {
+  artist: DeezerArtist;
+  tracks: RbTrack[];
+  deezerByTitle: Map<string, DeezerTrack>;
+}
+
+/**
+ * ReccoBeats often has several artists with the same name (six called "DVS1"). The right one is
+ * the one whose catalog shares track titles with the artist's Deezer top tracks; with no overlap
+ * the artist is skipped rather than guessed.
+ */
+async function catalogFor(artist: DeezerArtist): Promise<ArtistCatalog | null> {
+  const top = await deezer.getArtistTopTracks(artist.id, 25);
+  const deezerByTitle = new Map(top.map((t) => [normalizeTitle(t.title), t]));
+  if (deezerByTitle.size === 0) return null;
+
+  let best: { tracks: RbTrack[]; overlap: number } | null = null;
+  for (const candidate of await reccobeats.findArtistsExact(artist.name)) {
+    const tracks = await reccobeats.getArtistTracks(candidate.id, 1);
+    const overlap = tracks.filter((t) => deezerByTitle.has(normalizeTitle(t.trackTitle))).length;
+    if (overlap > 0 && (!best || overlap > best.overlap)) best = { tracks, overlap };
+  }
+  return best ? { artist, tracks: best.tracks, deezerByTitle } : null;
+}
+
+export async function growLibraryAround(seed: AnalyzedTrack): Promise<GrowthReport> {
+  const report: GrowthReport = {
+    artistsScanned: 0, artistsConfirmed: 0, tracksSeen: 0, alreadyStored: 0, added: 0, withoutData: 0, errors: [],
+  };
+
+  let seedArtist: DeezerArtist | null = null;
+  try {
+    seedArtist = seed.deezerArtistId
+      ? await deezer.getArtist(seed.deezerArtistId)
+      : await deezer.findArtistExact(seed.artist);
+  } catch (e) {
+    report.errors.push(`Deezer artist lookup: ${(e as Error).message}`);
+  }
+  if (!seedArtist) {
+    report.skipped = `artist "${seed.artist}" not found on Deezer`;
+    return report;
+  }
+
+  const last = db.artistExpandedAt(seedArtist.id);
+  if (last && Date.now() - last.getTime() < REEXPAND_AFTER_DAYS * 86400_000) {
+    report.skipped = `already grown from ${seedArtist.name} on ${last.toISOString().slice(0, 10)}`;
+    return report;
+  }
+
+  let related: DeezerArtist[] = [];
+  try {
+    related = await deezer.getRelatedArtists(seedArtist.id, RELATED_ARTISTS);
+  } catch (e) {
+    report.errors.push(`Deezer related artists: ${(e as Error).message}`);
+  }
+  const artists = [seedArtist, ...related];
+  report.artistsScanned = artists.length;
+
+  const catalogs = (await mapLimit(artists, 3, async (a) => {
+    try {
+      return await catalogFor(a);
+    } catch (e) {
+      report.errors.push(`Catalog for ${a.name}: ${(e as Error).message}`);
+      return null;
+    }
+  })).filter((c): c is ArtistCatalog => c !== null);
+  report.artistsConfirmed = catalogs.length;
+
+  // Collect tracks not yet stored, remembering which artist (and Deezer track, if any) each belongs to
+  const pending = new Map<string, { rb: RbTrack; catalog: ArtistCatalog }>();
+  for (const catalog of catalogs) {
+    for (const rb of catalog.tracks) {
+      if (rb.isrc) pending.set(rb.isrc.toUpperCase(), { rb, catalog });
+    }
+  }
+  report.tracksSeen = pending.size;
+  const stored = db.knownIsrcs([...pending.keys()]);
+  report.alreadyStored = stored.size;
+  for (const isrc of stored) pending.delete(isrc);
+
+  if (pending.size > 0) {
+    try {
+      const features = await reccobeats.getFeatures([...pending.values()].map((p) => p.rb.id));
+      for (const { rb, catalog } of pending.values()) {
+        const f = features.get(rb.id);
+        if (!f) {
+          report.withoutData++;
+          continue;
+        }
+        const fans = catalog.artist.nb_fan ?? null;
+        const dz = catalog.deezerByTitle.get(normalizeTitle(rb.trackTitle));
+        const base: TrackIdentity = dz && dz.artist.id === catalog.artist.id
+          ? deezer.toIdentity(dz, fans)
+          : {
+              // Full credit (remixes/collabs list several artists); preview/cover are fetched by ISRC when shown
+              artist: [...new Set(rb.artists.map((a) => a.name).filter((n) => !/^various artists$/i.test(n)))].join(", ") || catalog.artist.name,
+              title: rb.trackTitle, isrc: rb.isrc, deezerId: null,
+              deezerArtistId: catalog.artist.id, reccobeatsId: null, spotifyId: null, previewUrl: null, coverUrl: null,
+              artistFans: fans, durationSec: rb.durationMs ? Math.round(rb.durationMs / 1000) : null, releaseDate: null,
+            };
+        db.saveTrack(
+          { ...base, isrc: rb.isrc, reccobeatsId: rb.id, spotifyId: reccobeats.spotifyIdOf(rb) },
+          featuresFromReccoBeats(f, true),
+          "reccobeats",
+        );
+        report.added++;
+      }
+    } catch (e) {
+      report.errors.push(`ReccoBeats features: ${(e as Error).message}`);
+    }
+  }
+
+  // Only mark as done when it actually worked, so a failed run is retried on the next search
+  if (report.errors.length === 0 && report.artistsConfirmed > 0) db.markArtistExpanded(seedArtist.id, seedArtist.name);
+  return report;
+}

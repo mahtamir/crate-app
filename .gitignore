@@ -6,3 +6,6 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Local track library (grows with every search; back it up, do not commit)
+data/

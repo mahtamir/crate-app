@@ -1,0 +1,147 @@
+// Turns a search query ("d.dan post kyiv") into a stored, analyzed track.
+// Order: local database -> each analysis adapter in turn -> give up with a reason. Nothing is guessed.
+import * as db from "./db";
+import * as deezer from "./deezer";
+import type { DeezerTrack } from "./deezer";
+import * as reccobeats from "./reccobeats";
+import type { RbTrack } from "./reccobeats";
+import { ANALYSIS_ADAPTERS, AnalysisContext } from "./adapters";
+import { normalize, normalizeTitle, queryMatchesTrack, sameArtist } from "./normalize";
+import type { AnalyzedTrack, TrackIdentity } from "./types";
+
+export interface AnalysisAttempt {
+  step: string;
+  outcome: "hit" | "no-data" | "error" | "skipped";
+  detail?: string;
+}
+
+export type AnalysisOutcome =
+  | { status: "analyzed"; track: AnalyzedTrack; fromCache: boolean; attempts: AnalysisAttempt[] }
+  | { status: "not-found"; attempts: AnalysisAttempt[] }        // no source could identify the track
+  | { status: "no-data"; artist: string; title: string; attempts: AnalysisAttempt[] }; // identified, but unmeasured
+
+function errText(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
+}
+
+/**
+ * When Deezer doesn't know a track, try to identify it in the ReccoBeats catalog by name.
+ * The query can be "artist - title", "title - artist" or "artist title" with no separator,
+ * so each way of splitting it is checked against exact artist names.
+ */
+async function identifyViaReccoBeats(query: string): Promise<{ artist: string; track: RbTrack } | null> {
+  const splits: string[] = [];
+  const dashParts = query.split(/\s+[-–—]\s+/);
+  if (dashParts.length === 2) splits.push(dashParts[0], dashParts[1]);
+  const words = query.trim().split(/\s+/);
+  for (let i = 1; i < words.length; i++) splits.push(words.slice(0, i).join(" "));
+
+  const tried = new Set<string>();
+  for (const artistGuess of splits) {
+    const key = normalize(artistGuess);
+    if (!key || tried.has(key)) continue;
+    tried.add(key);
+    for (const artist of await reccobeats.findArtistsExact(artistGuess)) {
+      const tracks = await reccobeats.getArtistTracks(artist.id);
+      const hits = tracks.filter((t) => queryMatchesTrack(query, artist.name, t.trackTitle));
+      const exact = hits.find((t) => normalize(query).includes(normalizeTitle(t.trackTitle)));
+      const hit = exact ?? hits[0];
+      if (hit) return { artist: artist.name, track: hit };
+    }
+  }
+  return null;
+}
+
+export async function analyzeQuery(query: string): Promise<AnalysisOutcome> {
+  const attempts: AnalysisAttempt[] = [];
+
+  // 1. Local database
+  const cached = db.findByQuery(query);
+  if (cached) {
+    attempts.push({ step: "database", outcome: "hit", detail: `stored ${cached.analyzedAt} from ${cached.source}` });
+    return { status: "analyzed", track: cached, fromCache: true, attempts };
+  }
+  attempts.push({ step: "database", outcome: "no-data" });
+
+  // 2. Identify the track (Deezer first: it gives ISRC, preview clip and cover art)
+  let deezerTrack: DeezerTrack | null = null;
+  let deezerVersions: DeezerTrack[] = [];
+  try {
+    const verified = await deezer.findVerifiedTracks(query);
+    deezerTrack = verified[0] ?? null;
+    if (deezerTrack) {
+      const primary = deezerTrack;
+      deezerVersions = verified.slice(1).filter((t) =>
+        sameArtist(t.artist.name, primary.artist.name) && normalizeTitle(t.title) === normalizeTitle(primary.title));
+    }
+    attempts.push({ step: "identify:deezer", outcome: deezerTrack ? "hit" : "no-data",
+      detail: deezerTrack ? `${deezerTrack.artist.name} - ${deezerTrack.title} (ISRC ${deezerTrack.isrc ?? "none"})` : undefined });
+  } catch (e) {
+    attempts.push({ step: "identify:deezer", outcome: "error", detail: errText(e) });
+  }
+
+  // The same track may already be stored under a different spelling of the query
+  if (deezerTrack) {
+    const known = (deezerTrack.isrc && db.findByIsrc(deezerTrack.isrc)) || db.findByDeezerId(deezerTrack.id);
+    if (known) {
+      attempts.push({ step: "database:by-id", outcome: "hit" });
+      return { status: "analyzed", track: known, fromCache: true, attempts };
+    }
+  }
+
+  let rbTrack: RbTrack | null = null;
+  let artist: string;
+  let title: string;
+  if (deezerTrack) {
+    artist = deezerTrack.artist.name;
+    title = deezerTrack.title;
+  } else {
+    try {
+      const found = await identifyViaReccoBeats(query);
+      attempts.push({ step: "identify:reccobeats", outcome: found ? "hit" : "no-data",
+        detail: found ? `${found.artist} - ${found.track.trackTitle}` : undefined });
+      if (!found) return { status: "not-found", attempts };
+      rbTrack = found.track;
+      artist = found.artist;
+      title = found.track.trackTitle;
+    } catch (e) {
+      attempts.push({ step: "identify:reccobeats", outcome: "error", detail: errText(e) });
+      return { status: "not-found", attempts };
+    }
+  }
+
+  // 3. Analysis adapters, in order
+  const ctx: AnalysisContext = { artist, title, deezer: deezerTrack, deezerVersions, reccobeats: rbTrack };
+  for (const adapter of ANALYSIS_ADAPTERS) {
+    try {
+      const result = await adapter.analyze(ctx);
+      if (!result) {
+        attempts.push({ step: `analyze:${adapter.name}`, outcome: "no-data" });
+        continue;
+      }
+      attempts.push({ step: `analyze:${adapter.name}`, outcome: "hit", detail: `${result.features.bpm} BPM` });
+
+      let fans: number | null = null;
+      if (deezerTrack) {
+        try { fans = (await deezer.getArtist(deezerTrack.artist.id)).nb_fan ?? null; } catch { /* fan count is optional metadata */ }
+      }
+      const identity: TrackIdentity = deezerTrack
+        ? deezer.toIdentity(deezerTrack, fans)
+        : {
+            artist, title, isrc: rbTrack?.isrc ?? null, deezerId: null, deezerArtistId: null,
+            reccobeatsId: rbTrack?.id ?? null, spotifyId: rbTrack ? reccobeats.spotifyIdOf(rbTrack) : null,
+            previewUrl: null, coverUrl: null, artistFans: null,
+            durationSec: rbTrack?.durationMs ? Math.round(rbTrack.durationMs / 1000) : null, releaseDate: null,
+          };
+      for (const [k, v] of Object.entries(result.identity ?? {})) {
+        if (v !== null && v !== undefined) (identity as any)[k] = v;
+      }
+      const track = db.saveTrack(identity, result.features, adapter.name);
+      return { status: "analyzed", track, fromCache: false, attempts };
+    } catch (e) {
+      attempts.push({ step: `analyze:${adapter.name}`, outcome: "error", detail: errText(e) });
+    }
+  }
+
+  return { status: "no-data", artist, title, attempts };
+}

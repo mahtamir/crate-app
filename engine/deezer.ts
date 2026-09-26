@@ -1,0 +1,110 @@
+// Deezer public API: track identity (ISRC), preview clips, cover art, fan counts,
+// related artists, and a BPM field that is 0 when unknown (which is most underground tracks).
+import { fetchJson } from "./http";
+import type { TrackIdentity } from "./types";
+import { normalize, normalizeTitle, queryMatchesTrack, sameArtist } from "./normalize";
+
+const BASE = "https://api.deezer.com";
+
+export interface DeezerTrack {
+  id: number;
+  title: string;
+  isrc?: string;
+  duration: number;
+  bpm?: number;
+  preview: string;
+  release_date?: string;
+  artist: { id: number; name: string; nb_fan?: number };
+  contributors?: { id: number; name: string }[];
+  album: { title: string; cover_big?: string; cover_medium?: string; release_date?: string };
+}
+
+export interface DeezerArtist {
+  id: number;
+  name: string;
+  nb_fan: number;
+}
+
+async function deezer<T>(pathAndQuery: string): Promise<T> {
+  const data = await fetchJson<any>("Deezer", `${BASE}${pathAndQuery}`);
+  // Deezer reports errors (including rate limiting) with HTTP 200 and an `error` object
+  if (data?.error) throw new Error(`Deezer error: ${data.error.message || JSON.stringify(data.error)}`);
+  return data as T;
+}
+
+export async function getTrack(id: number): Promise<DeezerTrack> {
+  return deezer<DeezerTrack>(`/track/${id}`);
+}
+
+export async function getArtist(id: number): Promise<DeezerArtist> {
+  return deezer<DeezerArtist>(`/artist/${id}`);
+}
+
+/**
+ * Finds the track a free-text query refers to. Deezer's search returns unrelated tracks
+ * instead of nothing (e.g. "igneqz" -> Aloe Blacc), so every result is verified with queryMatchesTrack.
+ */
+export async function findVerifiedTracks(query: string): Promise<DeezerTrack[]> {
+  const res = await deezer<{ data: DeezerTrack[] }>(`/search?q=${encodeURIComponent(query)}&limit=25`);
+  const verified = (res.data || []).filter((t) => queryMatchesTrack(query, t.artist.name, t.title));
+  // Results whose whole title is in the query (not a remix of it) first, otherwise Deezer's order
+  const q = normalize(query);
+  const isExact = (t: DeezerTrack) => (q.includes(normalizeTitle(t.title)) ? 1 : 0);
+  return verified.sort((a, b) => isExact(b) - isExact(a));
+}
+
+export async function findTrackByQuery(query: string): Promise<DeezerTrack | null> {
+  return (await findVerifiedTracks(query))[0] ?? null;
+}
+
+export async function findArtistExact(name: string): Promise<DeezerArtist | null> {
+  const res = await deezer<{ data: DeezerArtist[] }>(`/search/artist?q=${encodeURIComponent(name)}&limit=10`);
+  return (res.data || []).find((a) => sameArtist(a.name, name)) ?? null;
+}
+
+export async function getRelatedArtists(artistId: number, limit = 10): Promise<DeezerArtist[]> {
+  const res = await deezer<{ data: DeezerArtist[] }>(`/artist/${artistId}/related?limit=${limit}`);
+  return res.data || [];
+}
+
+export async function getArtistTopTracks(artistId: number, limit = 10): Promise<DeezerTrack[]> {
+  const res = await deezer<{ data: DeezerTrack[] }>(`/artist/${artistId}/top?limit=${limit}`);
+  return res.data || [];
+}
+
+export function coverOf(t: DeezerTrack): string | null {
+  return t.album?.cover_big || t.album?.cover_medium || null;
+}
+
+/** Deezer preview links are signed and expire (`exp=<unix seconds>` in the URL). */
+export function previewExpired(url: string | null, marginSec = 600): boolean {
+  if (!url) return true;
+  const m = url.match(/exp=(\d+)/);
+  if (!m) return false;
+  return Number(m[1]) < Date.now() / 1000 + marginSec;
+}
+
+export function toIdentity(t: DeezerTrack, fans: number | null): TrackIdentity {
+  return {
+    artist: t.artist.name,
+    title: t.title,
+    isrc: t.isrc ?? null,
+    deezerId: t.id,
+    deezerArtistId: t.artist.id,
+    reccobeatsId: null,
+    spotifyId: null,
+    previewUrl: t.preview || null,
+    coverUrl: coverOf(t),
+    artistFans: fans,
+    durationSec: t.duration || null,
+    releaseDate: t.release_date ?? t.album?.release_date ?? null,
+  };
+}
+
+/** Looks a recording up by ISRC. Null when Deezer doesn't have it. */
+export async function getTrackByIsrc(isrc: string): Promise<DeezerTrack | null> {
+  const data = await fetchJson<any>("Deezer", `${BASE}/track/isrc:${encodeURIComponent(isrc)}`);
+  if (data?.error?.code === 800) return null; // "no data"
+  if (data?.error) throw new Error(`Deezer error: ${data.error.message || JSON.stringify(data.error)}`);
+  return data as DeezerTrack;
+}
