@@ -41,7 +41,13 @@ export interface TrackAudioAnalysis {
 class AudioEngine {
   private audioCtx: AudioContext | null = null;
   private bufferCache: Map<string, AudioBuffer> = new Map();
+  private pendingFetches: Map<string, Promise<AudioBuffer>> = new Map();
   private waveformCache: Map<string, number[]> = new Map();
+  // Caps how many tracks get their waveform pre-analyzed in the background at once, so a page of
+  // results doesn't flood the connection and slow down whichever track someone actually taps.
+  private analysisQueueActive = 0;
+  private readonly analysisQueueLimit = 3;
+  private analysisQueueWaiters: (() => void)[] = [];
   private analysisCache: Map<string, TrackAudioAnalysis> = new Map();
   private activeSources: AudioBufferSourceNode[] = [];
   private activeGainNodes: GainNode[] = [];
@@ -107,37 +113,57 @@ class AudioEngine {
     if (this.analysisCache.has(url)) {
       return this.analysisCache.get(url)!;
     }
-    const buffer = await this.fetchAndDecodeAudio(url);
-    const analysis = this.analyzeAudio(buffer);
-    this.analysisCache.set(url, analysis);
-    this.waveformCache.set(url, analysis.waveformPeaks);
-    return analysis;
+
+    if (this.analysisQueueActive >= this.analysisQueueLimit) {
+      await new Promise<void>((resolve) => this.analysisQueueWaiters.push(resolve));
+      // The cache may already hold the answer by the time this waiter is released.
+      if (this.analysisCache.has(url)) return this.analysisCache.get(url)!;
+    }
+    this.analysisQueueActive++;
+
+    try {
+      const buffer = await this.fetchAndDecodeAudio(url);
+      const analysis = this.analyzeAudio(buffer);
+      this.analysisCache.set(url, analysis);
+      this.waveformCache.set(url, analysis.waveformPeaks);
+      return analysis;
+    } finally {
+      this.analysisQueueActive--;
+      this.analysisQueueWaiters.shift()?.();
+    }
   }
 
   public async fetchAndDecodeAudio(url: string): Promise<AudioBuffer> {
     if (this.bufferCache.has(url)) {
       return this.bufferCache.get(url)!;
     }
+    // A waveform prefetch and an explicit tap-to-play can both ask for the same URL before either
+    // finishes; share the one in-flight request instead of fetching and decoding it twice.
+    const pending = this.pendingFetches.get(url);
+    if (pending) return pending;
 
-    let arrayBuffer: ArrayBuffer;
-    try {
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`Direct HTTP ${res.status}`);
-      arrayBuffer = await res.arrayBuffer();
-    } catch (directErr) {
-      // Fallback: fetch via server audio proxy to eliminate CORS/CDN blocks
+    const promise = (async () => {
+      // Deezer's CDN doesn't allow cross-origin fetches, so a direct request always fails first -
+      // going straight through our own proxy skips that guaranteed round trip.
       const proxyUrl = `/api/audio-proxy?url=${encodeURIComponent(url)}`;
       const proxyRes = await fetch(proxyUrl);
       if (!proxyRes.ok) {
         throw new Error(`Proxy HTTP ${proxyRes.status}`);
       }
-      arrayBuffer = await proxyRes.arrayBuffer();
-    }
+      const arrayBuffer = await proxyRes.arrayBuffer();
 
-    const ctx = this.getContext();
-    const audioBuffer = await ctx.decodeAudioData(arrayBuffer);
-    this.bufferCache.set(url, audioBuffer);
-    return audioBuffer;
+      const ctx = this.getContext();
+      const audioBuffer = await ctx.decodeAudioData(arrayBuffer);
+      this.bufferCache.set(url, audioBuffer);
+      return audioBuffer;
+    })();
+
+    this.pendingFetches.set(url, promise);
+    try {
+      return await promise;
+    } finally {
+      this.pendingFetches.delete(url);
+    }
   }
 
   public stop(): void {
