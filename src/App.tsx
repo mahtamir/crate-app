@@ -26,6 +26,10 @@ export default function App() {
   // Audio Playback & Player Presentation State
   const [currentTrack, setCurrentTrack] = useState<Track | null>(null);
   const [playingTrackId, setPlayingTrackId] = useState<string | null>(null);
+  // Set the moment a track is tapped, cleared once real audio actually starts (or fails) -
+  // decoding a preview we haven't cached yet can take a couple of seconds, and without this the
+  // UI looked "playing" with no sound during that gap.
+  const [loadingTrackId, setLoadingTrackId] = useState<string | null>(null);
   const [auditionPhase, setAuditionPhase] = useState<'intro' | 'drop' | 'outro' | null>(null);
   const [auditionProgress, setAuditionProgress] = useState<number>(0);
   const [isFullScreenPlayerOpen, setIsFullScreenPlayerOpen] = useState<boolean>(false);
@@ -109,6 +113,7 @@ export default function App() {
     if (playingTrackId === track.id) {
       audioEngine.stop();
       setPlayingTrackId(null);
+      setLoadingTrackId(null);
       setAuditionPhase(null);
       setAuditionProgress(0);
       return;
@@ -121,22 +126,26 @@ export default function App() {
 
     setCurrentTrack(track);
     setPlayingTrackId(track.id);
+    setLoadingTrackId(track.id);
     setAuditionPhase('intro');
     setAuditionProgress(0);
 
     try {
       await audioEngine.playSmartAudition(track.previewUrl, {
         onProgress: (phase, progress) => {
+          setLoadingTrackId(null);
           setAuditionPhase(phase);
           setAuditionProgress(progress);
         },
         onEnded: () => {
           setPlayingTrackId(null);
+          setLoadingTrackId(null);
           setAuditionPhase(null);
           setAuditionProgress(0);
         },
         onError: (errMsg) => {
           setPlayingTrackId(null);
+          setLoadingTrackId(null);
           setAuditionPhase(null);
           setAuditionProgress(0);
           addToast(errMsg || "Audio preview stream error.", "error");
@@ -145,6 +154,7 @@ export default function App() {
     } catch (err: any) {
       console.error("Audition playback failed:", err);
       setPlayingTrackId(null);
+      setLoadingTrackId(null);
       setAuditionPhase(null);
       setAuditionProgress(0);
       addToast("Failed to stream audio preview.", "error");
@@ -157,6 +167,7 @@ export default function App() {
     if (playingTrackId === seedId) {
       audioEngine.stop();
       setPlayingTrackId(null);
+      setLoadingTrackId(null);
       setAuditionPhase(null);
       setAuditionProgress(0);
       return;
@@ -187,21 +198,25 @@ export default function App() {
 
     setCurrentTrack(seedAsTrack);
     setPlayingTrackId(seedId);
+    setLoadingTrackId(seedId);
     setAuditionPhase('intro');
     setAuditionProgress(0);
 
     try {
       await audioEngine.playContinuousTrack(seed.previewUrl, {
         onProgress: (progress) => {
+          setLoadingTrackId(null);
           setAuditionProgress(progress);
         },
         onEnded: () => {
           setPlayingTrackId(null);
+          setLoadingTrackId(null);
           setAuditionPhase(null);
           setAuditionProgress(0);
         },
         onError: (errMsg) => {
           setPlayingTrackId(null);
+          setLoadingTrackId(null);
           setAuditionPhase(null);
           setAuditionProgress(0);
           addToast(errMsg || "Audio preview stream error.", "error");
@@ -210,6 +225,7 @@ export default function App() {
     } catch (err: any) {
       console.error("Seed preview failed:", err);
       setPlayingTrackId(null);
+      setLoadingTrackId(null);
       setAuditionPhase(null);
       setAuditionProgress(0);
       addToast("Failed to stream reference audio preview.", "error");
@@ -226,20 +242,24 @@ export default function App() {
 
     setCurrentTrack(track);
     setPlayingTrackId(track.id);
+    setLoadingTrackId(track.id);
     setAuditionPhase(phase);
 
     try {
       await audioEngine.playSegment(track.previewUrl, phase, {
         onProgress: (p, progress) => {
+          setLoadingTrackId(null);
           setAuditionProgress(progress);
         },
         onEnded: () => {
           setPlayingTrackId(null);
+          setLoadingTrackId(null);
           setAuditionPhase(null);
           setAuditionProgress(0);
         },
         onError: (errMsg) => {
           setPlayingTrackId(null);
+          setLoadingTrackId(null);
           setAuditionPhase(null);
           setAuditionProgress(0);
           addToast(errMsg || "Segment preview failed.", "error");
@@ -248,6 +268,7 @@ export default function App() {
     } catch (err: any) {
       console.error("Segment audition playback error:", err);
       setPlayingTrackId(null);
+      setLoadingTrackId(null);
       setAuditionPhase(null);
       setAuditionProgress(0);
       addToast("Failed to preview segment.", "error");
@@ -301,6 +322,7 @@ export default function App() {
             onSelectVibePreset={handleSelectVibePreset}
             onShowToast={addToast}
             playingTrackId={playingTrackId}
+            loadingTrackId={loadingTrackId}
             auditionPhase={auditionPhase}
             auditionProgress={auditionProgress}
             onToggleAudition={(track) => toggleAudition(track)}
@@ -318,6 +340,7 @@ export default function App() {
           <MiniPlayer
             track={currentTrack}
             isPlaying={playingTrackId === currentTrack.id}
+            isLoading={loadingTrackId === currentTrack.id}
             auditionPhase={auditionPhase}
             auditionProgress={auditionProgress}
             onTogglePlay={() => {
@@ -336,6 +359,7 @@ export default function App() {
           track={currentTrack}
           isOpen={isFullScreenPlayerOpen}
           isPlaying={currentTrack ? playingTrackId === currentTrack.id : false}
+          isLoading={currentTrack ? loadingTrackId === currentTrack.id : false}
           auditionPhase={auditionPhase}
           auditionProgress={auditionProgress}
           onClose={() => setIsFullScreenPlayerOpen(false)}

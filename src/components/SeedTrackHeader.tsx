@@ -1,5 +1,5 @@
 import React from 'react';
-import { Disc, Activity, Play, Pause, ExternalLink } from 'lucide-react';
+import { Disc, Activity, Play, Pause, ExternalLink, Loader2 } from 'lucide-react';
 import { SeedTrackData, Track } from '../types';
 import { cn } from '../lib/utils';
 import { Score } from './ScoreBadges';
@@ -7,6 +7,7 @@ import { Score } from './ScoreBadges';
 interface SeedTrackHeaderProps {
   seedTrack: SeedTrackData;
   isPlaying?: boolean;
+  isLoading?: boolean;
   auditionProgress?: number;
   onTogglePlay?: () => void;
 }
@@ -14,6 +15,7 @@ interface SeedTrackHeaderProps {
 export const SeedTrackHeader: React.FC<SeedTrackHeaderProps> = ({
   seedTrack,
   isPlaying = false,
+  isLoading = false,
   onTogglePlay
 }) => {
   const hasPreview = !!seedTrack.previewUrl;
@@ -85,7 +87,9 @@ export const SeedTrackHeader: React.FC<SeedTrackHeaderProps> = ({
                 : "bg-black/35 text-white/90 group-hover/seedart:bg-black/60 group-hover/seedart:text-white"
             )}
           >
-            {isPlaying ? (
+            {isLoading ? (
+              <Loader2 className="w-5 h-5 text-white animate-spin" />
+            ) : isPlaying ? (
               <Pause className="w-5 h-5 fill-current text-white stroke-[1.5]" />
             ) : (
               <Play className="w-5 h-5 fill-current text-white ml-0.5 stroke-[1.5]" />

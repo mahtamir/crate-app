@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ChevronDown, Play, Pause, ExternalLink, Disc, Volume2 } from 'lucide-react';
+import { ChevronDown, Play, Pause, ExternalLink, Disc, Volume2, Loader2 } from 'lucide-react';
 import { Track } from '../types';
 import { audioEngine } from '../lib/audioEngine';
 import type { TrackSections } from '../lib/audioAnalyzer';
@@ -12,6 +12,7 @@ interface FullScreenPlayerProps {
   track: Track | null;
   isOpen: boolean;
   isPlaying: boolean;
+  isLoading?: boolean;
   auditionPhase: 'intro' | 'drop' | 'outro' | null;
   auditionProgress: number;
   onClose: () => void;
@@ -23,6 +24,7 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
   track,
   isOpen,
   isPlaying,
+  isLoading = false,
   auditionPhase,
   auditionProgress,
   onClose,
@@ -274,7 +276,9 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
           className="w-14 h-14 rounded-full bg-[#1F6131] text-white border-[2px] border-[#2ebd54] flex items-center justify-center shadow-lg hover:scale-105 active:scale-95 transition-all cursor-pointer"
           aria-label={isPlaying ? "Pause track audition" : "Play track audition"}
         >
-          {isPlaying ? (
+          {isLoading ? (
+            <Loader2 className="w-6 h-6 text-white animate-spin" />
+          ) : isPlaying ? (
             <Pause className="w-6 h-6 fill-current text-white" />
           ) : (
             <Play className="w-6 h-6 fill-current text-white ml-0.5" />

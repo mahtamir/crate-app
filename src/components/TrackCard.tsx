@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Play, Pause, ExternalLink, Disc } from 'lucide-react';
+import { Play, Pause, ExternalLink, Disc, Loader2 } from 'lucide-react';
 import { Track } from '../types';
 import { audioEngine } from '../lib/audioEngine';
 import type { TrackSections } from '../lib/audioAnalyzer';
@@ -11,6 +11,7 @@ import { cn } from '../lib/utils';
 interface TrackCardProps {
   track: Track;
   isPlaying: boolean;
+  isLoading?: boolean;
   auditionPhase: 'intro' | 'drop' | 'outro' | null;
   auditionProgress: number;
   onTapAudition: () => void;
@@ -21,6 +22,7 @@ interface TrackCardProps {
 export const TrackCard: React.FC<TrackCardProps> = ({
   track,
   isPlaying,
+  isLoading = false,
   auditionPhase,
   auditionProgress,
   onTapAudition,
@@ -102,7 +104,9 @@ export const TrackCard: React.FC<TrackCardProps> = ({
                 : "bg-black/40 text-white/90 group-hover/art:bg-black/60 group-hover/art:text-white"
             )}
           >
-            {isPlaying ? (
+            {isLoading ? (
+              <Loader2 className="w-5 h-5 text-white animate-spin" />
+            ) : isPlaying ? (
               <Pause className="w-5 h-5 fill-current text-white stroke-[1.5]" />
             ) : (
               <Play className="w-5 h-5 fill-current text-white ml-0.5 stroke-[1.5]" />

@@ -16,6 +16,7 @@ interface DiggingRadarProps {
   onSelectVibePreset: (vibe: string) => void;
   onShowToast: (message: string, type?: 'error' | 'success' | 'info') => void;
   playingTrackId: string | null;
+  loadingTrackId: string | null;
   auditionPhase: 'intro' | 'drop' | 'outro' | null;
   auditionProgress: number;
   onToggleAudition: (track: Track) => void;
@@ -34,6 +35,7 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
   sortBy,
   onSelectVibePreset,
   playingTrackId,
+  loadingTrackId,
   auditionPhase,
   auditionProgress,
   onToggleAudition,
@@ -101,6 +103,7 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
   ];
 
   const isSeedPlaying = playingTrackId === 'seed-track-reference';
+  const isSeedLoading = loadingTrackId === 'seed-track-reference';
 
   return (
     <div className="flex-1 flex flex-col h-full bg-[#041208] overflow-y-auto px-3.5 py-2.5 select-none">
@@ -171,6 +174,7 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
             <SeedTrackHeader
               seedTrack={seedTrack}
               isPlaying={isSeedPlaying}
+              isLoading={isSeedLoading}
               auditionProgress={isSeedPlaying ? auditionProgress : 0}
               onTogglePlay={() => onToggleSeedAudition?.(seedTrack)}
             />
@@ -194,6 +198,7 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
               key={`${track.id || track.track_id || track.artist}-${track.title}-${track.bpm}-${idx}`}
               track={track}
               isPlaying={playingTrackId === track.id}
+              isLoading={loadingTrackId === track.id}
               auditionPhase={playingTrackId === track.id ? auditionPhase : null}
               auditionProgress={auditionProgress}
               onTapAudition={() => onToggleAudition(track)}

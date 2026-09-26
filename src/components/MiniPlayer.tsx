@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Track } from '../types';
-import { Play, Pause, ChevronUp, Disc3 } from 'lucide-react';
+import { Play, Pause, ChevronUp, Disc3, Loader2 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { WaveformPlayhead } from './WaveformPlayhead';
 import { audioEngine } from '../lib/audioEngine';
@@ -8,6 +8,7 @@ import { audioEngine } from '../lib/audioEngine';
 interface MiniPlayerProps {
   track: Track | null;
   isPlaying: boolean;
+  isLoading?: boolean;
   auditionPhase: 'intro' | 'drop' | 'outro' | null;
   auditionProgress: number;
   onTogglePlay: () => void;
@@ -17,6 +18,7 @@ interface MiniPlayerProps {
 export const MiniPlayer: React.FC<MiniPlayerProps> = ({
   track,
   isPlaying,
+  isLoading = false,
   auditionPhase,
   auditionProgress,
   onTogglePlay,
@@ -101,7 +103,9 @@ export const MiniPlayer: React.FC<MiniPlayerProps> = ({
         className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-[4px] bg-[#47106B] border-[1.5px] border-[#7424A9] text-white flex items-center justify-center shadow-md shrink-0 cursor-pointer active:scale-95 transition-transform"
         aria-label={isPlaying ? "Pause track" : "Play track"}
       >
-        {isPlaying ? (
+        {isLoading ? (
+          <Loader2 className="w-4 h-4 animate-spin" />
+        ) : isPlaying ? (
           <Pause className="w-4 h-4 fill-current" />
         ) : (
           <Play className="w-4 h-4 fill-current ml-0.5" />
