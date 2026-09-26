@@ -63,7 +63,7 @@ export async function findTrackByQuery(query: string): Promise<DeezerTrack | nul
  * than guessing which one, this collects one track per distinct artist whose title exactly matches,
  * so the caller can ask the person to pick.
  */
-export async function findCandidatesByTitle(query: string, limit = 8): Promise<DeezerTrack[]> {
+export async function findCandidatesByTitle(query: string, limit = 25): Promise<DeezerTrack[]> {
   const res = await deezer<{ data: DeezerTrack[] }>(`/search?q=${encodeURIComponent(query)}&limit=25`);
   const matches = (res.data || []).filter((t) => queryIsJustTitle(query, t.title));
   const seenArtists = new Set<number>();
