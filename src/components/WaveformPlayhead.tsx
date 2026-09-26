@@ -1,23 +1,46 @@
 import React, { useMemo } from 'react';
 import { cn } from '../lib/utils';
+import type { BandPeaks } from '../lib/audioAnalyzer';
 
 interface WaveformPlayheadProps {
   progress: number; // 0 to 1
   isPlaying: boolean;
   phase?: 'intro' | 'drop' | 'outro' | null;
   customPeaks?: number[];
+  /** Real bass/mid/treble energy per bar - when present, each bar is colored by its own frequency content. */
+  bandPeaks?: BandPeaks;
   height?: number;
   className?: string;
   onSeek?: (ratio: number) => void;
   barCount?: number;
 }
 
+// Bass/mid/treble base colors, mixed per bar by each band's real relative energy there.
+const BASS_RGB: [number, number, number] = [147, 51, 234];   // purple, matches the logo
+const MID_RGB: [number, number, number] = [46, 189, 84];     // brand green
+const TREBLE_RGB: [number, number, number] = [94, 200, 232]; // cyan, distinct from both
+
+function mixBandColor(bass: number, mid: number, treble: number): string {
+  const total = bass + mid + treble;
+  if (total <= 0) return 'rgb(31, 97, 49)'; // falls back to a neutral dark green when there's no signal
+  // Bands are rarely 100% one thing, so an unweighted blend reads as muddy grey - squaring each
+  // share before renormalizing pushes the color toward whichever band actually dominates that bar,
+  // matching how real DJ software waveforms read as clearly bass-, mid-, or treble-heavy at a glance.
+  const sB = (bass / total) ** 2, sM = (mid / total) ** 2, sT = (treble / total) ** 2;
+  const sTotal = sB + sM + sT || 1;
+  const wB = sB / sTotal, wM = sM / sTotal, wT = sT / sTotal;
+  const r = Math.round(BASS_RGB[0] * wB + MID_RGB[0] * wM + TREBLE_RGB[0] * wT);
+  const g = Math.round(BASS_RGB[1] * wB + MID_RGB[1] * wM + TREBLE_RGB[1] * wT);
+  const b = Math.round(BASS_RGB[2] * wB + MID_RGB[2] * wM + TREBLE_RGB[2] * wT);
+  return `rgb(${r}, ${g}, ${b})`;
+}
 
 export const WaveformPlayhead: React.FC<WaveformPlayheadProps> = ({
   progress = 0,
   isPlaying = false,
   phase,
   customPeaks,
+  bandPeaks,
   height = 28,
   className,
   onSeek,
@@ -34,38 +57,21 @@ export const WaveformPlayhead: React.FC<WaveformPlayheadProps> = ({
 
   const clampedProgress = Math.max(0, Math.min(1, progress));
 
-  // Build SVG path with sharp angular peaks connected by straight lines (no smooth curves)
-  // We plot an upper line with sharp triangular peaks and straight lines returning to center or lower peaks
-  const svgPaths = useMemo(() => {
-    if (peaks.length === 0) return { outlinePath: '', fillPath: '' };
+  // Each bar: position, height (from overall loudness) and color (from that bar's real bass/mid/treble mix)
+  const bars = useMemo(() => {
     const n = peaks.length;
-    const step = 100 / (n - 1);
-
-    // Upper sharp points: straight lines connecting points
-    let topPoints: string[] = [];
-    let bottomPoints: string[] = [];
-
-    for (let i = 0; i < n; i++) {
-      const x = (i * step).toFixed(2);
-      const val = peaks[i];
-      // 50 is center, max amplitude is 45
-      const yTop = (50 - val * 45).toFixed(2);
-      const yBottom = (50 + val * 45).toFixed(2);
-      topPoints.push(`${x},${yTop}`);
-      bottomPoints.unshift(`${x},${yBottom}`);
-    }
-
-    // Connect in straight lines (polygon / polyline)
-    const polyPath = `M ${topPoints[0]} L ` + topPoints.slice(1).join(' L ') + ' L ' + bottomPoints.join(' L ') + ' Z';
-    const topStrokePath = `M ${topPoints[0]} L ` + topPoints.slice(1).join(' L ');
-    const bottomStrokePath = `M ${bottomPoints[bottomPoints.length - 1]} L ` + bottomPoints.reverse().slice(1).join(' L ');
-
-    return {
-      polyPath,
-      topStrokePath,
-      bottomStrokePath
-    };
-  }, [peaks]);
+    if (n === 0) return [];
+    const barWidth = 100 / n;
+    return peaks.map((val, i) => {
+      const x = i * barWidth;
+      const h = val * 90; // max amplitude ~90% of the 0-100 viewBox
+      const y = 50 - h / 2;
+      const color = bandPeaks
+        ? mixBandColor(bandPeaks.bass[i] ?? 0, bandPeaks.mid[i] ?? 0, bandPeaks.treble[i] ?? 0)
+        : null;
+      return { x, y, width: barWidth * 0.72, height: h, color };
+    });
+  }, [peaks, bandPeaks]);
 
   const handleClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!onSeek) return;
@@ -85,51 +91,33 @@ export const WaveformPlayhead: React.FC<WaveformPlayheadProps> = ({
       )}
       style={{ height: `${height}px` }}
     >
-      {/* Sharp Angular Waveform SVG (Straight lines, sharp peaks) */}
+      {/* Per-bar waveform: real bass/mid/treble color mix when available, brand green otherwise */}
       <svg
         viewBox="0 0 100 100"
         preserveAspectRatio="none"
         className="w-full h-full pointer-events-none"
       >
-        {/* Unplayed sharp angular peaks (Forest Green / Dark Charcoal base) */}
-        <path
-          d={svgPaths.polyPath}
-          fill="#1F6131"
-          fillOpacity={0.28}
-          stroke="#1F6131"
-          strokeWidth="1.5"
-          strokeLinejoin="miter"
-          strokeMiterlimit={10}
-          vectorEffect="non-scaling-stroke"
-        />
-
         {/* Centerline zero-cross reference */}
         <line
-          x1="0"
-          y1="50"
-          x2="100"
-          y2="50"
-          stroke="#47106B"
-          strokeWidth="1"
-          strokeDasharray="2,2"
-          strokeOpacity={0.6}
+          x1="0" y1="50" x2="100" y2="50"
+          stroke="#47106B" strokeWidth="1" strokeDasharray="2,2" strokeOpacity={0.6}
         />
 
-        {/* Played sharp angular peaks overlay clipped to progress */}
-        {clampedProgress > 0 && (
-          <g style={{ clipPath: `polygon(0 0, ${clampedProgress * 100}% 0, ${clampedProgress * 100}% 100%, 0 100%)` }}>
-            <path
-              d={svgPaths.polyPath}
-              fill="#571F7D"
-              fillOpacity={0.7}
-              stroke="#7424A9"
-              strokeWidth="1.5"
-              strokeLinejoin="miter"
-              strokeMiterlimit={10}
-              vectorEffect="non-scaling-stroke"
+        {bars.map((bar, i) => {
+          const barCenterRatio = (bar.x + bar.width / 2) / 100;
+          const isPlayed = barCenterRatio <= clampedProgress;
+          return (
+            <rect
+              key={i}
+              x={bar.x}
+              y={bar.y}
+              width={bar.width}
+              height={bar.height}
+              fill={bar.color ?? '#1F6131'}
+              fillOpacity={isPlayed ? 0.95 : 0.7}
             />
-          </g>
-        )}
+          );
+        })}
       </svg>
 
       {/* Sharp Playhead: Thin vertical line in the accent color */}

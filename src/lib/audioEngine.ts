@@ -1,4 +1,4 @@
-import { detectSections, TrackSections } from './audioAnalyzer';
+import { detectSections, TrackSections, bandPeaksOf, BandPeaks } from './audioAnalyzer';
 
 export type AuditionPhase = 'intro' | 'drop' | 'outro';
 
@@ -32,6 +32,8 @@ export interface SmartAuditionOptions {
 export interface TrackAudioAnalysis {
   duration: number;
   waveformPeaks: number[];
+  /** Real bass/mid/treble energy per bar, from the same decoded audio - powers the colored waveform. */
+  bandPeaks: BandPeaks;
   detectedDropTime: number;
   /** Measured from the audio's energy; intro/outro are null when the audio doesn't contain them */
   segments: TrackSections;
@@ -98,11 +100,13 @@ class AudioEngine {
     }
     const max = Math.max(...peaks, 0.01);
     const waveformPeaks = peaks.map(p => Math.max(0.14, Math.min(1.0, p / max)));
+    const bandPeaks = bandPeaksOf(buffer, numBars);
 
     const segments = detectSections(buffer);
     return {
       duration,
       waveformPeaks,
+      bandPeaks,
       detectedDropTime: segments.drop.start,
       segments,
       isFullTrack: duration >= 60

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Play, Pause, ExternalLink, Disc, Volume2, Loader2 } from 'lucide-react';
 import { Track } from '../types';
 import { audioEngine } from '../lib/audioEngine';
-import type { TrackSections } from '../lib/audioAnalyzer';
+import type { TrackSections, BandPeaks } from '../lib/audioAnalyzer';
 import { WaveformPlayhead } from './WaveformPlayhead';
 import { Score } from './ScoreBadges';
 import { displayArtist } from '../lib/trackDisplay';
@@ -33,6 +33,7 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
 }) => {
   // Empty until the real preview audio has been decoded
   const [waveformPeaks, setWaveformPeaks] = useState<number[]>([]);
+  const [bandPeaks, setBandPeaks] = useState<BandPeaks | undefined>(undefined);
 
   // Sections measured from the preview's audio energy
   const [analysis, setAnalysis] = useState<{ sections: TrackSections; duration: number } | null>(null);
@@ -47,6 +48,7 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
   useEffect(() => {
     let isCancelled = false;
     setWaveformPeaks([]);
+    setBandPeaks(undefined);
     setAnalysis(null);
     setAnalysisFailed(false);
     if (track?.previewUrl) {
@@ -54,6 +56,13 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
         .then(result => {
           if (isCancelled) return;
           setWaveformPeaks(result.waveformPeaks.slice(0, 36));
+          if (result.bandPeaks) {
+            setBandPeaks({
+              bass: result.bandPeaks.bass.slice(0, 36),
+              mid: result.bandPeaks.mid.slice(0, 36),
+              treble: result.bandPeaks.treble.slice(0, 36),
+            });
+          }
           setAnalysis({ sections: result.segments, duration: result.duration });
         })
         .catch(() => {
@@ -263,6 +272,7 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
             isPlaying={isPlaying}
             phase={auditionPhase}
             customPeaks={waveformPeaks}
+            bandPeaks={bandPeaks}
             height={36}
             barCount={36}
           />

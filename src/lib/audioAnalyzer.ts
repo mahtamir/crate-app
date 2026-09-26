@@ -48,6 +48,84 @@ export function findLoudestWindow(energies: number[], windowSeconds: number): nu
   return best;
 }
 
+export interface BandPeaks {
+  bass: number[];
+  mid: number[];
+  treble: number[];
+}
+
+/** Simple one-pole low-pass filter (RC circuit model) - gentle roll-off, fine for visual band splitting. */
+function onePoleLowPass(data: Float32Array, sampleRate: number, cutoffHz: number): Float32Array {
+  const rc = 1 / (2 * Math.PI * cutoffHz);
+  const dt = 1 / sampleRate;
+  const alpha = dt / (rc + dt);
+  const out = new Float32Array(data.length);
+  out[0] = data[0];
+  for (let i = 1; i < data.length; i++) {
+    out[i] = out[i - 1] + alpha * (data[i] - out[i - 1]);
+  }
+  return out;
+}
+
+/** Complementary one-pole high-pass filter. */
+function onePoleHighPass(data: Float32Array, sampleRate: number, cutoffHz: number): Float32Array {
+  const rc = 1 / (2 * Math.PI * cutoffHz);
+  const dt = 1 / sampleRate;
+  const alpha = rc / (rc + dt);
+  const out = new Float32Array(data.length);
+  out[0] = data[0];
+  for (let i = 1; i < data.length; i++) {
+    out[i] = alpha * (out[i - 1] + data[i] - data[i - 1]);
+  }
+  return out;
+}
+
+/** Raw (unnormalized) RMS energy of each of `numBars` equal-sized blocks. */
+function blockRms(data: Float32Array, numBars: number): number[] {
+  const blockSize = Math.floor(data.length / numBars);
+  const peaks: number[] = [];
+  for (let i = 0; i < numBars; i++) {
+    const start = i * blockSize;
+    let sum = 0;
+    for (let j = 0; j < blockSize; j++) {
+      const val = data[start + j];
+      sum += val * val;
+    }
+    peaks.push(Math.sqrt(sum / blockSize));
+  }
+  return peaks;
+}
+
+/**
+ * Splits the real decoded audio into bass/mid/treble bands (~250Hz and ~4kHz crossovers, the same
+ * rough split DJ software waveforms use), then measures each band's own energy per bar - a real
+ * frequency-colored waveform from the actual preview audio, not a decorative recoloring.
+ *
+ * All three bands are scaled by the SAME factor (not each to its own peak) - a low-pass filter
+ * naturally passes more raw energy than a high-pass one, so normalizing each band independently
+ * would erase whether a track is actually bass-heavy or treble-heavy, which is the whole point.
+ */
+export function bandPeaksOf(buffer: AudioBuffer, numBars: number): BandPeaks {
+  const data = buffer.getChannelData(0);
+  const sr = buffer.sampleRate;
+
+  const bass = onePoleLowPass(data, sr, 250);
+  const midHighPassed = onePoleHighPass(data, sr, 250);
+  const mid = onePoleLowPass(midHighPassed, sr, 4000);
+  const treble = onePoleHighPass(data, sr, 4000);
+
+  const rawBass = blockRms(bass, numBars);
+  const rawMid = blockRms(mid, numBars);
+  const rawTreble = blockRms(treble, numBars);
+
+  const sharedMax = Math.max(...rawBass, ...rawMid, ...rawTreble, 0.0001);
+  return {
+    bass: rawBass.map((p) => p / sharedMax),
+    mid: rawMid.map((p) => p / sharedMax),
+    treble: rawTreble.map((p) => p / sharedMax),
+  };
+}
+
 export function detectSections(buffer: AudioBuffer): TrackSections {
   const duration = buffer.duration;
   const energies = energyPerSecond(buffer);

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Play, Pause, ExternalLink, Disc, Loader2 } from 'lucide-react';
 import { Track } from '../types';
 import { audioEngine } from '../lib/audioEngine';
-import type { TrackSections } from '../lib/audioAnalyzer';
+import type { TrackSections, BandPeaks } from '../lib/audioAnalyzer';
 import { WaveformPlayhead } from './WaveformPlayhead';
 import { Score } from './ScoreBadges';
 import { displayArtist } from '../lib/trackDisplay';
@@ -32,18 +32,27 @@ export const TrackCard: React.FC<TrackCardProps> = ({
   // Dynamic waveform calculation
   // Empty until the real preview audio has been decoded; nothing is drawn from made-up data
   const [waveformPeaks, setWaveformPeaks] = useState<number[]>([]);
+  const [bandPeaks, setBandPeaks] = useState<BandPeaks | undefined>(undefined);
   // Intro/drop/outro measured from the preview's audio energy; null until analyzed
   const [sections, setSections] = useState<TrackSections | null>(null);
 
   useEffect(() => {
     let isCancelled = false;
     setWaveformPeaks([]);
+    setBandPeaks(undefined);
     setSections(null);
     if (track.previewUrl) {
       audioEngine.getTrackAnalysis(track.previewUrl)
         .then(analysis => {
           if (isCancelled) return;
           if (analysis.waveformPeaks.length > 0) setWaveformPeaks(analysis.waveformPeaks.slice(0, 28));
+          if (analysis.bandPeaks) {
+            setBandPeaks({
+              bass: analysis.bandPeaks.bass.slice(0, 28),
+              mid: analysis.bandPeaks.mid.slice(0, 28),
+              treble: analysis.bandPeaks.treble.slice(0, 28),
+            });
+          }
           setSections(analysis.segments);
         })
         .catch(() => {});
@@ -172,6 +181,7 @@ export const TrackCard: React.FC<TrackCardProps> = ({
           isPlaying={isPlaying}
           phase={isPlaying ? auditionPhase : null}
           customPeaks={waveformPeaks}
+          bandPeaks={bandPeaks}
           height={26}
           barCount={28}
           className="border-none rounded-none bg-[#0a0a14]"

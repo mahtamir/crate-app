@@ -4,6 +4,7 @@ import { Play, Pause, ChevronUp, Disc3, Loader2 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { WaveformPlayhead } from './WaveformPlayhead';
 import { audioEngine } from '../lib/audioEngine';
+import type { BandPeaks } from '../lib/audioAnalyzer';
 
 interface MiniPlayerProps {
   track: Track | null;
@@ -25,15 +26,23 @@ export const MiniPlayer: React.FC<MiniPlayerProps> = ({
   onExpand
 }) => {
   const [waveformPeaks, setWaveformPeaks] = useState<number[]>([]);
+  const [bandPeaks, setBandPeaks] = useState<BandPeaks | undefined>(undefined);
 
   useEffect(() => {
     let isCancelled = false;
     setWaveformPeaks([]);
+    setBandPeaks(undefined);
     if (track?.previewUrl) {
       audioEngine.getTrackAnalysis(track.previewUrl)
         .then(analysis => {
-          if (!isCancelled && analysis.waveformPeaks) {
-            setWaveformPeaks(analysis.waveformPeaks.slice(0, 24));
+          if (isCancelled) return;
+          if (analysis.waveformPeaks) setWaveformPeaks(analysis.waveformPeaks.slice(0, 24));
+          if (analysis.bandPeaks) {
+            setBandPeaks({
+              bass: analysis.bandPeaks.bass.slice(0, 24),
+              mid: analysis.bandPeaks.mid.slice(0, 24),
+              treble: analysis.bandPeaks.treble.slice(0, 24),
+            });
           }
         })
         .catch(() => {});
@@ -87,6 +96,7 @@ export const MiniPlayer: React.FC<MiniPlayerProps> = ({
             isPlaying={isPlaying}
             phase={auditionPhase}
             customPeaks={waveformPeaks}
+            bandPeaks={bandPeaks}
             height={16}
             barCount={24}
           />
