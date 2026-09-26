@@ -123,11 +123,8 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
             <div className="w-12 h-12 rounded-[4px] bg-[#1a1a2e] border-[1.5px] border-[#47106B] flex items-center justify-center text-[#1F6131] mx-auto mb-2.5 shadow-md">
               <Disc className="w-6 h-6 stroke-[2.5]" />
             </div>
-            <h2 className="text-[17px] font-black uppercase text-white tracking-tighter font-sans">
-              Sonic Matchmaker
-            </h2>
             <p className="text-[11.5px] text-[#A8A8B8] leading-relaxed max-w-xs mx-auto font-sans mt-0.5">
-              Select a curated starting point or search any artist &amp; title to match sonic and emotional DNA.
+              Search an artist and song to find its most related vibe — underground gems, hidden picks, and tracks that'll mix right in.
             </p>
           </div>
 
@@ -243,7 +240,7 @@ const SearchingIndicator: React.FC = () => {
         <div className="absolute inset-2 rounded-full border-[1.5px] border-[#1F6131] border-b-transparent animate-spin-slow" />
       </div>
       <p className="text-xs font-sans font-bold uppercase tracking-widest text-white">
-        Matching Sonic DNA
+        Digging For Matches
       </p>
       <p className="text-[10.5px] font-mono text-[#A8A8B8] mt-1">
         Analyzing BPM, Key, Energy &amp; Danceability

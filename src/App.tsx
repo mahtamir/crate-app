@@ -40,9 +40,11 @@ export default function App() {
   const addToast = useCallback((message: string, type: 'error' | 'success' | 'info' = 'error') => {
     const id = Math.random().toString(36).substring(7);
     setToasts(prev => [...prev, { id, type, message }]);
+    // Longer messages get more time on screen instead of a fixed duration that can cut them off mid-read.
+    const duration = Math.min(9000, Math.max(3500, message.length * 60));
     setTimeout(() => {
       setToasts(prev => prev.filter(t => t.id !== id));
-    }, 3500);
+    }, duration);
   }, []);
 
   const dismissToast = useCallback((id: string) => {

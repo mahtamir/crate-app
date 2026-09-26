@@ -31,7 +31,7 @@ export const ToastContainer: React.FC<ToastProps> = ({ toasts, onDismiss }) => {
           <div className="flex items-center gap-2 min-w-0">
             {toast.type === 'error' && <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />}
             {toast.type === 'success' && <CheckCircle2 className="w-4 h-4 text-[#1F6131] shrink-0" />}
-            <span className="text-[11.5px] font-sans font-medium leading-tight truncate">{toast.message}</span>
+            <span className="text-[11.5px] font-sans font-medium leading-snug">{toast.message}</span>
           </div>
           <button
             onClick={() => onDismiss(toast.id)}

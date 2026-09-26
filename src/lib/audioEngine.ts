@@ -531,6 +531,9 @@ class AudioEngine {
     }
 
     this.stop();
+    // Unlock iOS Safari's audio output synchronously within this tap, before the async fetch/decode
+    // below - resuming the context after that delay can leave playback silent with no error.
+    const ctx = this.getContext();
 
     let buffer: AudioBuffer;
     let segment: TrackSections[AuditionPhase];
@@ -556,7 +559,6 @@ class AudioEngine {
     }
 
     try {
-      const ctx = this.getContext();
       this.isPlayingAudition = true;
 
       const source = ctx.createBufferSource();
@@ -621,6 +623,11 @@ class AudioEngine {
     }
 
     this.stop();
+    // iOS Safari only unlocks audio output when the AudioContext is created/resumed synchronously
+    // within the tap that triggered it - resuming it after the fetch/decode below (which can take
+    // a couple of seconds) is too late, and playback silently produces no sound even though the
+    // progress bar still advances normally.
+    const ctx = this.getContext();
 
     try {
       this.beginExplicitPlay();
@@ -635,7 +642,6 @@ class AudioEngine {
         this.endExplicitPlay();
       }
 
-      const ctx = this.getContext();
       this.isPlayingAudition = true;
 
       // Play through track's real analyzed segments: Intro -> Drop -> Outro
@@ -721,6 +727,9 @@ class AudioEngine {
     }
 
     this.stop();
+    // Unlock iOS Safari's audio output synchronously within this tap, before the async fetch/decode
+    // below - resuming the context after that delay can leave playback silent with no error.
+    const ctx = this.getContext();
 
     try {
       this.beginExplicitPlay();
@@ -730,7 +739,6 @@ class AudioEngine {
       } finally {
         this.endExplicitPlay();
       }
-      const ctx = this.getContext();
       this.isPlayingAudition = true;
 
       const source = ctx.createBufferSource();
