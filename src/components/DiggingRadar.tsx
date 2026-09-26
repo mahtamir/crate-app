@@ -54,6 +54,20 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
     });
   }, [tracks, followerFilter]);
 
+  // Real counts behind the empty-filter message below: this scene may just be genuinely
+  // underground (most artists under 5k fans), not a bug in the filter.
+  const tierCounts = useMemo(() => {
+    let underground = 0, emerging = 0, established = 0, unknown = 0;
+    for (const t of tracks) {
+      const fans = t.artist_follower_count;
+      if (typeof fans !== 'number') unknown++;
+      else if (fans < 5000) underground++;
+      else if (fans <= 50000) emerging++;
+      else established++;
+    }
+    return { underground, emerging, established, unknown };
+  }, [tracks]);
+
   // Sort the results list
   const sortedTracks = useMemo(() => {
     console.log(`[DIGGING RADAR] Received ${tracks.length} tracks. Active sortBy: "${sortBy}", followerFilter: "${followerFilter}"`);
@@ -208,7 +222,10 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
                 No tracks match the "{followerFilter}" fan-count filter
               </p>
               <p className="text-[11px] text-[#A8A8B8] mt-1 font-sans">
-                Switch the follower filter to "Any" to view all {tracks.length} matched cuts.
+                Of these {tracks.length} matches: {tierCounts.underground} Underground (&lt;5k fans),{' '}
+                {tierCounts.emerging} Emerging (5k–50k), {tierCounts.established} Established (50k+)
+                {tierCounts.unknown > 0 ? `, ${tierCounts.unknown} with an unknown fan count` : ''}.
+                Related artists in a search can genuinely skew this way — switch to "Any" to see them all.
               </p>
             </div>
           )}

@@ -37,13 +37,19 @@ interface ArtistCatalog {
  * the artist is skipped rather than guessed.
  */
 async function catalogFor(artist: DeezerArtist): Promise<ArtistCatalog | null> {
-  const top = await deezer.getArtistTopTracks(artist.id, 25);
+  const [top, candidates] = await Promise.all([
+    deezer.getArtistTopTracks(artist.id, 15),
+    reccobeats.findArtistsExact(artist.name),
+  ]);
   const deezerByTitle = new Map(top.map((t) => [normalizeTitle(t.title), t]));
   if (deezerByTitle.size === 0) return null;
 
+  // A name can match several ReccoBeats artists (e.g. six called "DVS1"); check them at once
+  // rather than one after another, since each check is its own round trip.
+  const candidateTracks = await Promise.all(candidates.map((c) => reccobeats.getArtistTracks(c.id, 1)));
+
   let best: { tracks: RbTrack[]; overlap: number } | null = null;
-  for (const candidate of await reccobeats.findArtistsExact(artist.name)) {
-    const tracks = await reccobeats.getArtistTracks(candidate.id, 1);
+  for (const tracks of candidateTracks) {
     const overlap = tracks.filter((t) => deezerByTitle.has(normalizeTitle(t.trackTitle))).length;
     if (overlap > 0 && (!best || overlap > best.overlap)) best = { tracks, overlap };
   }
@@ -83,7 +89,7 @@ export async function growLibraryAround(seed: AnalyzedTrack): Promise<GrowthRepo
   const artists = [seedArtist, ...related];
   report.artistsScanned = artists.length;
 
-  const catalogs = (await mapLimit(artists, 3, async (a) => {
+  const catalogs = (await mapLimit(artists, 6, async (a) => {
     try {
       return await catalogFor(a);
     } catch (e) {
