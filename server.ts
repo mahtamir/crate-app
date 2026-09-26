@@ -125,7 +125,7 @@ async function startServer() {
           seed_track: null,
           total_matches: 0,
           disambiguation: outcome.candidates,
-          message: "A few different songs share that title — pick the right one:",
+          message: "Pick the track you meant:",
           analysis_attempts: outcome.attempts,
         });
       }

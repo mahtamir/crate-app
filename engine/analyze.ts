@@ -141,6 +141,25 @@ export async function analyzeQuery(query: string): Promise<AnalysisOutcome> {
         artist = deezerTrack.artist.name;
         title = deezerTrack.title;
       } else {
+        // No title match at all - the query might just be an artist's name with no track title,
+        // e.g. someone searching "Daft Punk". Offer their real top tracks to pick from.
+        let artistTracks: DeezerTrack[] = [];
+        try {
+          const artistMatch = await deezer.findArtistExact(query);
+          if (artistMatch) artistTracks = await deezer.getArtistTopTracks(artistMatch.id, 15);
+        } catch (e) {
+          attempts.push({ step: "identify:artist-only", outcome: "error", detail: errText(e) });
+        }
+
+        if (artistTracks.length > 0) {
+          attempts.push({ step: "identify:artist-only", outcome: "hit", detail: `${artistTracks.length} top tracks` });
+          return {
+            status: "ambiguous",
+            candidates: artistTracks.map((t) => ({ artist: t.artist.name, title: t.title, coverArt: deezer.coverOf(t) })),
+            attempts,
+          };
+        }
+
         return { status: "not-found", attempts };
       }
     }

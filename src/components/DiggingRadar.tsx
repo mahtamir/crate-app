@@ -109,6 +109,14 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
   const isSeedPlaying = playingTrackId === 'seed-track-reference';
   const isSeedLoading = loadingTrackId === 'seed-track-reference';
 
+  const CANDIDATE_PREVIEW_COUNT = 6;
+  const [showAllCandidates, setShowAllCandidates] = useState(false);
+  useEffect(() => {
+    setShowAllCandidates(false);
+  }, [disambiguation]);
+  const visibleCandidates = showAllCandidates ? disambiguation : disambiguation?.slice(0, CANDIDATE_PREVIEW_COUNT);
+  const hiddenCandidateCount = disambiguation ? disambiguation.length - CANDIDATE_PREVIEW_COUNT : 0;
+
   return (
     <div className="flex-1 flex flex-col h-full bg-[#041208] overflow-y-auto px-3.5 py-2.5 select-none">
       {/* Search error notification */}
@@ -124,10 +132,10 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
         <div className="mb-3">
           <div className="p-3 bg-[#1a1a2e] border-[1.5px] border-[#7424A9]/50 text-white/90 rounded-[4px] text-xs flex items-center gap-2 mb-2 font-sans">
             <AlertCircle className="w-4 h-4 shrink-0 text-[#9b39df]" />
-            <p className="leading-snug">A few different songs share that title — pick the right one:</p>
+            <p className="leading-snug">Pick the track you meant:</p>
           </div>
           <div className="flex flex-col gap-1.5">
-            {disambiguation.map((candidate, idx) => (
+            {visibleCandidates?.map((candidate, idx) => (
               <button
                 key={idx}
                 type="button"
@@ -152,6 +160,15 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
               </button>
             ))}
           </div>
+          {!showAllCandidates && hiddenCandidateCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowAllCandidates(true)}
+              className="w-full mt-1.5 py-2 rounded-[4px] border-[1.5px] border-dashed border-[#47106B] text-[11px] font-sans font-bold uppercase tracking-wider text-[#A8A8B8] hover:text-white hover:border-[#7424A9] transition-colors"
+            >
+              Show {hiddenCandidateCount} more
+            </button>
+          )}
         </div>
       )}
 
