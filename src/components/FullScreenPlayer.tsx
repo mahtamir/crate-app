@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { ChevronDown, Play, Pause, ExternalLink, Disc, Volume2, Loader2 } from 'lucide-react';
 import { Track } from '../types';
 import { audioEngine } from '../lib/audioEngine';
@@ -38,6 +38,12 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
   const [analysis, setAnalysis] = useState<{ sections: TrackSections; duration: number } | null>(null);
   const [analysisFailed, setAnalysisFailed] = useState(false);
 
+  // iOS-style drag-down-to-dismiss: tracks the current pull distance while dragging from the header.
+  const [dragY, setDragY] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+  const dragStartY = useRef<number | null>(null);
+  const DISMISS_THRESHOLD = 110;
+
   useEffect(() => {
     let isCancelled = false;
     setWaveformPeaks([]);
@@ -59,6 +65,34 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
     };
   }, [track?.previewUrl, track?.artist, track?.title]);
 
+  useEffect(() => {
+    if (!isOpen) {
+      setDragY(0);
+      setIsDragging(false);
+      dragStartY.current = null;
+    }
+  }, [isOpen]);
+
+  const handleDragStart = (clientY: number) => {
+    dragStartY.current = clientY;
+    setIsDragging(true);
+  };
+
+  const handleDragMove = (clientY: number) => {
+    if (dragStartY.current === null) return;
+    const delta = clientY - dragStartY.current;
+    if (delta > 0) setDragY(delta);
+  };
+
+  const handleDragEnd = () => {
+    dragStartY.current = null;
+    setIsDragging(false);
+    if (dragY > DISMISS_THRESHOLD) {
+      onClose();
+    }
+    setDragY(0);
+  };
+
   if (!isOpen || !track) return null;
 
   const visitUrl = track.spotify_url || track.full_track_url || `https://open.spotify.com/search/${encodeURIComponent(`${track.artist} ${track.title}`)}`;
@@ -69,14 +103,40 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col justify-between bg-[#041208] text-white overflow-y-auto overscroll-none animate-in slide-in-from-bottom duration-150"
+      className={cn(
+        "fixed inset-0 z-50 flex flex-col justify-between bg-[#041208] text-white overflow-y-auto overscroll-none",
+        !isDragging && "transition-transform duration-200 animate-in slide-in-from-bottom"
+      )}
       style={{
         paddingTop: 'env(safe-area-inset-top, 16px)',
-        paddingBottom: 'env(safe-area-inset-bottom, 24px)'
+        paddingBottom: 'env(safe-area-inset-bottom, 24px)',
+        transform: dragY > 0 ? `translateY(${dragY}px)` : undefined,
+        opacity: dragY > 0 ? Math.max(0.5, 1 - dragY / 400) : 1,
       }}
     >
+      {/* Drag handle: swipe down anywhere on this grip or the header to dismiss, like an iOS sheet */}
+      <div
+        className="w-full flex justify-center pt-1 pb-1 shrink-0 cursor-grab active:cursor-grabbing touch-none"
+        onTouchStart={(e) => handleDragStart(e.touches[0].clientY)}
+        onTouchMove={(e) => handleDragMove(e.touches[0].clientY)}
+        onTouchEnd={handleDragEnd}
+        onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); handleDragStart(e.clientY); }}
+        onPointerMove={(e) => isDragging && handleDragMove(e.clientY)}
+        onPointerUp={handleDragEnd}
+      >
+        <div className="w-9 h-1 rounded-full bg-[#47106B]" />
+      </div>
+
       {/* Top Bar with Dismiss and Visit Action */}
-      <div className="flex items-center justify-between px-4 py-3 shrink-0 select-none border-b-[1.5px] border-[#47106B]/30">
+      <div
+        className="flex items-center justify-between px-4 py-3 shrink-0 select-none border-b-[1.5px] border-[#47106B]/30 touch-none"
+        onTouchStart={(e) => handleDragStart(e.touches[0].clientY)}
+        onTouchMove={(e) => handleDragMove(e.touches[0].clientY)}
+        onTouchEnd={handleDragEnd}
+        onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); handleDragStart(e.clientY); }}
+        onPointerMove={(e) => isDragging && handleDragMove(e.clientY)}
+        onPointerUp={handleDragEnd}
+      >
         <button
           type="button"
           onClick={onClose}
@@ -88,7 +148,7 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
 
         <div className="text-center">
           <span className="text-[10px] font-sans font-bold uppercase tracking-widest text-[#A8A8B8]">
-            Sonic DNA Audition
+            Now Previewing
           </span>
         </div>
 
