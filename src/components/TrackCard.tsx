@@ -5,6 +5,8 @@ import { audioEngine } from '../lib/audioEngine';
 import type { TrackSections, BandPeaks } from '../lib/audioAnalyzer';
 import { WaveformPlayhead } from './WaveformPlayhead';
 import { Score } from './ScoreBadges';
+import { BookmarkButton } from './BookmarkButton';
+import { trackToSavedItem } from '../lib/collections';
 import { displayArtist } from '../lib/trackDisplay';
 import { cn } from '../lib/utils';
 
@@ -193,18 +195,21 @@ export const TrackCard: React.FC<TrackCardProps> = ({
         onClick={(e) => e.stopPropagation()}
         className="flex items-center justify-between gap-1.5 pt-0.5"
       >
-        {/* Visit Artist / Label Page Button */}
-        <a
-          href={visitUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={(e) => e.stopPropagation()}
-          className="min-h-[28px] px-2 rounded-[4px] text-[10px] font-sans font-bold uppercase tracking-wider transition-colors cursor-pointer border-[1.5px] border-[#1F6131]/60 bg-[#1F6131]/20 text-[#2ebd54] hover:bg-[#1F6131] hover:text-white flex items-center gap-1"
-          title={visitLabel}
-        >
-          <span>Spotify</span>
-          <ExternalLink className="w-2.5 h-2.5" />
-        </a>
+        {/* Visit + Save */}
+        <div className="flex items-center gap-1.5">
+          <a
+            href={visitUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            className="min-h-[28px] px-2 rounded-[4px] text-[10px] font-sans font-bold uppercase tracking-wider transition-colors cursor-pointer border-[1.5px] border-[#1F6131]/60 bg-[#1F6131]/20 text-[#2ebd54] hover:bg-[#1F6131] hover:text-white flex items-center gap-1"
+            title={visitLabel}
+          >
+            <span>Spotify</span>
+            <ExternalLink className="w-2.5 h-2.5" />
+          </a>
+          <BookmarkButton item={trackToSavedItem(track)} />
+        </div>
 
         {/* Audition Segment Buttons */}
         <div className="flex items-center gap-1.5">

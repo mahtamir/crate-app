@@ -9,6 +9,8 @@ import { MiniPlayer } from './components/MiniPlayer';
 import { FullScreenPlayer } from './components/FullScreenPlayer';
 import { ToastContainer, ToastMessage } from './components/Toast';
 import { InstallBanner } from './components/InstallBanner';
+import { ViewTabs, MainView } from './components/ViewTabs';
+import { SavedView } from './components/SavedView';
 
 export default function App() {
   // Core Search & Match State - starts empty to show curated genre starting points
@@ -24,6 +26,9 @@ export default function App() {
   const [followerFilter, setFollowerFilter] = useState<FollowerFilterOption>('any');
   const [sortBy, setSortBy] = useState<SortOption>('match');
   const [matchPriority, setMatchPriority] = useState<MatchPriorityOption>('balanced');
+
+  // Main content: search/results, or the Saved list
+  const [activeView, setActiveView] = useState<MainView>('search');
 
   // Audio Playback & Player Presentation State
   const [currentTrack, setCurrentTrack] = useState<Track | null>(null);
@@ -325,9 +330,12 @@ export default function App() {
           />
         </header>
 
+        {/* SEARCH RESULTS / SAVED TRACKS TAB SWITCH */}
+        <ViewTabs active={activeView} onChange={setActiveView} />
+
         {/* Filters only appear once there's something to filter - kept off the empty start screen */}
         {/* Hidden during the disambiguation picker - nothing there is analyzed yet, so filters have nothing to act on */}
-        {(tracks.length > 0 || seedTrack || isSearching) && !disambiguation && (
+        {activeView === 'search' && (tracks.length > 0 || seedTrack || isSearching) && !disambiguation && (
           <CompactFilterBar
             followerFilter={followerFilter}
             setFollowerFilter={setFollowerFilter}
@@ -338,32 +346,41 @@ export default function App() {
           />
         )}
 
-        {/* MAIN BODY VIEWPORT (Curated Starting Screen -> Digging Radar) */}
+        {/* MAIN BODY VIEWPORT (Curated Starting Screen -> Digging Radar, or Saved) */}
         <main className="flex-1 flex min-h-0 overflow-hidden relative">
-          <DiggingRadar
-            tracks={tracks}
-            seedTrack={seedTrack}
-            queryAnalysis={queryAnalysis}
-            isSearching={isSearching}
-            searchError={searchError}
-            disambiguation={disambiguation}
-            onSelectCandidate={handleSelectCandidate}
-            followerFilter={followerFilter}
-            sortBy={sortBy}
-            onSelectVibePreset={handleSelectVibePreset}
-            onShowToast={addToast}
-            playingTrackId={playingTrackId}
-            loadingTrackId={loadingTrackId}
-            auditionPhase={auditionPhase}
-            auditionProgress={auditionProgress}
-            onToggleAudition={(track) => toggleAudition(track)}
-            onToggleSeedAudition={(seed) => toggleSeedAudition(seed)}
-            onOpenFullScreen={(track) => {
-              setCurrentTrack(track);
-              setIsFullScreenPlayerOpen(true);
-            }}
-            onSelectPhase={(phase, track) => handleSelectPhase(phase, track)}
-          />
+          {activeView === 'search' ? (
+            <DiggingRadar
+              tracks={tracks}
+              seedTrack={seedTrack}
+              queryAnalysis={queryAnalysis}
+              isSearching={isSearching}
+              searchError={searchError}
+              disambiguation={disambiguation}
+              onSelectCandidate={handleSelectCandidate}
+              followerFilter={followerFilter}
+              sortBy={sortBy}
+              onSelectVibePreset={handleSelectVibePreset}
+              onShowToast={addToast}
+              playingTrackId={playingTrackId}
+              loadingTrackId={loadingTrackId}
+              auditionPhase={auditionPhase}
+              auditionProgress={auditionProgress}
+              onToggleAudition={(track) => toggleAudition(track)}
+              onToggleSeedAudition={(seed) => toggleSeedAudition(seed)}
+              onOpenFullScreen={(track) => {
+                setCurrentTrack(track);
+                setIsFullScreenPlayerOpen(true);
+              }}
+              onSelectPhase={(phase, track) => handleSelectPhase(phase, track)}
+            />
+          ) : (
+            <SavedView
+              onOpenTrack={(track) => {
+                setCurrentTrack(track);
+                setIsFullScreenPlayerOpen(true);
+              }}
+            />
+          )}
         </main>
 
         {/* MINI PLAYER (Docked at the bottom when previewing) */}
@@ -402,6 +419,7 @@ export default function App() {
             }
           }}
           onSelectPhase={(phase) => handleSelectPhase(phase)}
+          saveId={currentTrack?.id === 'seed-track-reference' ? seedTrack?.id : undefined}
         />
       </div>
     </div>

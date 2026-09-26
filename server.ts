@@ -198,6 +198,7 @@ async function startServer() {
       });
 
       const seedTrack = {
+        id: `db-${seed.id}`,
         artist: seed.artist,
         title: seed.title,
         bpm: Math.round(seed.bpm),
