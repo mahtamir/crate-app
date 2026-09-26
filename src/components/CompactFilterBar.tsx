@@ -1,0 +1,55 @@
+import React from 'react';
+import { ChevronDown } from 'lucide-react';
+
+export type FollowerFilterOption = 'any' | 'underground' | 'emerging';
+export type SortOption = 'match' | 'bpm-asc' | 'bpm-desc';
+
+interface CompactFilterBarProps {
+  followerFilter: FollowerFilterOption;
+  setFollowerFilter: (v: FollowerFilterOption) => void;
+  sortBy: SortOption;
+  setSortBy: (s: SortOption) => void;
+}
+
+export const CompactFilterBar: React.FC<CompactFilterBarProps> = ({
+  followerFilter,
+  setFollowerFilter,
+  sortBy,
+  setSortBy
+}) => {
+  return (
+    <div className="w-full bg-[#041208] px-3 py-1.5 border-b-[1.5px] border-[#47106B]/30 shrink-0 select-none">
+      <div className="grid grid-cols-2 gap-2 w-full">
+        {/* Simplified Followers Filter: Any, Underground (<5k), Emerging (5k-50k) */}
+        <div className="relative w-full">
+          <select
+            value={followerFilter}
+            onChange={(e) => setFollowerFilter(e.target.value as FollowerFilterOption)}
+            className="w-full h-8 pl-2 pr-5 text-[11px] font-sans font-bold bg-[#1a1a2e] text-white border-[1.5px] border-[#47106B] rounded-[4px] appearance-none focus:outline-none focus:border-[#1F6131] transition-colors cursor-pointer truncate"
+            aria-label="Filter by artist followers"
+          >
+            <option value="any">Followers: Any</option>
+            <option value="underground">Underground (&lt; 5k)</option>
+            <option value="emerging">Emerging (5k–50k)</option>
+          </select>
+          <ChevronDown className="w-3.5 h-3.5 text-[#A8A8B8] absolute right-1.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+        </div>
+
+        {/* Sort Filter: Match Score, BPM (low to high), BPM (high to low) */}
+        <div className="relative w-full">
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as SortOption)}
+            className="w-full h-8 pl-2 pr-5 text-[11px] font-sans font-bold bg-[#1a1a2e] text-white border-[1.5px] border-[#47106B] rounded-[4px] appearance-none focus:outline-none focus:border-[#1F6131] transition-colors cursor-pointer truncate"
+            aria-label="Sort tracks"
+          >
+            <option value="match">Sort: Match Score</option>
+            <option value="bpm-asc">BPM (Low to High)</option>
+            <option value="bpm-desc">BPM (High to Low)</option>
+          </select>
+          <ChevronDown className="w-3.5 h-3.5 text-[#A8A8B8] absolute right-1.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+        </div>
+      </div>
+    </div>
+  );
+};

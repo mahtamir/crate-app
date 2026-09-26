@@ -1,0 +1,249 @@
+import React, { useState, useEffect } from 'react';
+import { ChevronDown, Play, Pause, ExternalLink, Disc, Volume2, Radio } from 'lucide-react';
+import { Track } from '../types';
+import { audioEngine } from '../lib/audioEngine';
+import { WaveformPlayhead } from './WaveformPlayhead';
+import { cn } from '../lib/utils';
+
+interface FullScreenPlayerProps {
+  track: Track | null;
+  isOpen: boolean;
+  isPlaying: boolean;
+  auditionPhase: 'intro' | 'drop' | 'outro' | null;
+  auditionProgress: number;
+  onClose: () => void;
+  onTogglePlay: () => void;
+  onSelectPhase?: (phase: 'intro' | 'drop' | 'outro') => void;
+}
+
+export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
+  track,
+  isOpen,
+  isPlaying,
+  auditionPhase,
+  auditionProgress,
+  onClose,
+  onTogglePlay,
+  onSelectPhase
+}) => {
+  const [waveformPeaks, setWaveformPeaks] = useState<number[]>(() => {
+    return track ? audioEngine.getDeterministicWaveform(`${track.artist}-${track.title}-${track.bpm}`, 36) : [];
+  });
+
+  const [segmentTimes, setSegmentTimes] = useState<{
+    intro: { start: number; duration: number };
+    drop: { start: number; duration: number };
+    outro: { start: number; duration: number };
+  } | null>(null);
+
+  useEffect(() => {
+    let isCancelled = false;
+    if (track?.previewUrl) {
+      audioEngine.getTrackAnalysis(track.previewUrl, `${track.artist}-${track.title}`)
+        .then(analysis => {
+          if (!isCancelled) {
+            if (analysis.waveformPeaks) {
+              setWaveformPeaks(analysis.waveformPeaks.slice(0, 36));
+            }
+            if (analysis.segments) {
+              setSegmentTimes(analysis.segments);
+            }
+          }
+        })
+        .catch(() => {});
+    }
+    return () => {
+      isCancelled = true;
+    };
+  }, [track?.previewUrl, track?.artist, track?.title]);
+
+  if (!isOpen || !track) return null;
+
+  const visitUrl = track.spotify_url || track.full_track_url || `https://open.spotify.com/search/${encodeURIComponent(`${track.artist} ${track.title}`)}`;
+  const visitLabel = track.full_track_link || "Visit on Spotify";
+
+  const confidentGenreTags = track.genre_tags && track.genre_tags.length >= 2 ? track.genre_tags : null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex flex-col justify-between bg-[#041208] text-white overflow-y-auto overscroll-none animate-in slide-in-from-bottom duration-150"
+      style={{
+        paddingTop: 'env(safe-area-inset-top, 16px)',
+        paddingBottom: 'env(safe-area-inset-bottom, 24px)'
+      }}
+    >
+      {/* Top Bar with Dismiss and Visit Action */}
+      <div className="flex items-center justify-between px-4 py-3 shrink-0 select-none border-b-[1.5px] border-[#47106B]/30">
+        <button
+          type="button"
+          onClick={onClose}
+          className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-[4px] bg-[#1a1a2e] border-[1.5px] border-[#47106B] flex items-center justify-center text-[#A8A8B8] hover:text-white transition-colors cursor-pointer"
+          aria-label="Close player"
+        >
+          <ChevronDown className="w-5 h-5" />
+        </button>
+
+        <div className="text-center">
+          <span className="text-[10px] font-sans font-bold uppercase tracking-widest text-[#A8A8B8]">
+            Sonic DNA Audition
+          </span>
+          <p className="text-xs font-mono text-[#1F6131] font-bold">
+            CONFIDENCE MATCH
+          </p>
+        </div>
+
+        <a
+          href={visitUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="h-11 min-w-[44px] px-3.5 rounded-[4px] bg-[#1F6131] text-white border-[1.5px] border-[#2ebd54]/40 font-sans font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 hover:bg-[#2ebd54] hover:text-black transition-colors"
+          title={visitLabel}
+        >
+          <span>Visit</span>
+          <ExternalLink className="w-3.5 h-3.5" />
+        </a>
+      </div>
+
+      {/* Main Container */}
+      <div className="flex-1 flex flex-col items-center justify-center px-6 py-2 max-w-md mx-auto w-full">
+        {/* Album Artwork with Neon Violet Border */}
+        <div className="relative w-56 h-56 max-w-[65vw] max-h-[65vw] rounded-[6px] overflow-hidden bg-[#1a1a2e] border-[2px] border-[#47106B] shadow-2xl flex items-center justify-center shrink-0">
+          {track.coverArt ? (
+            <img
+              src={track.coverArt}
+              alt=""
+              className="w-full h-full object-cover"
+              referrerPolicy="no-referrer"
+            />
+          ) : (
+            <Disc className="w-16 h-16 text-[#A8A8B8] animate-spin-slow stroke-[2]" />
+          )}
+
+          {/* Phase Badge on Cover */}
+          {isPlaying && auditionPhase && (
+            <div className="absolute bottom-2.5 left-2.5 bg-[#041208]/95 px-2.5 py-1 rounded-[3px] border-[1.5px] border-[#47106B] flex items-center gap-1.5 text-[10px] font-sans font-bold uppercase tracking-wider text-white">
+              <Volume2 className="w-3.5 h-3.5 text-[#1F6131]" />
+              <span>{auditionPhase} phase</span>
+            </div>
+          )}
+        </div>
+
+        {/* Track Title, Artist, Label & Confident Genre Tags */}
+        <div className="text-center w-full mt-3 px-1">
+          <h2 className="text-lg font-black text-white tracking-tight truncate font-sans uppercase">
+            {track.title}
+          </h2>
+          <p className="text-[13px] text-[#A8A8B8] font-medium truncate mt-0.5 font-sans">
+            {track.artist}
+          </p>
+          <p className="text-[11px] text-[#A8A8B8]/70 truncate mt-0.5 font-sans uppercase tracking-wider">
+            {track.label} {track.catalog_number ? `• ${track.catalog_number}` : ''}
+          </p>
+          {confidentGenreTags && (
+            <p className="text-[11px] text-[#A8A8B8] font-mono mt-1 tracking-tight">
+              {confidentGenreTags.join(', ')}
+            </p>
+          )}
+        </div>
+
+        {/* Stat Tiles: Confidence Radar & BPM */}
+        <div className="grid grid-cols-2 gap-2.5 w-full my-2.5">
+          {/* Confidence Radar Point */}
+          <div className="bg-[#1a1a2e] border-[1.5px] border-[#1F6131] rounded-[4px] p-2.5 flex flex-col justify-between">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#A8A8B8] font-sans">
+              Confidence Radar
+            </span>
+            <div className="mt-1 flex items-center gap-2">
+              <Radio className="w-4 h-4 text-[#2ebd54] animate-pulse" />
+              <span className="text-sm font-black tracking-tight text-[#2ebd54] uppercase font-sans">
+                Real Match
+              </span>
+            </div>
+          </div>
+
+          {/* BPM */}
+          <div className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] p-2.5 flex flex-col justify-between">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#A8A8B8] font-sans">
+              Harmonic &amp; Tempo
+            </span>
+            <div className="mt-1 flex items-baseline gap-1.5">
+              <span className="text-2xl font-black tracking-tight text-[#FFFFFF] tabular-nums font-sans">
+                {track.bpm || 128}
+              </span>
+              <span className="text-[11px] text-[#A8A8B8] font-sans">BPM</span>
+              {track.key && (
+                <span className="text-[11px] text-[#A8A8B8] font-mono ml-auto">
+                  {track.key}
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Sharp Angular Waveform Scrubber */}
+        <div className="w-full">
+          <div className="flex items-center justify-between text-[10px] font-mono text-[#A8A8B8] mb-1 px-0.5">
+            <span>0:00 (Intro)</span>
+            <span className="text-[#1F6131] font-bold">
+              {auditionPhase ? `${auditionPhase.toUpperCase()} ACTIVE` : 'WAVEFORM'}
+            </span>
+            <span>END (Outro)</span>
+          </div>
+          <WaveformPlayhead
+            progress={auditionProgress}
+            isPlaying={isPlaying}
+            phase={auditionPhase}
+            customPeaks={waveformPeaks}
+            height={36}
+            barCount={36}
+          />
+        </div>
+
+        {/* Segment Selection with Timestamps */}
+        <div className="flex items-center justify-center gap-2 w-full mt-3">
+          {(['intro', 'drop', 'outro'] as const).map((segment) => {
+            const isActive = isPlaying && auditionPhase === segment;
+            const timeInfo = segmentTimes ? segmentTimes[segment] : null;
+            const startSec = timeInfo ? Math.round(timeInfo.start) : 0;
+            const durSec = timeInfo ? Math.round(timeInfo.duration) : 25;
+
+            return (
+              <button
+                key={segment}
+                type="button"
+                onClick={() => onSelectPhase?.(segment)}
+                className={cn(
+                  "flex-1 h-11 rounded-[4px] text-xs font-sans font-bold uppercase tracking-wider transition-all border-[1.5px] flex flex-col items-center justify-center cursor-pointer",
+                  isActive
+                    ? "bg-[#47106B] text-white border-[#7424A9] shadow-lg scale-[1.02]"
+                    : "bg-[#1a1a2e] text-[#A8A8B8] border-[#47106B]/50 hover:text-white hover:border-[#1F6131]"
+                )}
+              >
+                <span>{segment}</span>
+                <span className="text-[9px] opacity-70 font-mono">
+                  {timeInfo ? `${startSec}s (+${durSec}s)` : '~25s'}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Transport Controls Bottom Dock */}
+      <div className="p-4 bg-[#041208] border-t-[1.5px] border-[#47106B]/30 flex items-center justify-center shrink-0">
+        <button
+          type="button"
+          onClick={onTogglePlay}
+          className="w-14 h-14 rounded-full bg-[#1F6131] text-white border-[2px] border-[#2ebd54] flex items-center justify-center shadow-lg hover:scale-105 active:scale-95 transition-all cursor-pointer"
+          aria-label={isPlaying ? "Pause track audition" : "Play track audition"}
+        >
+          {isPlaying ? (
+            <Pause className="w-6 h-6 fill-current text-white" />
+          ) : (
+            <Play className="w-6 h-6 fill-current text-white ml-0.5" />
+          )}
+        </button>
+      </div>
+    </div>
+  );
+};

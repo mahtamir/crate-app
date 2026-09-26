@@ -1,0 +1,113 @@
+export interface AudioSegment {
+  start: number;
+  end: number;
+  duration?: number;
+  start_seconds?: number;
+  end_seconds?: number;
+  audio_url?: string;
+  waveform_data?: number[];
+  waveform?: number[];
+  status?: 'detected' | '?' | 'segment_unavailable';
+  reason?: string;
+}
+
+export interface Track {
+  id: string;
+  track_id: string;
+  artist: string;
+  title: string;
+  label: string;
+  bpm: number;
+  key?: string;
+  energy?: number;
+  danceability?: number;
+  valence?: number;
+  acousticness?: number;
+  instrumentalness?: number;
+  match_score: number;
+  match_reasoning?: string;
+  rationale?: string;
+  underground_score: number;
+  follower_category?: 'underground' | 'emerging' | 'established';
+  artist_follower_count?: number;
+  artist_followers?: string;
+  track_status?: 'hidden_gem' | 'underground' | 'emerging' | 'mainstream';
+  release_year?: number;
+  release_era?: string;
+  catalog_number?: string;
+  coverArt: string | null;
+  previewUrl: string | null;
+  preview_url?: string | null;
+  spotify_url?: string;
+  full_track_url?: string;
+  full_track_link?: string;
+  intro?: AudioSegment;
+  drop?: AudioSegment;
+  outro?: AudioSegment;
+  genre?: string;
+  sub_genre?: string;
+  tags?: string[];
+  genre_tags?: string[];
+  label_name?: string;
+}
+
+export interface SeedTrackData {
+  artist: string;
+  title: string;
+  bpm?: number;
+  key?: string;
+  energy?: number;
+  danceability?: number;
+  valence?: number;
+  instrumentalness?: number;
+  mood?: string;
+  genre_inferred?: string;
+  coverArt?: string | null;
+  spotify_url?: string;
+  previewUrl?: string | null;
+  notFoundOnSpotify?: boolean;
+}
+
+export interface QueryAnalysis {
+  seed_track?: string | SeedTrackData;
+  detected_genre: string;
+  sub_genre: string;
+  sound_profile: string;
+  target_bpm_range?: string;
+  key_label_nodes: string[];
+  sonic_tags?: string[];
+  active_filters_applied?: {
+    followers?: string;
+    sort?: string;
+    follower_category?: string;
+    min_match_score?: number;
+  };
+}
+
+export interface SearchResponse {
+  results: Track[];
+  tracks?: Track[];
+  seed_track?: SeedTrackData;
+  queryAnalysis?: QueryAnalysis;
+  total_matches?: number;
+  message?: string;
+  notFoundOnSpotify?: boolean;
+  unresolved_query?: string;
+  filters_applied?: {
+    followers?: string;
+    sort?: string;
+  };
+}
+
+export interface PlayerState {
+  status: 'idle' | 'loading' | 'playing' | 'error';
+  phase: 'intro' | 'drop' | 'outro' | 'transition' | null;
+  trackId: string | null;
+  progress: number;
+}
+
+export interface EQState {
+  lowKill: boolean;
+  midKill: boolean;
+  highKill: boolean;
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Crate",
+  "description": "Underground track discovery engine and smart audition player for DJs.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
