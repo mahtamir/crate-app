@@ -5,7 +5,7 @@ import axios from "axios";
 import dotenv from "dotenv";
 import { analyzeQuery } from "./engine/analyze";
 import { growLibraryAround } from "./engine/discover";
-import { describeSource, findMatches, toCamelot, trackConfidence } from "./engine/match";
+import { describeSource, findMatches, toCamelot, trackConfidence, type MatchPriority } from "./engine/match";
 import * as db from "./engine/db";
 import * as deezer from "./engine/deezer";
 import { artistsOverlap } from "./engine/normalize";
@@ -110,6 +110,9 @@ async function startServer() {
       }
       const sortBy = req.body?.filters?.sort || "match";
       const followerFilter = (req.body?.filters?.followers || "any").toLowerCase();
+      const matchPriority: MatchPriority = ["balanced", "bpm", "energy", "vibe"].includes(req.body?.filters?.priority)
+        ? req.body.filters.priority
+        : "balanced";
 
       console.log(`\n[SEARCH] "${query}"`);
       const outcome = await analyzeQuery(query);
@@ -153,7 +156,7 @@ async function startServer() {
         for (const err of growth.errors) console.log(`   growth error: ${err}`);
       }).catch((e) => console.log(`   growth error: ${e.message}`));
 
-      const matches = findMatches(seed, sortBy);
+      const matches = findMatches(seed, sortBy, matchPriority);
       const librarySize = db.countTracks();
       console.log(`   seed: ${seed.artist} - ${seed.title} | ${seed.bpm} BPM | key ${toCamelot(seed.pitch, seed.mode) ?? "unknown"} | energy ${seed.energy ?? "unknown"} | source ${seed.source}`);
       console.log(`   ${matches.length} matches from a library of ${librarySize} tracks`);
@@ -209,7 +212,7 @@ async function startServer() {
         analysis_source: seed.source,
         analyzed_at: seed.analyzedAt,
         from_cache: outcome.fromCache,
-        confidence: trackConfidence(seed),
+        confidence: trackConfidence(seed, matchPriority),
         confidence_reasoning: `Measured: ${["BPM", seed.pitch !== null ? "key" : null, seed.energy !== null ? "energy" : null, seed.danceability !== null ? "danceability" : null].filter(Boolean).join(", ")}. Data: ${describeSource(seed.source)}.`,
         best_match_score: matches.length > 0 ? Math.max(...matches.map((m) => m.score)) : undefined,
       };
@@ -224,7 +227,7 @@ async function startServer() {
           ? "Not gonna fake a match — couldn't find this one. Try another 🤷‍♀️"
           : undefined,
         analysis_attempts: outcome.attempts,
-        filters_applied: { followers: followerFilter, sort: sortBy },
+        filters_applied: { followers: followerFilter, sort: sortBy, priority: matchPriority },
       });
     } catch (error: any) {
       console.error("Search error:", error);

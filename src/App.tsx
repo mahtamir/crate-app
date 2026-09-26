@@ -3,7 +3,7 @@ import axios from 'axios';
 import { Track, QueryAnalysis, SeedTrackData, TitleCandidate } from './types';
 import { audioEngine } from './lib/audioEngine';
 import { TopSearchBar } from './components/TopSearchBar';
-import { CompactFilterBar, FollowerFilterOption, SortOption } from './components/CompactFilterBar';
+import { CompactFilterBar, FollowerFilterOption, SortOption, MatchPriorityOption } from './components/CompactFilterBar';
 import { DiggingRadar } from './components/DiggingRadar';
 import { MiniPlayer } from './components/MiniPlayer';
 import { FullScreenPlayer } from './components/FullScreenPlayer';
@@ -23,6 +23,7 @@ export default function App() {
   // Simplified DJ Horizontal Filters: Followers and Sort
   const [followerFilter, setFollowerFilter] = useState<FollowerFilterOption>('any');
   const [sortBy, setSortBy] = useState<SortOption>('match');
+  const [matchPriority, setMatchPriority] = useState<MatchPriorityOption>('balanced');
 
   // Audio Playback & Player Presentation State
   const [currentTrack, setCurrentTrack] = useState<Track | null>(null);
@@ -70,7 +71,8 @@ export default function App() {
         vibe: query,
         filters: {
           followers: followerFilter,
-          sort: sortBy
+          sort: sortBy,
+          priority: matchPriority
         }
       });
 
@@ -102,7 +104,7 @@ export default function App() {
     } finally {
       setIsSearching(false);
     }
-  }, [followerFilter, sortBy, addToast]);
+  }, [followerFilter, sortBy, matchPriority, addToast]);
 
   const handleSearch = (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -319,6 +321,8 @@ export default function App() {
           setFollowerFilter={setFollowerFilter}
           sortBy={sortBy}
           setSortBy={setSortBy}
+          matchPriority={matchPriority}
+          setMatchPriority={setMatchPriority}
         />
 
         {/* MAIN BODY VIEWPORT (Curated Starting Screen -> Digging Radar) */}

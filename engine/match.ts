@@ -8,8 +8,15 @@ import type { AnalyzedTrack } from "./types";
 const BPM_WINDOW = 8;           // ±8 BPM (incl. half/double time) is mixable with pitch adjustment
 const MAX_PER_ARTIST = 3;
 
-const WEIGHTS = { bpm: 0.4, key: 0.3, energy: 0.2, danceability: 0.1 };
-const TOTAL_WEIGHT = WEIGHTS.bpm + WEIGHTS.key + WEIGHTS.energy + WEIGHTS.danceability;
+export type MatchPriority = "balanced" | "bpm" | "energy" | "vibe";
+
+// Same measured dimensions every time - only how much each one counts toward the score changes.
+const WEIGHT_PRESETS: Record<MatchPriority, { bpm: number; key: number; energy: number; danceability: number }> = {
+  balanced: { bpm: 0.4, key: 0.3, energy: 0.2, danceability: 0.1 },
+  bpm: { bpm: 0.7, key: 0.15, energy: 0.1, danceability: 0.05 },
+  energy: { bpm: 0.2, key: 0.15, energy: 0.5, danceability: 0.15 },
+  vibe: { bpm: 0.15, key: 0.15, energy: 0.35, danceability: 0.35 },
+};
 
 /** Camelot wheel code, e.g. pitch 11 + major -> "1B". Null when the key wasn't measured. */
 export function toCamelot(pitch: number | null, mode: number | null): string | null {
@@ -46,15 +53,17 @@ export interface ScoredMatch {
 /** 0-10 confidence: share of the comparison that was measured, times the least reliable source. */
 function confidenceScore(comparedWeight: number, sources: string[]): number {
   const reliability = Math.min(...sources.map(sourceReliability));
-  return Math.round((comparedWeight / TOTAL_WEIGHT) * reliability * 100) / 10;
+  // Every preset's weights sum to 1, so comparedWeight is already the measured share.
+  return Math.round(comparedWeight * reliability * 100) / 10;
 }
 
 /** How well-measured a single track is (used for the searched track itself). */
-export function trackConfidence(t: AnalyzedTrack): number {
-  let weight = WEIGHTS.bpm;
-  if (t.pitch !== null && t.mode !== null) weight += WEIGHTS.key;
-  if (t.energy !== null) weight += WEIGHTS.energy;
-  if (t.danceability !== null) weight += WEIGHTS.danceability;
+export function trackConfidence(t: AnalyzedTrack, priority: MatchPriority = "balanced"): number {
+  const w = WEIGHT_PRESETS[priority];
+  let weight = w.bpm;
+  if (t.pitch !== null && t.mode !== null) weight += w.key;
+  if (t.energy !== null) weight += w.energy;
+  if (t.danceability !== null) weight += w.danceability;
   return confidenceScore(weight, [t.source]);
 }
 
@@ -67,21 +76,22 @@ export function describeSource(source: string): string {
   }
 }
 
-export function scoreCandidate(seed: AnalyzedTrack, cand: AnalyzedTrack): ScoredMatch | null {
+export function scoreCandidate(seed: AnalyzedTrack, cand: AnalyzedTrack, priority: MatchPriority = "balanced"): ScoredMatch | null {
   const bpmDelta = bpmDistance(seed.bpm, cand.bpm);
   if (bpmDelta > BPM_WINDOW) return null;
 
+  const w = WEIGHT_PRESETS[priority];
   const parts: { weight: number; similarity: number; name: string }[] = [
-    { name: "bpm", weight: WEIGHTS.bpm, similarity: 1 - bpmDelta / BPM_WINDOW },
+    { name: "bpm", weight: w.bpm, similarity: 1 - bpmDelta / BPM_WINDOW },
   ];
 
   const seedKey = toCamelot(seed.pitch, seed.mode);
   const candKey = toCamelot(cand.pitch, cand.mode);
-  if (seedKey && candKey) parts.push({ name: "key", weight: WEIGHTS.key, similarity: camelotCompatibility(seedKey, candKey) });
+  if (seedKey && candKey) parts.push({ name: "key", weight: w.key, similarity: camelotCompatibility(seedKey, candKey) });
   if (seed.energy !== null && cand.energy !== null)
-    parts.push({ name: "energy", weight: WEIGHTS.energy, similarity: 1 - Math.abs(seed.energy - cand.energy) });
+    parts.push({ name: "energy", weight: w.energy, similarity: 1 - Math.abs(seed.energy - cand.energy) });
   if (seed.danceability !== null && cand.danceability !== null)
-    parts.push({ name: "danceability", weight: WEIGHTS.danceability, similarity: 1 - Math.abs(seed.danceability - cand.danceability) });
+    parts.push({ name: "danceability", weight: w.danceability, similarity: 1 - Math.abs(seed.danceability - cand.danceability) });
 
   const totalWeight = parts.reduce((s, p) => s + p.weight, 0);
   const similarity = parts.reduce((s, p) => s + p.weight * p.similarity, 0) / totalWeight;
@@ -94,13 +104,13 @@ export function scoreCandidate(seed: AnalyzedTrack, cand: AnalyzedTrack): Scored
   };
 }
 
-export function findMatches(seed: AnalyzedTrack, sort: string, limit = 16): ScoredMatch[] {
+export function findMatches(seed: AnalyzedTrack, sort: string, priority: MatchPriority = "balanced", limit = 16): ScoredMatch[] {
   const seedArtist = normalize(seed.artist);
   const seedTitle = normalizeTitle(seed.title);
 
   const scored = db.findByBpmWindow(seed.bpm, BPM_WINDOW)
     .filter((t) => t.id !== seed.id && !(normalize(t.artist) === seedArtist && normalizeTitle(t.title) === seedTitle))
-    .map((t) => scoreCandidate(seed, t))
+    .map((t) => scoreCandidate(seed, t, priority))
     .filter((m): m is ScoredMatch => m !== null)
     .sort((a, b) => b.score - a.score || a.bpmDelta - b.bpmDelta);
 
