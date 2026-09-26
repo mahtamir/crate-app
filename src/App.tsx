@@ -161,12 +161,13 @@ export default function App() {
 
     try {
       await audioEngine.playSmartAudition(track.previewUrl, {
-        onProgress: (phase, progress, currentTime, duration) => {
+        onProgress: (phase, progress) => {
           setLoadingTrackId(null);
           setAuditionPhase(phase);
-          // Same fix as manual segment selection: position the playhead against the full-track
-          // waveform using the segment's real absolute position, not its own 0-1 clip progress.
-          setAuditionProgress(duration ? (currentTime ?? 0) / duration : progress);
+          // The waveform shown during a phase is zoomed to that phase's own section (see
+          // WaveformPlayhead usage in TrackCard/MiniPlayer/FullScreenPlayer), so progress here is
+          // relative to that section's own clip, not the full track.
+          setAuditionProgress(progress);
         },
         onEnded: () => {
           setPlayingTrackId(null);
@@ -278,12 +279,11 @@ export default function App() {
 
     try {
       await audioEngine.playSegment(track.previewUrl, phase, {
-        onProgress: (p, progress, currentTime, duration) => {
+        onProgress: (p, progress) => {
           setLoadingTrackId(null);
-          // The waveform always shows the whole track, so the playhead needs the segment's real
-          // position within it (currentTime/duration) - progress alone is relative to just the
-          // segment's own clip and would sweep the full bar no matter which section is playing.
-          setAuditionProgress(duration > 0 ? currentTime / duration : progress);
+          // The waveform shown during a phase is zoomed to that phase's own section, so progress
+          // here is relative to that section's own clip, not the full track.
+          setAuditionProgress(progress);
         },
         onEnded: () => {
           setPlayingTrackId(null);

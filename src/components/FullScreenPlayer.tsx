@@ -4,6 +4,7 @@ import { Track } from '../types';
 import { audioEngine } from '../lib/audioEngine';
 import type { TrackSections, BandPeaks } from '../lib/audioAnalyzer';
 import { WaveformPlayhead } from './WaveformPlayhead';
+import { useSegmentZoom } from '../lib/useSegmentZoom';
 import { Score } from './ScoreBadges';
 import { BookmarkButton } from './BookmarkButton';
 import { trackToSavedItem } from '../lib/collections';
@@ -100,6 +101,10 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
     }
     setDragY(0);
   };
+
+  const { peaks: zoomedPeaks, bandPeaks: zoomedBandPeaks } = useSegmentZoom(
+    track?.previewUrl, analysis?.sections ?? null, isPlaying ? auditionPhase : null, 150
+  );
 
   if (!isOpen || !track) return null;
 
@@ -267,19 +272,25 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
 
         {/* Sharp Angular Waveform Scrubber */}
         <div className="w-full">
-          <div className="flex items-center justify-between text-[10px] font-mono text-[#A8A8B8] mb-1 px-0.5">
-            <span>0:00</span>
-            <span className="text-[#1F6131] font-bold">
-              {auditionPhase ? `${auditionPhase.toUpperCase()} ACTIVE` : analysisFailed ? 'AUDIO NOT ANALYZED' : 'PREVIEW WAVEFORM'}
-            </span>
-            <span>{analysis ? `0:${String(Math.round(analysis.duration)).padStart(2, '0')}` : ''}</span>
-          </div>
+          {(() => {
+            const activeSection = isPlaying && auditionPhase && analysis ? analysis.sections[auditionPhase] : null;
+            const fmt = (s: number) => `0:${String(Math.round(s)).padStart(2, '0')}`;
+            return (
+              <div className="flex items-center justify-between text-[10px] font-mono text-[#A8A8B8] mb-1 px-0.5">
+                <span>{activeSection ? fmt(activeSection.start) : '0:00'}</span>
+                <span className="text-[#1F6131] font-bold">
+                  {activeSection ? `${auditionPhase!.toUpperCase()} ZOOMED` : analysisFailed ? 'AUDIO NOT ANALYZED' : 'PREVIEW WAVEFORM'}
+                </span>
+                <span>{activeSection ? fmt(activeSection.start + activeSection.duration) : analysis ? fmt(analysis.duration) : ''}</span>
+              </div>
+            );
+          })()}
           <WaveformPlayhead
             progress={auditionProgress}
             isPlaying={isPlaying}
             phase={auditionPhase}
-            customPeaks={waveformPeaks}
-            bandPeaks={bandPeaks}
+            customPeaks={zoomedPeaks ?? waveformPeaks}
+            bandPeaks={zoomedBandPeaks ?? bandPeaks}
             height={36}
             barCount={150}
           />

@@ -4,7 +4,8 @@ import { Play, Pause, ChevronUp, Disc3, Loader2 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { WaveformPlayhead } from './WaveformPlayhead';
 import { audioEngine } from '../lib/audioEngine';
-import type { BandPeaks } from '../lib/audioAnalyzer';
+import { useSegmentZoom } from '../lib/useSegmentZoom';
+import type { BandPeaks, TrackSections } from '../lib/audioAnalyzer';
 
 interface MiniPlayerProps {
   track: Track | null;
@@ -27,17 +28,20 @@ export const MiniPlayer: React.FC<MiniPlayerProps> = ({
 }) => {
   const [waveformPeaks, setWaveformPeaks] = useState<number[]>([]);
   const [bandPeaks, setBandPeaks] = useState<BandPeaks | undefined>(undefined);
+  const [sections, setSections] = useState<TrackSections | null>(null);
 
   useEffect(() => {
     let isCancelled = false;
     setWaveformPeaks([]);
     setBandPeaks(undefined);
+    setSections(null);
     if (track?.previewUrl) {
       audioEngine.getTrackAnalysis(track.previewUrl)
         .then(analysis => {
           if (isCancelled) return;
           if (analysis.waveformPeaks) setWaveformPeaks(analysis.waveformPeaks);
           if (analysis.bandPeaks) setBandPeaks(analysis.bandPeaks);
+          setSections(analysis.segments);
         })
         .catch(() => {});
     }
@@ -45,6 +49,10 @@ export const MiniPlayer: React.FC<MiniPlayerProps> = ({
       isCancelled = true;
     };
   }, [track?.previewUrl, track?.artist, track?.title]);
+
+  const { peaks: zoomedPeaks, bandPeaks: zoomedBandPeaks } = useSegmentZoom(
+    track?.previewUrl, sections, isPlaying ? auditionPhase : null, 90
+  );
 
   if (!track) return null;
 
@@ -89,8 +97,8 @@ export const MiniPlayer: React.FC<MiniPlayerProps> = ({
             progress={auditionProgress}
             isPlaying={isPlaying}
             phase={auditionPhase}
-            customPeaks={waveformPeaks}
-            bandPeaks={bandPeaks}
+            customPeaks={zoomedPeaks ?? waveformPeaks}
+            bandPeaks={zoomedBandPeaks ?? bandPeaks}
             height={16}
             barCount={90}
           />

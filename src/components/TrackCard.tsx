@@ -4,6 +4,7 @@ import { Track } from '../types';
 import { audioEngine } from '../lib/audioEngine';
 import type { TrackSections, BandPeaks } from '../lib/audioAnalyzer';
 import { WaveformPlayhead } from './WaveformPlayhead';
+import { useSegmentZoom } from '../lib/useSegmentZoom';
 import { Score } from './ScoreBadges';
 import { BookmarkButton } from './BookmarkButton';
 import { trackToSavedItem } from '../lib/collections';
@@ -57,6 +58,10 @@ export const TrackCard: React.FC<TrackCardProps> = ({
       isCancelled = true;
     };
   }, [track.previewUrl, track.artist, track.title]);
+
+  const { peaks: zoomedPeaks, bandPeaks: zoomedBandPeaks } = useSegmentZoom(
+    track.previewUrl, sections, isPlaying ? auditionPhase : null, 110
+  );
 
   const visitUrl = track.spotify_url || track.full_track_url || `https://open.spotify.com/search/${encodeURIComponent(`${track.artist} ${track.title}`)}`;
   const visitLabel = track.full_track_link || "Visit on Spotify";
@@ -176,8 +181,8 @@ export const TrackCard: React.FC<TrackCardProps> = ({
           progress={isPlaying ? auditionProgress : 0}
           isPlaying={isPlaying}
           phase={isPlaying ? auditionPhase : null}
-          customPeaks={waveformPeaks}
-          bandPeaks={bandPeaks}
+          customPeaks={zoomedPeaks ?? waveformPeaks}
+          bandPeaks={zoomedBandPeaks ?? bandPeaks}
           height={26}
           barCount={110}
           className="border-none rounded-none bg-[#0a0a14]"

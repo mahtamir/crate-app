@@ -1,4 +1,4 @@
-import { detectSections, TrackSections, bandPeaksOf, BandPeaks } from './audioAnalyzer';
+import { detectSections, TrackSections, BandPeaks, Section, analyzeBuffer, WaveformAnalysis } from './audioAnalyzer';
 
 export type AuditionPhase = 'intro' | 'drop' | 'outro';
 
@@ -58,6 +58,7 @@ class AudioEngine {
   // clear run at the connection instead of competing with the next queued background track.
   private explicitPlayPending = false;
   private analysisCache: Map<string, TrackAudioAnalysis> = new Map();
+  private segmentWaveformCache: Map<string, WaveformAnalysis> = new Map();
   private activeSources: AudioBufferSourceNode[] = [];
   private activeGainNodes: GainNode[] = [];
   private activeFilterNodes: BiquadFilterNode[] = [];
@@ -85,25 +86,11 @@ class AudioEngine {
    * the audio's energy (see audioAnalyzer.ts). No fixed splits.
    */
   public analyzeAudio(buffer: AudioBuffer): TrackAudioAnalysis {
-    const channelData = buffer.getChannelData(0);
     const duration = buffer.duration;
 
     // Waveform peaks - dense enough to read as a continuous DJ-style waveform, not a sparse bar chart
     const numBars = 150;
-    const blockSize = Math.floor(channelData.length / numBars);
-    const peaks: number[] = [];
-    for (let i = 0; i < numBars; i++) {
-      const start = i * blockSize;
-      let sum = 0;
-      for (let j = 0; j < blockSize; j++) {
-        const val = channelData[start + j];
-        sum += val * val;
-      }
-      peaks.push(Math.sqrt(sum / blockSize));
-    }
-    const max = Math.max(...peaks, 0.01);
-    const waveformPeaks = peaks.map(p => Math.max(0.14, Math.min(1.0, p / max)));
-    const bandPeaks = bandPeaksOf(buffer, numBars);
+    const { waveformPeaks, bandPeaks } = analyzeBuffer(buffer, numBars);
 
     const segments = detectSections(buffer);
     return {
@@ -114,6 +101,22 @@ class AudioEngine {
       segments,
       isFullTrack: duration >= 60
     };
+  }
+
+  /**
+   * Re-analyzes just one measured section (intro/drop/outro) of an already-decoded preview, at
+   * the same bar resolution as the full track - a waveform zoomed to that section's own real
+   * samples, so each section looks distinct and changes when switching between them, instead of
+   * the same full-track shape with only the playhead moving.
+   */
+  public async getSegmentWaveform(url: string, phase: AuditionPhase, section: Section, numBars = 90): Promise<WaveformAnalysis> {
+    const cacheKey = `${url}::${phase}`;
+    const cached = this.segmentWaveformCache.get(cacheKey);
+    if (cached) return cached;
+    const buffer = await this.fetchAndDecodeAudio(url);
+    const result = analyzeBuffer(buffer, numBars, { startSec: section.start, endSec: section.start + section.duration });
+    this.segmentWaveformCache.set(cacheKey, result);
+    return result;
   }
 
   /**

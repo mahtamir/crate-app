@@ -96,23 +96,32 @@ function blockRms(data: Float32Array, numBars: number): number[] {
   return peaks;
 }
 
+export interface WaveformAnalysis {
+  waveformPeaks: number[];
+  bandPeaks: BandPeaks;
+}
+
 /**
- * Splits the real decoded audio into bass/mid/treble bands (~250Hz and ~4kHz crossovers, the same
- * rough split DJ software waveforms use), then measures each band's own energy per bar - a real
- * frequency-colored waveform from the actual preview audio, not a decorative recoloring.
+ * Splits real decoded PCM samples into bass/mid/treble bands (~250Hz and ~4kHz crossovers, the same
+ * rough split DJ software waveforms use) and an overall amplitude envelope, each measured per bar
+ * across `numBars` - a real frequency-colored waveform from the actual audio, not a decorative
+ * recoloring. Operates on whatever `data` it's given, so the caller can pass a slice of a track's
+ * samples (a single intro/drop/outro section) to get a waveform zoomed to just that section, at
+ * the same resolution as the full track - not a squashed sub-range of the full-track bars.
  *
  * All three bands are scaled by the SAME factor (not each to its own peak) - a low-pass filter
  * naturally passes more raw energy than a high-pass one, so normalizing each band independently
- * would erase whether a track is actually bass-heavy or treble-heavy, which is the whole point.
+ * would erase whether a passage is actually bass-heavy or treble-heavy, which is the whole point.
  */
-export function bandPeaksOf(buffer: AudioBuffer, numBars: number): BandPeaks {
-  const data = buffer.getChannelData(0);
-  const sr = buffer.sampleRate;
+export function analyzeSamples(data: Float32Array, sampleRate: number, numBars: number): WaveformAnalysis {
+  const rawAmplitude = blockRms(data, numBars);
+  const ampMax = Math.max(...rawAmplitude, 0.01);
+  const waveformPeaks = rawAmplitude.map((p) => Math.max(0.14, Math.min(1.0, p / ampMax)));
 
-  const bass = onePoleLowPass(data, sr, 250);
-  const midHighPassed = onePoleHighPass(data, sr, 250);
-  const mid = onePoleLowPass(midHighPassed, sr, 4000);
-  const treble = onePoleHighPass(data, sr, 4000);
+  const bass = onePoleLowPass(data, sampleRate, 250);
+  const midHighPassed = onePoleHighPass(data, sampleRate, 250);
+  const mid = onePoleLowPass(midHighPassed, sampleRate, 4000);
+  const treble = onePoleHighPass(data, sampleRate, 4000);
 
   const rawBass = blockRms(bass, numBars);
   const rawMid = blockRms(mid, numBars);
@@ -120,10 +129,22 @@ export function bandPeaksOf(buffer: AudioBuffer, numBars: number): BandPeaks {
 
   const sharedMax = Math.max(...rawBass, ...rawMid, ...rawTreble, 0.0001);
   return {
-    bass: rawBass.map((p) => p / sharedMax),
-    mid: rawMid.map((p) => p / sharedMax),
-    treble: rawTreble.map((p) => p / sharedMax),
+    waveformPeaks,
+    bandPeaks: {
+      bass: rawBass.map((p) => p / sharedMax),
+      mid: rawMid.map((p) => p / sharedMax),
+      treble: rawTreble.map((p) => p / sharedMax),
+    },
   };
+}
+
+/** Convenience wrapper: analyzes an entire decoded buffer (or a [startSec, endSec) slice of it). */
+export function analyzeBuffer(buffer: AudioBuffer, numBars: number, range?: { startSec: number; endSec: number }): WaveformAnalysis {
+  const full = buffer.getChannelData(0);
+  const data = range
+    ? full.subarray(Math.max(0, Math.floor(range.startSec * buffer.sampleRate)), Math.min(full.length, Math.ceil(range.endSec * buffer.sampleRate)))
+    : full;
+  return analyzeSamples(data, buffer.sampleRate, numBars);
 }
 
 export function detectSections(buffer: AudioBuffer): TrackSections {
