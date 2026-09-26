@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { X, Share, Plus } from 'lucide-react';
+import { X, Share, Plus, SquarePlus } from 'lucide-react';
 import { CrateLogo } from './CrateLogo';
 
 const DISMISSED_KEY = 'crate_install_banner_dismissed';
@@ -59,35 +59,57 @@ export const InstallBanner: React.FC = () => {
   if (!visible) return null;
 
   return (
-    <div className="shrink-0 bg-[#0A2412] border-b-[1.5px] border-[#47106B]/40 px-3 py-2.5 flex items-center gap-2.5">
-      <CrateLogo size={26} />
-      <div className="flex-1 min-w-0">
-        <p className="text-[12.5px] font-semibold text-white leading-tight">Install Crate</p>
-        {platform === 'ios' ? (
-          <p className="text-[11px] text-white/60 leading-tight mt-0.5 flex items-center gap-1 flex-wrap">
-            Tap <Share size={12} className="inline shrink-0" /> then "Add to Home Screen"
-          </p>
-        ) : (
-          <p className="text-[11px] text-white/60 leading-tight mt-0.5">
-            Add it to your home screen for quick access
-          </p>
-        )}
-      </div>
-      {platform === 'android' && (
-        <button
-          onClick={handleInstall}
-          className="shrink-0 flex items-center gap-1 bg-[#8B2FC9] text-white text-[12px] font-semibold px-3 py-1.5 rounded-full active:scale-95 transition-transform"
-        >
-          <Plus size={13} /> Install
-        </button>
-      )}
-      <button
-        onClick={dismiss}
-        aria-label="Dismiss"
-        className="shrink-0 text-white/40 active:text-white/70 p-1"
+    <div
+      className="absolute inset-0 z-50 flex items-center justify-center bg-black/70 px-6"
+      onClick={dismiss}
+    >
+      <div
+        className="w-full max-w-[320px] bg-[#0A2412] border-[1.5px] border-[#47106B]/50 rounded-2xl p-5 relative shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
       >
-        <X size={16} />
-      </button>
+        <button
+          onClick={dismiss}
+          aria-label="Dismiss"
+          className="absolute top-3 right-3 text-white/40 active:text-white/70 p-1"
+        >
+          <X size={18} />
+        </button>
+
+        <div className="flex flex-col items-center text-center gap-3 pt-1">
+          <CrateLogo size={48} />
+          <div>
+            <p className="text-[16px] font-bold text-white leading-tight">Install Crate</p>
+            <p className="text-[13px] text-white/60 leading-snug mt-1.5">
+              Add it to your home screen for quick, full-screen access — like a real app.
+            </p>
+          </div>
+
+          {platform === 'ios' ? (
+            <div className="w-full bg-black/25 rounded-xl px-4 py-3 mt-1 text-left">
+              <p className="text-[13px] text-white/85 leading-relaxed flex items-center gap-1.5 flex-wrap">
+                1. Tap <Share size={14} className="inline shrink-0" /> (Share) in Safari's toolbar
+              </p>
+              <p className="text-[13px] text-white/85 leading-relaxed flex items-center gap-1.5 flex-wrap mt-1.5">
+                2. Scroll down and tap <SquarePlus size={14} className="inline shrink-0" /> "Add to Home Screen"
+              </p>
+            </div>
+          ) : (
+            <button
+              onClick={handleInstall}
+              className="w-full flex items-center justify-center gap-1.5 bg-[#8B2FC9] text-white text-[14px] font-semibold px-4 py-2.5 rounded-full active:scale-95 transition-transform mt-1"
+            >
+              <Plus size={15} /> Install App
+            </button>
+          )}
+
+          <button
+            onClick={dismiss}
+            className="text-[12.5px] text-white/40 active:text-white/60 mt-1"
+          >
+            Maybe later
+          </button>
+        </div>
+      </div>
     </div>
   );
 };
