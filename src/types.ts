@@ -24,10 +24,12 @@ export interface Track {
   valence?: number;
   acousticness?: number;
   instrumentalness?: number;
-  match_score: number;
+  match_score?: number;
+  confidence?: number;
+  confidence_reasoning?: string;
   match_reasoning?: string;
   rationale?: string;
-  underground_score: number;
+  underground_score?: number;
   follower_category?: 'underground' | 'emerging' | 'established';
   artist_follower_count?: number;
   artist_followers?: string;
@@ -54,7 +56,7 @@ export interface Track {
 export interface SeedTrackData {
   artist: string;
   title: string;
-  bpm?: number;
+  bpm: number;
   key?: string;
   energy?: number;
   danceability?: number;
@@ -62,10 +64,12 @@ export interface SeedTrackData {
   instrumentalness?: number;
   mood?: string;
   genre_inferred?: string;
+  confidence?: number;
+  confidence_reasoning?: string;
+  best_match_score?: number;
   coverArt?: string | null;
   spotify_url?: string;
   previewUrl?: string | null;
-  notFoundOnSpotify?: boolean;
 }
 
 export interface QueryAnalysis {
@@ -91,7 +95,6 @@ export interface SearchResponse {
   queryAnalysis?: QueryAnalysis;
   total_matches?: number;
   message?: string;
-  notFoundOnSpotify?: boolean;
   unresolved_query?: string;
   filters_applied?: {
     followers?: string;

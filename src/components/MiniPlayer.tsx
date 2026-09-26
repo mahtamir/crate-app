@@ -26,8 +26,9 @@ export const MiniPlayer: React.FC<MiniPlayerProps> = ({
 
   useEffect(() => {
     let isCancelled = false;
+    setWaveformPeaks([]);
     if (track?.previewUrl) {
-      audioEngine.getTrackAnalysis(track.previewUrl, `${track.artist}-${track.title}`)
+      audioEngine.getTrackAnalysis(track.previewUrl)
         .then(analysis => {
           if (!isCancelled && analysis.waveformPeaks) {
             setWaveformPeaks(analysis.waveformPeaks.slice(0, 24));

@@ -5,53 +5,13 @@ import axios from "axios";
 import dotenv from "dotenv";
 import { analyzeQuery } from "./engine/analyze";
 import { growLibraryAround } from "./engine/discover";
-import { findMatches, toCamelot } from "./engine/match";
+import { describeSource, findMatches, toCamelot, trackConfidence } from "./engine/match";
 import * as db from "./engine/db";
 import * as deezer from "./engine/deezer";
 import { artistsOverlap } from "./engine/normalize";
 import type { AnalyzedTrack } from "./engine/types";
 
 dotenv.config();
-
-// Audio segment detector
-function buildAudioSegments(audioUrl?: string | null, totalDuration: number = 30) {
-  const isFullTrack = totalDuration >= 60;
-  const introStart = 0;
-  const introEnd = isFullTrack ? totalDuration * 0.25 : 7.5;
-  const introDuration = introEnd - introStart;
-
-  const dropStart = isFullTrack ? totalDuration * 0.35 : 10.5;
-  const dropEnd = isFullTrack ? totalDuration * 0.65 : 19.5;
-  const dropDuration = dropEnd - dropStart;
-
-  const outroStart = isFullTrack ? Math.max(0, totalDuration - 28) : 5.0;
-  const outroEnd = totalDuration;
-  const outroDuration = outroEnd - outroStart;
-
-  return {
-    intro: {
-      start: Number(introStart.toFixed(1)),
-      end: Number(introEnd.toFixed(1)),
-      duration: Number(introDuration.toFixed(1)),
-      audio_url: audioUrl || undefined,
-      status: "detected" as const
-    },
-    drop: {
-      start: Number(dropStart.toFixed(1)),
-      end: Number(dropEnd.toFixed(1)),
-      duration: Number(dropDuration.toFixed(1)),
-      audio_url: audioUrl || undefined,
-      status: "detected" as const
-    },
-    outro: {
-      start: Number(outroStart.toFixed(1)),
-      end: Number(outroEnd.toFixed(1)),
-      duration: Number(outroDuration.toFixed(1)),
-      audio_url: audioUrl || undefined,
-      status: "detected" as const
-    }
-  };
-}
 
 function followerTier(fans: number | null): "underground" | "emerging" | "established" | undefined {
   if (fans === null) return undefined;
@@ -173,13 +133,11 @@ async function startServer() {
       const results = matches.map((m, i) => {
         const t = matchRows[i];
         const previewUrl = t.previewUrl;
-        const segments = buildAudioSegments(previewUrl, 30);
         return {
           id: `db-${t.id}`,
           track_id: `db-${t.id}`,
           artist: t.artist,
           title: t.title,
-          label: "",
           release_year: t.releaseDate ? Number(t.releaseDate.slice(0, 4)) : undefined,
           bpm: Math.round(t.bpm),
           key: orUndefined(toCamelot(t.pitch, t.mode)),
@@ -190,15 +148,14 @@ async function startServer() {
           instrumentalness: orUndefined(t.instrumentalness),
           match_score: m.score,
           underground_score: m.score,
+          confidence: m.confidence,
           match_reasoning: `Compared on ${m.compared.join(", ")}; ${m.bpmDelta.toFixed(1)} BPM apart.`,
+          confidence_reasoning: `Measured on both: ${m.compared.join(", ")}. Data: ${describeSource(t.source)} (this track), ${describeSource(seed.source)} (your search).`,
           follower_category: followerTier(t.artistFans),
           artist_follower_count: orUndefined(t.artistFans),
           coverArt: t.coverUrl,
           previewUrl,
           preview_url: previewUrl,
-          intro: segments.intro,
-          drop: segments.drop,
-          outro: segments.outro,
           spotify_url: spotifyUrl(t),
           full_track_url: spotifyUrl(t),
           full_track_link: "Visit on Spotify",
@@ -222,6 +179,9 @@ async function startServer() {
         analysis_source: seed.source,
         analyzed_at: seed.analyzedAt,
         from_cache: outcome.fromCache,
+        confidence: trackConfidence(seed),
+        confidence_reasoning: `Measured: ${["BPM", seed.pitch !== null ? "key" : null, seed.energy !== null ? "energy" : null, seed.danceability !== null ? "danceability" : null].filter(Boolean).join(", ")}. Data: ${describeSource(seed.source)}.`,
+        best_match_score: matches.length > 0 ? Math.max(...matches.map((m) => m.score)) : undefined,
       };
 
       res.json({

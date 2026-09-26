@@ -1,3 +1,7 @@
+import { detectSections, TrackSections } from './audioAnalyzer';
+
+export type AuditionPhase = 'intro' | 'drop' | 'outro';
+
 export interface EQSettings {
   lowKill: boolean;
   midKill: boolean;
@@ -19,7 +23,8 @@ export interface TransitionPreviewOptions {
 
 export interface SmartAuditionOptions {
   dropStart?: number;
-  onProgress?: (phase: 'intro' | 'drop' | 'outro', progress: number) => void;
+  /** phase is null when the audio couldn't be analyzed, so no section can be named */
+  onProgress?: (phase: AuditionPhase | null, progress: number) => void;
   onEnded?: () => void;
   onError?: (errorMsg: string) => void;
 }
@@ -28,11 +33,8 @@ export interface TrackAudioAnalysis {
   duration: number;
   waveformPeaks: number[];
   detectedDropTime: number;
-  segments: {
-    intro: { start: number; duration: number };
-    drop: { start: number; duration: number };
-    outro: { start: number; duration: number };
-  };
+  /** Measured from the audio's energy; intro/outro are null when the audio doesn't contain them */
+  segments: TrackSections;
   isFullTrack: boolean;
 }
 
@@ -64,39 +66,14 @@ class AudioEngine {
   }
 
   /**
-   * Deterministic visual waveform generator based on track seed (artist + title).
-   * Ensures instant visual distinction before audio data is decoded over the network.
-   */
-  public getDeterministicWaveform(seed: string, barCount: number = 32): number[] {
-    let hash = 0;
-    for (let i = 0; i < seed.length; i++) {
-      hash = ((hash << 5) - hash) + seed.charCodeAt(i);
-      hash |= 0;
-    }
-    const bars: number[] = [];
-    for (let i = 0; i < barCount; i++) {
-      const angle = (i / barCount) * Math.PI;
-      const base = Math.sin(angle);
-      const pseudo = Math.abs(Math.sin((hash + i * 47) * 0.12));
-      const val = Math.max(0.15, Math.min(1.0, base * 0.5 + pseudo * 0.5));
-      bars.push(Number(val.toFixed(2)));
-    }
-    return bars;
-  }
-
-  /**
-   * Real PCM Audio & Waveform Analysis:
-   * 1. Extracts real waveform peaks from decoded audio samples.
-   * 2. Intro: plays from 0:00 until the first sustained energy increase (when drums or bass enters consistently).
-   * 3. Drop: detects the biggest energy peak / bass hit and plays ~20s from that point.
-   * 4. Outro: detects where energy starts declining (final breakdown or wind-down) to the end.
+   * Real PCM analysis: waveform peaks from the decoded samples, and intro/drop/outro located from
+   * the audio's energy (see audioAnalyzer.ts). No fixed splits.
    */
   public analyzeAudio(buffer: AudioBuffer): TrackAudioAnalysis {
     const channelData = buffer.getChannelData(0);
     const duration = buffer.duration;
-    const sampleRate = buffer.sampleRate;
 
-    // 1. Waveform Peaks (32 bars)
+    // Waveform peaks (32 bars)
     const numBars = 32;
     const blockSize = Math.floor(channelData.length / numBars);
     const peaks: number[] = [];
@@ -112,144 +89,29 @@ class AudioEngine {
     const max = Math.max(...peaks, 0.01);
     const waveformPeaks = peaks.map(p => Math.max(0.14, Math.min(1.0, p / max)));
 
-    // 2. Sliding window analysis (0.2s windows)
-    const windowSec = 0.2;
-    const chunkSize = Math.floor(sampleRate * windowSec);
-    const numChunks = Math.floor(channelData.length / chunkSize);
-    const rmsLevels: number[] = [];
-    for (let i = 0; i < numChunks; i++) {
-      const start = i * chunkSize;
-      let sum = 0;
-      for (let j = 0; j < chunkSize; j++) {
-        const val = channelData[start + j];
-        sum += val * val;
-      }
-      rmsLevels.push(Math.sqrt(sum / chunkSize));
-    }
-
-    // Smooth envelope over 3 consecutive windows (~0.6s) to filter transient noise
-    const smoothedRms: number[] = [];
-    for (let i = 0; i < numChunks; i++) {
-      const prev = rmsLevels[Math.max(0, i - 1)];
-      const curr = rmsLevels[i];
-      const next = rmsLevels[Math.min(numChunks - 1, i + 1)];
-      smoothedRms.push((prev + curr + next) / 3);
-    }
-
-    const maxRms = Math.max(...smoothedRms, 0.01);
-
-    // 3. INTRO DETECTION:
-    // Play from 0:00 until the first sustained energy increase (when drums or bass enters consistently)
-    // Find initial baseline (first 1.5s or silence)
-    const initialChunks = Math.max(2, Math.floor(1.5 / windowSec));
-    let initialAvg = 0;
-    for (let i = 0; i < initialChunks; i++) {
-      initialAvg += smoothedRms[i];
-    }
-    initialAvg = (initialAvg / initialChunks) || 0.02;
-
-    // Search for the point where energy rises above 1.5x initial baseline OR reaches at least 45% of peak energy
-    // and stays elevated for at least 3 consecutive windows (~0.6s)
-    let introEndTime = 0;
-    const minIntroTime = duration >= 60 ? 8 : 3;
-    const maxIntroSearch = Math.min(numChunks - 5, Math.floor((duration >= 60 ? 60 : duration * 0.45) / windowSec));
-
-    for (let i = Math.floor(minIntroTime / windowSec); i < maxIntroSearch; i++) {
-      const c1 = smoothedRms[i];
-      const c2 = smoothedRms[i + 1];
-      const c3 = smoothedRms[i + 2];
-      const isSustainedRise = (c1 > initialAvg * 1.5 && c2 > initialAvg * 1.4 && c3 > initialAvg * 1.3) ||
-                              (c1 > maxRms * 0.45 && c2 > maxRms * 0.45);
-      if (isSustainedRise) {
-        introEndTime = i * windowSec;
-        break;
-      }
-    }
-
-    if (introEndTime === 0) {
-      // Fallback if audio starts already energetic or preview is short
-      introEndTime = duration >= 60 ? 30 : Math.min(10, duration * 0.3);
-    }
-
-    // 4. DROP DETECTION:
-    // Detect biggest energy peak or bass hit, play for ~20 seconds
-    // Exclude early intro section (first 10s or 15% of track)
-    const dropSearchStartChunk = Math.floor((duration >= 60 ? 15 : duration * 0.15) / windowSec);
-    const dropSearchEndChunk = Math.floor((duration >= 60 ? duration - 25 : duration * 0.85) / windowSec);
-
-    let peakRms = 0;
-    let dropChunkIndex = dropSearchStartChunk;
-
-    for (let i = dropSearchStartChunk; i <= dropSearchEndChunk; i++) {
-      if (smoothedRms[i] > peakRms) {
-        peakRms = smoothedRms[i];
-        dropChunkIndex = i;
-      }
-    }
-
-    // Percentage-Based Splits for 30s Previews (or scaled to duration):
-    // Intro: 0% to 25% (0–7.5s)
-    // Drop: 35% to 65% (10.5–19.5s)
-    // Outro: 75% to 100% (22.5–30s)
-    const isFullTrack = duration >= 60;
-    const introDuration = duration * 0.25;
-    const dropStartTime = duration * 0.35;
-    const dropDuration = duration * 0.30;
-    const outroStartTime = duration * 0.75;
-    const outroDuration = duration * 0.25;
-
-    const segments = {
-      intro: {
-        start: 0,
-        duration: introDuration
-      },
-      drop: {
-        start: dropStartTime,
-        duration: dropDuration
-      },
-      outro: {
-        start: outroStartTime,
-        duration: outroDuration
-      }
-    };
-
+    const segments = detectSections(buffer);
     return {
       duration,
       waveformPeaks,
-      detectedDropTime: dropStartTime,
+      detectedDropTime: segments.drop.start,
       segments,
-      isFullTrack
+      isFullTrack: duration >= 60
     };
   }
 
   /**
    * Retrieves or analyzes the track audio
    */
-  public async getTrackAnalysis(url: string, seed?: string): Promise<TrackAudioAnalysis> {
+  /** Decodes and analyzes a preview. Rejects if the audio can't be loaded; nothing is made up instead. */
+  public async getTrackAnalysis(url: string): Promise<TrackAudioAnalysis> {
     if (this.analysisCache.has(url)) {
       return this.analysisCache.get(url)!;
     }
-    try {
-      const buffer = await this.fetchAndDecodeAudio(url);
-      const analysis = this.analyzeAudio(buffer);
-      this.analysisCache.set(url, analysis);
-      this.waveformCache.set(url, analysis.waveformPeaks);
-      return analysis;
-    } catch (err) {
-      const defaultWaveform = this.getDeterministicWaveform(seed || url, 32);
-      const fallbackAnalysis: TrackAudioAnalysis = {
-        duration: 30,
-        waveformPeaks: defaultWaveform,
-        detectedDropTime: 8,
-        segments: {
-          intro: { start: 0, duration: 10 },
-          drop: { start: 8, duration: 14 },
-          outro: { start: 20, duration: 10 }
-        },
-        isFullTrack: false
-      };
-      return fallbackAnalysis;
-    }
+    const buffer = await this.fetchAndDecodeAudio(url);
+    const analysis = this.analyzeAudio(buffer);
+    this.analysisCache.set(url, analysis);
+    this.waveformCache.set(url, analysis.waveformPeaks);
+    return analysis;
   }
 
   public async fetchAndDecodeAudio(url: string): Promise<AudioBuffer> {
@@ -547,14 +409,13 @@ class AudioEngine {
       this.activeHtmlAudio = audio;
 
       audio.onplay = () => {
-        onProgress?.('intro', 0.05);
+        onProgress?.(null, 0);
       };
 
       audio.ontimeupdate = () => {
         if (!this.isPlayingAudition || !audio.duration) return;
         const progress = audio.currentTime / audio.duration;
-        const phase = audio.currentTime < 4 ? 'intro' : audio.currentTime < audio.duration - 4 ? 'drop' : 'outro';
-        onProgress?.(phase, Math.min(1, progress));
+        onProgress?.(null, Math.min(1, progress));
       };
 
       audio.onended = () => {
@@ -568,12 +429,11 @@ class AudioEngine {
         const fallback = new Audio(proxyUrl);
         this.activeHtmlAudio = fallback;
 
-        fallback.onplay = () => onProgress?.('intro', 0.05);
+        fallback.onplay = () => onProgress?.(null, 0);
         fallback.ontimeupdate = () => {
           if (!this.isPlayingAudition || !fallback.duration) return;
           const progress = fallback.currentTime / fallback.duration;
-          const phase = fallback.currentTime < 4 ? 'intro' : fallback.currentTime < fallback.duration - 4 ? 'drop' : 'outro';
-          onProgress?.(phase, Math.min(1, progress));
+          onProgress?.(null, Math.min(1, progress));
         };
         fallback.onended = () => {
           this.stop();
@@ -610,9 +470,9 @@ class AudioEngine {
    */
   public async playSegment(
     url: string | null,
-    phase: 'intro' | 'drop' | 'outro',
+    phase: AuditionPhase,
     options: {
-      onProgress?: (phase: 'intro' | 'drop' | 'outro', progress: number, currentTime: number, duration: number) => void;
+      onProgress?: (phase: AuditionPhase, progress: number, currentTime: number, duration: number) => void;
       onEnded?: () => void;
       onError?: (errorMsg: string) => void;
     } = {}
@@ -625,13 +485,27 @@ class AudioEngine {
 
     this.stop();
 
+    let buffer: AudioBuffer;
+    let segment: TrackSections[AuditionPhase];
     try {
-      const buffer = await this.fetchAndDecodeAudio(url);
+      buffer = await this.fetchAndDecodeAudio(url);
       const analysis = this.analyzeAudio(buffer);
       this.analysisCache.set(url, analysis);
       this.waveformCache.set(url, analysis.waveformPeaks);
+      segment = analysis.segments[phase];
+    } catch (err: any) {
+      console.warn("Audio analysis failed:", err);
+      onError?.("Couldn't analyze this preview's audio, so its sections can't be located.");
+      return;
+    }
+    if (!segment) {
+      onError?.(phase === 'intro'
+        ? "No intro in this preview: its loudest part starts right away."
+        : "No outro in this preview: its loudest part runs to the end.");
+      return;
+    }
 
-      const segment = analysis.segments[phase];
+    try {
       const ctx = this.getContext();
       this.isPlayingAudition = true;
 
@@ -678,12 +552,9 @@ class AudioEngine {
       }, duration * 1000);
 
     } catch (err: any) {
-      console.warn("Audio segment play failed, falling back to HTML5 audio:", err);
-      this.playHtmlAudioFallback(url, {
-        onProgress: (p, prog) => onProgress?.(phase, prog, prog * 30, 30),
-        onEnded,
-        onError
-      });
+      console.warn("Audio segment playback failed:", err);
+      this.stop();
+      onError?.("Segment playback failed.");
     }
   }
 
@@ -711,11 +582,10 @@ class AudioEngine {
       this.isPlayingAudition = true;
 
       // Play through track's real analyzed segments: Intro -> Drop -> Outro
-      const segments: { phase: 'intro' | 'drop' | 'outro'; start: number; duration: number }[] = [
-        { phase: 'intro', start: analysis.segments.intro.start, duration: Math.min(25, analysis.segments.intro.duration) },
-        { phase: 'drop', start: analysis.segments.drop.start, duration: Math.min(30, analysis.segments.drop.duration) },
-        { phase: 'outro', start: analysis.segments.outro.start, duration: Math.min(25, analysis.segments.outro.duration) }
-      ];
+      const segments = (['intro', 'drop', 'outro'] as const)
+        .map((phase) => ({ phase, section: analysis.segments[phase] }))
+        .filter((s): s is { phase: AuditionPhase; section: NonNullable<TrackSections[AuditionPhase]> } => s.section !== null)
+        .map(({ phase, section }) => ({ phase, start: section.start, duration: Math.min(phase === 'drop' ? 30 : 25, section.duration) }));
 
       let segIdx = 0;
 

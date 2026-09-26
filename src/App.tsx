@@ -45,7 +45,7 @@ export default function App() {
   }, []);
 
   // Handle Search Flow
-  const performSearch = useCallback(async (searchQuery: string, manualInput?: { bpm: number; key: string; genre: string }) => {
+  const performSearch = useCallback(async (searchQuery: string) => {
     const query = searchQuery.trim();
     if (!query) return;
 
@@ -62,8 +62,7 @@ export default function App() {
         filters: {
           followers: followerFilter,
           sort: sortBy
-        },
-        manual_input: manualInput
+        }
       });
 
       const fetchedTracks: Track[] = res.data.results || res.data.tracks || [];
@@ -81,11 +80,8 @@ export default function App() {
       setSeedTrack(fetchedSeed ? { ...fetchedSeed } : null);
       setQueryAnalysis(res.data.queryAnalysis ? { ...res.data.queryAnalysis } : null);
 
-      if (res.data.notFoundOnSpotify) {
-        addToast(res.data.message || `Couldn't find "${query}" on Spotify. Please enter BPM & Key manually.`, "info");
-      } else if (fetchedTracks.length === 0) {
-        const emptyMsg = res.data.message || "No tracks match your filters. Try adjusting active filter criteria.";
-        addToast(emptyMsg, "info");
+      if (res.data.message) {
+        addToast(res.data.message, "info");
       }
     } catch (err: any) {
       console.error("Search failed:", err);
@@ -101,10 +97,6 @@ export default function App() {
     e?.preventDefault();
     performSearch(vibe);
   };
-
-  const handleManualSearch = useCallback((query: string, manual: { bpm: number; key: string; genre: string }) => {
-    performSearch(query, manual);
-  }, [performSearch]);
 
   const handleSelectVibePreset = useCallback((presetVibe: string) => {
     setVibe(presetVibe);
@@ -180,13 +172,11 @@ export default function App() {
       track_id: seedId,
       artist: seed.artist,
       title: seed.title,
-      label: "Search Reference",
-      bpm: seed.bpm || 128,
+      label: "",
+      bpm: seed.bpm,
       key: seed.key,
       energy: seed.energy,
       danceability: seed.danceability,
-      match_score: 10.0,
-      underground_score: 10.0,
       coverArt: seed.coverArt || null,
       previewUrl: seed.previewUrl,
       preview_url: seed.previewUrl,
@@ -316,7 +306,6 @@ export default function App() {
               setIsFullScreenPlayerOpen(true);
             }}
             onSelectPhase={(phase, track) => handleSelectPhase(phase, track)}
-            onManualSearch={handleManualSearch}
           />
         </main>
 

@@ -44,7 +44,7 @@ export const TopSearchBar: React.FC<TopSearchBarProps> = ({
             type="text"
             value={vibe}
             onChange={(e) => setVibe(e.target.value)}
-            placeholder="Artist, vibe, BPM, label..."
+            placeholder="Artist and track title..."
             className="w-full h-10 min-h-[40px] bg-[#041208]/90 border-[1.5px] border-[#47106B] rounded-[4px] pl-9 pr-9 text-[12.5px] text-white placeholder-[#A8A8B8]/60 focus:outline-none focus:border-[#1F6131] transition-colors font-sans tracking-tight"
           />
 

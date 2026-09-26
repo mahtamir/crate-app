@@ -1,6 +1,7 @@
 // Ranks stored tracks against a seed. Only dimensions measured on BOTH tracks are compared;
 // a missing value is left out of the score, never filled in.
 import * as db from "./db";
+import { sourceReliability } from "./adapters";
 import { normalize, normalizeTitle } from "./normalize";
 import type { AnalyzedTrack } from "./types";
 
@@ -8,6 +9,7 @@ const BPM_WINDOW = 8;           // ±8 BPM (incl. half/double time) is mixable w
 const MAX_PER_ARTIST = 3;
 
 const WEIGHTS = { bpm: 0.4, key: 0.3, energy: 0.2, danceability: 0.1 };
+const TOTAL_WEIGHT = WEIGHTS.bpm + WEIGHTS.key + WEIGHTS.energy + WEIGHTS.danceability;
 
 /** Camelot wheel code, e.g. pitch 11 + major -> "1B". Null when the key wasn't measured. */
 export function toCamelot(pitch: number | null, mode: number | null): string | null {
@@ -35,9 +37,34 @@ function bpmDistance(a: number, b: number): number {
 
 export interface ScoredMatch {
   track: AnalyzedTrack;
-  score: number;             // 0-10
+  score: number;             // 0-10: sonic closeness over the dimensions both tracks have
+  confidence: number;        // 0-10: how much measured data backs that score
   bpmDelta: number;
   compared: string[];        // which dimensions contributed
+}
+
+/** 0-10 confidence: share of the comparison that was measured, times the least reliable source. */
+function confidenceScore(comparedWeight: number, sources: string[]): number {
+  const reliability = Math.min(...sources.map(sourceReliability));
+  return Math.round((comparedWeight / TOTAL_WEIGHT) * reliability * 100) / 10;
+}
+
+/** How well-measured a single track is (used for the searched track itself). */
+export function trackConfidence(t: AnalyzedTrack): number {
+  let weight = WEIGHTS.bpm;
+  if (t.pitch !== null && t.mode !== null) weight += WEIGHTS.key;
+  if (t.energy !== null) weight += WEIGHTS.energy;
+  if (t.danceability !== null) weight += WEIGHTS.danceability;
+  return confidenceScore(weight, [t.source]);
+}
+
+export function describeSource(source: string): string {
+  switch (source) {
+    case "reccobeats": return "ReccoBeats catalog";
+    case "reccobeats-audio": return "30s preview analysis";
+    case "deezer-bpm": return "Deezer BPM only";
+    default: return source;
+  }
 }
 
 export function scoreCandidate(seed: AnalyzedTrack, cand: AnalyzedTrack): ScoredMatch | null {
@@ -61,6 +88,7 @@ export function scoreCandidate(seed: AnalyzedTrack, cand: AnalyzedTrack): Scored
   return {
     track: cand,
     score: Math.round(similarity * 100) / 10,
+    confidence: confidenceScore(totalWeight, [seed.source, cand.source]),
     bpmDelta,
     compared: parts.map((p) => p.name),
   };

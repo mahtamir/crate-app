@@ -1,7 +1,8 @@
 import React from 'react';
-import { Disc, Zap, Activity, Play, Pause, ExternalLink } from 'lucide-react';
+import { Disc, Activity, Play, Pause, ExternalLink } from 'lucide-react';
 import { SeedTrackData, Track } from '../types';
 import { cn } from '../lib/utils';
+import { Score } from './ScoreBadges';
 
 interface SeedTrackHeaderProps {
   seedTrack: SeedTrackData;
@@ -15,7 +16,6 @@ export const SeedTrackHeader: React.FC<SeedTrackHeaderProps> = ({
   isPlaying = false,
   onTogglePlay
 }) => {
-  const energyPercent = Math.round((seedTrack.energy ?? 0.85) * 100);
   const hasPreview = !!seedTrack.previewUrl;
 
   // Track conversion helper so seed track can be clicked for audition
@@ -107,7 +107,7 @@ export const SeedTrackHeader: React.FC<SeedTrackHeaderProps> = ({
             {/* BPM */}
             <div className="flex items-center gap-1 px-1.5 py-0.5 rounded-[2px] bg-[#041208] border border-[#47106B] text-[10px] font-mono font-bold text-white">
               <Activity className="w-3 h-3 text-[#1F6131]" />
-              <span>{seedTrack.bpm || 128} BPM</span>
+              <span>{seedTrack.bpm} BPM</span>
             </div>
 
             {/* Key */}
@@ -117,11 +117,6 @@ export const SeedTrackHeader: React.FC<SeedTrackHeaderProps> = ({
               </div>
             )}
 
-            {/* Energy Level */}
-            <div className="flex items-center gap-1 px-1.5 py-0.5 rounded-[2px] bg-[#041208] border border-[#47106B] text-[10px] font-mono font-bold text-[#2ebd54]">
-              <Zap className="w-3 h-3 text-[#2ebd54]" />
-              <span>{energyPercent}% ENG</span>
-            </div>
 
             {/* External Spotify link */}
             {seedTrack.spotify_url && (
@@ -137,6 +132,12 @@ export const SeedTrackHeader: React.FC<SeedTrackHeaderProps> = ({
                 <ExternalLink className="w-2.5 h-2.5" />
               </a>
             )}
+          </div>
+
+          {/* Real scores: best match found, and how well this track itself was measured */}
+          <div className="flex items-center gap-1.5 mt-1.5">
+            <Score label="Best match" value={seedTrack.best_match_score} title="Match score of the closest track in the library" />
+            <Score label="Conf" value={seedTrack.confidence} title={seedTrack.confidence_reasoning} />
           </div>
         </div>
       </div>

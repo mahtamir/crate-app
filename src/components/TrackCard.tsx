@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { Play, Pause, ExternalLink, Disc, Radio } from 'lucide-react';
+import { Play, Pause, ExternalLink, Disc } from 'lucide-react';
 import { Track } from '../types';
 import { audioEngine } from '../lib/audioEngine';
+import type { TrackSections } from '../lib/audioAnalyzer';
 import { WaveformPlayhead } from './WaveformPlayhead';
+import { Score } from './ScoreBadges';
 import { cn } from '../lib/utils';
 
 interface TrackCardProps {
@@ -25,18 +27,21 @@ export const TrackCard: React.FC<TrackCardProps> = ({
   onSelectPhase,
 }) => {
   // Dynamic waveform calculation
-  const [waveformPeaks, setWaveformPeaks] = useState<number[]>(() => {
-    return audioEngine.getDeterministicWaveform(`${track.artist}-${track.title}-${track.bpm}`, 28);
-  });
+  // Empty until the real preview audio has been decoded; nothing is drawn from made-up data
+  const [waveformPeaks, setWaveformPeaks] = useState<number[]>([]);
+  // Intro/drop/outro measured from the preview's audio energy; null until analyzed
+  const [sections, setSections] = useState<TrackSections | null>(null);
 
   useEffect(() => {
     let isCancelled = false;
+    setWaveformPeaks([]);
+    setSections(null);
     if (track.previewUrl) {
-      audioEngine.getTrackAnalysis(track.previewUrl, `${track.artist}-${track.title}`)
+      audioEngine.getTrackAnalysis(track.previewUrl)
         .then(analysis => {
-          if (!isCancelled && analysis.waveformPeaks && analysis.waveformPeaks.length > 0) {
-            setWaveformPeaks(analysis.waveformPeaks.slice(0, 28));
-          }
+          if (isCancelled) return;
+          if (analysis.waveformPeaks.length > 0) setWaveformPeaks(analysis.waveformPeaks.slice(0, 28));
+          setSections(analysis.segments);
         })
         .catch(() => {});
     }
@@ -111,18 +116,14 @@ export const TrackCard: React.FC<TrackCardProps> = ({
           <p className="text-[11.5px] text-[#A8A8B8] truncate mt-0.5 font-sans">
             {track.artist}
           </p>
-          <div className="flex items-center gap-1.5 mt-0.5">
-            <p className="text-[10px] text-[#A8A8B8]/70 truncate font-sans uppercase tracking-wider">
-              {track.label || track.label_name || "Underground White"}
+          {typeof track.artist_follower_count === 'number' && (
+            <p
+              className="text-[10px] text-[#A8A8B8]/70 truncate mt-0.5 font-sans uppercase tracking-wider"
+              title="Artist's fan count on Deezer"
+            >
+              {track.artist_follower_count.toLocaleString('en-US')} fans on Deezer
             </p>
-            {track.track_status && (
-              <span className="shrink-0 px-1 py-0.2 text-[8.5px] font-bold uppercase tracking-wider rounded-[2px] bg-[#1F6131]/20 border border-[#1F6131] text-[#2ebd54] font-sans">
-                {track.track_status === 'hidden_gem' ? 'Hidden Gem' :
-                 track.track_status === 'underground' ? 'Underground' :
-                 track.track_status === 'emerging' ? 'Emerging' : 'Mainstream'}
-              </span>
-            )}
-          </div>
+          )}
 
           {/* Confident AI-Inferred Genre Tags (Only displayed if high confidence) */}
           {confidentGenreTags && (
@@ -137,19 +138,17 @@ export const TrackCard: React.FC<TrackCardProps> = ({
           {/* BPM */}
           <div className="flex flex-col items-center justify-center min-w-[34px] text-right">
             <span className="text-[13.5px] font-sans font-black text-white leading-none tabular-nums">
-              {track.bpm || 128}
+              {track.bpm}
             </span>
             <span className="text-[8px] font-sans font-bold uppercase tracking-wider text-[#A8A8B8] mt-1">
               BPM
             </span>
           </div>
 
-          {/* Minimal Confidence Radar Point (Clean, Minimal, No Big Number) */}
-          <div className="flex items-center gap-1.5 px-2 py-1.5 rounded-[4px] bg-[#1a1a2e] border-[1.5px] border-[#1F6131] text-[#2ebd54] min-w-[42px] justify-center shadow-sm">
-            <Radio className="w-3 h-3 text-[#2ebd54] animate-pulse" />
-            <span className="text-[9.5px] font-black uppercase tracking-wider font-sans">
-              MATCH
-            </span>
+          {/* Real scores: sonic closeness, and how much measured data backs it */}
+          <div className="flex flex-col gap-1">
+            <Score label="Match" value={track.match_score} title={track.match_reasoning} />
+            <Score label="Conf" value={track.confidence} title={track.confidence_reasoning} />
           </div>
         </div>
       </div>
@@ -189,21 +188,32 @@ export const TrackCard: React.FC<TrackCardProps> = ({
         <div className="flex items-center gap-1.5">
           {(['intro', 'drop', 'outro'] as const).map((segment) => {
             const isActivePhase = isPlaying && auditionPhase === segment;
+            const section = sections ? sections[segment] : undefined;
+            // Only disabled once analysis has shown the section isn't in the preview
+            const isMissing = section === null;
+            const title = section
+              ? `Preview ${segment}: ${Math.round(section.start)}s–${Math.round(section.start + section.duration)}s of the clip`
+              : isMissing
+                ? `No ${segment} in this preview`
+                : `Preview ${segment}`;
             return (
               <button
                 key={segment}
                 type="button"
+                disabled={isMissing}
                 onClick={(e) => {
                   e.stopPropagation();
                   onSelectPhase?.(segment);
                 }}
                 className={cn(
-                  "min-h-[28px] px-2.5 rounded-[4px] text-[9.5px] font-sans font-bold uppercase tracking-wider transition-colors cursor-pointer border-[1.5px]",
-                  isActivePhase
-                    ? "bg-[#47106B] text-white border-[#7424A9] shadow-sm"
-                    : "bg-[#041208] text-[#A8A8B8] border-[#47106B]/40 hover:text-white hover:border-[#1F6131] active:bg-[#47106B]"
+                  "min-h-[28px] px-2.5 rounded-[4px] text-[9.5px] font-sans font-bold uppercase tracking-wider transition-colors border-[1.5px]",
+                  isMissing
+                    ? "bg-[#041208] text-[#A8A8B8]/30 border-[#47106B]/20 line-through cursor-not-allowed"
+                    : isActivePhase
+                      ? "bg-[#47106B] text-white border-[#7424A9] shadow-sm cursor-pointer"
+                      : "bg-[#041208] text-[#A8A8B8] border-[#47106B]/40 hover:text-white hover:border-[#1F6131] active:bg-[#47106B] cursor-pointer"
                 )}
-                title={`Preview ${segment}`}
+                title={title}
               >
                 {segment}
               </button>

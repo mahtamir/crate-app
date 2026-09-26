@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { ChevronDown, Play, Pause, ExternalLink, Disc, Volume2, Radio } from 'lucide-react';
+import { ChevronDown, Play, Pause, ExternalLink, Disc, Volume2 } from 'lucide-react';
 import { Track } from '../types';
 import { audioEngine } from '../lib/audioEngine';
+import type { TrackSections } from '../lib/audioAnalyzer';
 import { WaveformPlayhead } from './WaveformPlayhead';
+import { Score } from './ScoreBadges';
 import { cn } from '../lib/utils';
 
 interface FullScreenPlayerProps {
@@ -26,31 +28,28 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
   onTogglePlay,
   onSelectPhase
 }) => {
-  const [waveformPeaks, setWaveformPeaks] = useState<number[]>(() => {
-    return track ? audioEngine.getDeterministicWaveform(`${track.artist}-${track.title}-${track.bpm}`, 36) : [];
-  });
+  // Empty until the real preview audio has been decoded
+  const [waveformPeaks, setWaveformPeaks] = useState<number[]>([]);
 
-  const [segmentTimes, setSegmentTimes] = useState<{
-    intro: { start: number; duration: number };
-    drop: { start: number; duration: number };
-    outro: { start: number; duration: number };
-  } | null>(null);
+  // Sections measured from the preview's audio energy
+  const [analysis, setAnalysis] = useState<{ sections: TrackSections; duration: number } | null>(null);
+  const [analysisFailed, setAnalysisFailed] = useState(false);
 
   useEffect(() => {
     let isCancelled = false;
+    setWaveformPeaks([]);
+    setAnalysis(null);
+    setAnalysisFailed(false);
     if (track?.previewUrl) {
-      audioEngine.getTrackAnalysis(track.previewUrl, `${track.artist}-${track.title}`)
-        .then(analysis => {
-          if (!isCancelled) {
-            if (analysis.waveformPeaks) {
-              setWaveformPeaks(analysis.waveformPeaks.slice(0, 36));
-            }
-            if (analysis.segments) {
-              setSegmentTimes(analysis.segments);
-            }
-          }
+      audioEngine.getTrackAnalysis(track.previewUrl)
+        .then(result => {
+          if (isCancelled) return;
+          setWaveformPeaks(result.waveformPeaks.slice(0, 36));
+          setAnalysis({ sections: result.segments, duration: result.duration });
         })
-        .catch(() => {});
+        .catch(() => {
+          if (!isCancelled) setAnalysisFailed(true);
+        });
     }
     return () => {
       isCancelled = true;
@@ -87,9 +86,6 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
           <span className="text-[10px] font-sans font-bold uppercase tracking-widest text-[#A8A8B8]">
             Sonic DNA Audition
           </span>
-          <p className="text-xs font-mono text-[#1F6131] font-bold">
-            CONFIDENCE MATCH
-          </p>
         </div>
 
         <a
@@ -136,9 +132,11 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
           <p className="text-[13px] text-[#A8A8B8] font-medium truncate mt-0.5 font-sans">
             {track.artist}
           </p>
-          <p className="text-[11px] text-[#A8A8B8]/70 truncate mt-0.5 font-sans uppercase tracking-wider">
-            {track.label} {track.catalog_number ? `• ${track.catalog_number}` : ''}
-          </p>
+          {(track.label || track.catalog_number) && (
+            <p className="text-[11px] text-[#A8A8B8]/70 truncate mt-0.5 font-sans uppercase tracking-wider">
+              {track.label} {track.catalog_number ? `• ${track.catalog_number}` : ''}
+            </p>
+          )}
           {confidentGenreTags && (
             <p className="text-[11px] text-[#A8A8B8] font-mono mt-1 tracking-tight">
               {confidentGenreTags.join(', ')}
@@ -148,18 +146,19 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
 
         {/* Stat Tiles: Confidence Radar & BPM */}
         <div className="grid grid-cols-2 gap-2.5 w-full my-2.5">
-          {/* Confidence Radar Point */}
-          <div className="bg-[#1a1a2e] border-[1.5px] border-[#1F6131] rounded-[4px] p-2.5 flex flex-col justify-between">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[#A8A8B8] font-sans">
-              Confidence Radar
-            </span>
-            <div className="mt-1 flex items-center gap-2">
-              <Radio className="w-4 h-4 text-[#2ebd54] animate-pulse" />
-              <span className="text-sm font-black tracking-tight text-[#2ebd54] uppercase font-sans">
-                Real Match
+          {/* Real scores (absent for the searched track itself, which has nothing to be matched against) */}
+          {typeof track.match_score === 'number' ? (
+            <div className="flex flex-col gap-1.5">
+              <Score size="md" label="Match" value={track.match_score} title={track.match_reasoning} />
+              <Score size="md" label="Confidence" value={track.confidence} title={track.confidence_reasoning} />
+            </div>
+          ) : (
+            <div className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] p-2.5 flex items-center">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#A8A8B8] font-sans">
+                Your search (reference track)
               </span>
             </div>
-          </div>
+          )}
 
           {/* BPM */}
           <div className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] p-2.5 flex flex-col justify-between">
@@ -168,7 +167,7 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
             </span>
             <div className="mt-1 flex items-baseline gap-1.5">
               <span className="text-2xl font-black tracking-tight text-[#FFFFFF] tabular-nums font-sans">
-                {track.bpm || 128}
+                {track.bpm}
               </span>
               <span className="text-[11px] text-[#A8A8B8] font-sans">BPM</span>
               {track.key && (
@@ -183,11 +182,11 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
         {/* Sharp Angular Waveform Scrubber */}
         <div className="w-full">
           <div className="flex items-center justify-between text-[10px] font-mono text-[#A8A8B8] mb-1 px-0.5">
-            <span>0:00 (Intro)</span>
+            <span>0:00</span>
             <span className="text-[#1F6131] font-bold">
-              {auditionPhase ? `${auditionPhase.toUpperCase()} ACTIVE` : 'WAVEFORM'}
+              {auditionPhase ? `${auditionPhase.toUpperCase()} ACTIVE` : analysisFailed ? 'AUDIO NOT ANALYZED' : 'PREVIEW WAVEFORM'}
             </span>
-            <span>END (Outro)</span>
+            <span>{analysis ? `0:${String(Math.round(analysis.duration)).padStart(2, '0')}` : ''}</span>
           </div>
           <WaveformPlayhead
             progress={auditionProgress}
@@ -197,31 +196,60 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
             height={36}
             barCount={36}
           />
+          {/* Where each measured section sits in the preview */}
+          {analysis && (
+            <div className="relative w-full h-1.5 mt-1 rounded-[2px] bg-[#1a1a2e] overflow-hidden" aria-label="Detected sections">
+              {(['intro', 'drop', 'outro'] as const).map((segment) => {
+                const s = analysis.sections[segment];
+                if (!s) return null;
+                return (
+                  <div
+                    key={segment}
+                    title={segment}
+                    className={cn(
+                      "absolute top-0 h-full",
+                      segment === 'drop' ? "bg-[#2ebd54]" : segment === 'intro' ? "bg-[#7424A9]" : "bg-[#47106B]"
+                    )}
+                    style={{ left: `${(s.start / analysis.duration) * 100}%`, width: `${(s.duration / analysis.duration) * 100}%` }}
+                  />
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* Segment Selection with Timestamps */}
         <div className="flex items-center justify-center gap-2 w-full mt-3">
           {(['intro', 'drop', 'outro'] as const).map((segment) => {
             const isActive = isPlaying && auditionPhase === segment;
-            const timeInfo = segmentTimes ? segmentTimes[segment] : null;
-            const startSec = timeInfo ? Math.round(timeInfo.start) : 0;
-            const durSec = timeInfo ? Math.round(timeInfo.duration) : 25;
+            const section = analysis ? analysis.sections[segment] : undefined;
+            const isMissing = section === null;
+            const detail = section
+              ? `${Math.round(section.start)}s–${Math.round(section.start + section.duration)}s`
+              : isMissing
+                ? 'not in preview'
+                : analysisFailed
+                  ? 'unavailable'
+                  : 'analyzing…';
 
             return (
               <button
                 key={segment}
                 type="button"
+                disabled={isMissing || analysisFailed}
                 onClick={() => onSelectPhase?.(segment)}
                 className={cn(
-                  "flex-1 h-11 rounded-[4px] text-xs font-sans font-bold uppercase tracking-wider transition-all border-[1.5px] flex flex-col items-center justify-center cursor-pointer",
-                  isActive
-                    ? "bg-[#47106B] text-white border-[#7424A9] shadow-lg scale-[1.02]"
-                    : "bg-[#1a1a2e] text-[#A8A8B8] border-[#47106B]/50 hover:text-white hover:border-[#1F6131]"
+                  "flex-1 h-11 rounded-[4px] text-xs font-sans font-bold uppercase tracking-wider transition-all border-[1.5px] flex flex-col items-center justify-center",
+                  isMissing || analysisFailed
+                    ? "bg-[#1a1a2e]/50 text-[#A8A8B8]/40 border-[#47106B]/20 cursor-not-allowed"
+                    : isActive
+                      ? "bg-[#47106B] text-white border-[#7424A9] shadow-lg scale-[1.02] cursor-pointer"
+                      : "bg-[#1a1a2e] text-[#A8A8B8] border-[#47106B]/50 hover:text-white hover:border-[#1F6131] cursor-pointer"
                 )}
               >
                 <span>{segment}</span>
-                <span className="text-[9px] opacity-70 font-mono">
-                  {timeInfo ? `${startSec}s (+${durSec}s)` : '~25s'}
+                <span className="text-[9px] opacity-70 font-mono normal-case">
+                  {detail}
                 </span>
               </button>
             );

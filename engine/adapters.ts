@@ -3,7 +3,7 @@
 //
 // To add a source: write a class implementing AnalysisAdapter and add it to ANALYSIS_ADAPTERS.
 // Its position in the list is also its quality rank (earlier = better), which decides whether a
-// later analysis may overwrite a stored one.
+// later analysis may overwrite a stored one. Its `reliability` feeds the confidence score shown to users.
 import * as deezer from "./deezer";
 import type { DeezerTrack } from "./deezer";
 import * as reccobeats from "./reccobeats";
@@ -31,6 +31,8 @@ export interface AdapterResult {
 export interface AnalysisAdapter {
   /** Stored as the track's `source`. */
   readonly name: string;
+  /** 0-1: how much a value from this source can be trusted. Scales the confidence score. */
+  readonly reliability: number;
   /** Returns null when this source has no data for the track. Throws on network/API errors. */
   analyze(ctx: AnalysisContext): Promise<AdapterResult | null>;
 }
@@ -57,6 +59,7 @@ export function featuresFromReccoBeats(f: RbFeatures, includeKey: boolean): Audi
 /** 1. ReccoBeats catalog: full analysis including key. Looked up by ISRC, or by exact artist + title. */
 export class ReccoBeatsCatalogAdapter implements AnalysisAdapter {
   readonly name = "reccobeats";
+  readonly reliability = 1.0;   // full catalog analysis of the whole track
 
   async analyze(ctx: AnalysisContext): Promise<AdapterResult | null> {
     let track = ctx.reccobeats;
@@ -91,6 +94,7 @@ export class ReccoBeatsCatalogAdapter implements AnalysisAdapter {
 /** 2. ReccoBeats analysis of Deezer's 30-second preview clip. Measures tempo/energy but not key. */
 export class ReccoBeatsAudioAdapter implements AnalysisAdapter {
   readonly name = "reccobeats-audio";
+  readonly reliability = 0.7;   // measured from a 30s excerpt; tempo can read as half/double time
 
   async analyze(ctx: AnalysisContext): Promise<AdapterResult | null> {
     if (!ctx.deezer) return null;
@@ -111,6 +115,7 @@ export class ReccoBeatsAudioAdapter implements AnalysisAdapter {
 /** 3. Deezer's own BPM field. 0 means Deezer doesn't know, which is treated as no data. */
 export class DeezerBpmAdapter implements AnalysisAdapter {
   readonly name = "deezer-bpm";
+  readonly reliability = 0.5;   // a single number of unknown origin, nothing else measured
 
   async analyze(ctx: AnalysisContext): Promise<AdapterResult | null> {
     if (!ctx.deezer) return null;
@@ -132,6 +137,11 @@ export const ANALYSIS_ADAPTERS: AnalysisAdapter[] = [
   new ReccoBeatsAudioAdapter(),
   new DeezerBpmAdapter(),
 ];
+
+/** 0-1 trust in a stored source. Unknown sources (e.g. from a since-removed adapter) get none. */
+export function sourceReliability(source: string): number {
+  return ANALYSIS_ADAPTERS.find((a) => a.name === source)?.reliability ?? 0;
+}
 
 /** Higher = better. Unknown sources (e.g. rows from a since-removed adapter) rank lowest. */
 export function sourceRank(source: string): number {

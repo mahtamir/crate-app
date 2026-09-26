@@ -57,6 +57,8 @@ export async function getFeatures(ids: string[]): Promise<Map<string, RbFeatures
 
 /** Every ReccoBeats artist whose name exactly matches (there are often several, e.g. 6 x "DVS1"). */
 export async function findArtistsExact(name: string): Promise<{ id: string; name: string }[]> {
+  // The API rejects searches shorter than 3 characters (e.g. the artist "69"); such names can't be looked up
+  if (name.trim().length < 3) return [];
   const res = await fetchJson<{ content: { id: string; name: string }[] }>(
     "ReccoBeats", `${BASE}/artist/search?searchText=${encodeURIComponent(name)}&size=25`);
   return (res.content || []).filter((a) => sameArtist(a.name, name));

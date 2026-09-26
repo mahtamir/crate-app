@@ -127,14 +127,16 @@ export function findByQuery(query: string): AnalyzedTrack | null {
 
 /**
  * Stores an analysis. If the track is already stored, metadata (preview, cover, fan count) is refreshed,
- * but measurements are only replaced by a source that is at least as good as the stored one.
+ * but measurements are only replaced by a strictly better source. ReccoBeats sometimes holds two
+ * different analyses of the same recording (e.g. "Strings Of Life": 122 and 128 BPM), and the stored
+ * value must not flip between them from one search to the next.
  */
 export function saveTrack(identity: TrackIdentity, features: AudioFeatures, source: AnalysisSource): AnalyzedTrack {
   const existing = findExisting(identity);
   const now = new Date().toISOString();
 
   if (existing) {
-    const replaceFeatures = sourceRank(source) >= sourceRank(existing.source);
+    const replaceFeatures = sourceRank(source) > sourceRank(existing.source);
     const f = replaceFeatures ? features : existing;
     db.prepare(`
       UPDATE tracks SET

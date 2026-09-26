@@ -12,12 +12,6 @@ interface WaveformPlayheadProps {
   barCount?: number;
 }
 
-// Default dynamic fallback waveform with angular variation
-const DEFAULT_BARS = [
-  0.25, 0.45, 0.7, 0.35, 0.85, 0.95, 0.4, 0.9, 0.75, 0.6,
-  0.88, 1.0, 0.5, 0.8, 0.95, 0.9, 0.8, 0.65, 0.85, 0.95,
-  0.55, 0.75, 0.92, 0.7, 0.85, 0.6, 0.45, 0.75, 0.5, 0.3
-];
 
 export const WaveformPlayhead: React.FC<WaveformPlayheadProps> = ({
   progress = 0,
@@ -30,9 +24,10 @@ export const WaveformPlayhead: React.FC<WaveformPlayheadProps> = ({
   barCount = 30
 }) => {
   const peaks = useMemo(() => {
+    // No real audio analysis yet: a flat line, not an invented shape
     const raw = customPeaks && customPeaks.length > 0
       ? customPeaks.slice(0, barCount)
-      : DEFAULT_BARS.slice(0, barCount);
+      : new Array(barCount).fill(0);
     // Normalize if needed
     return raw.map(p => Math.max(0.12, Math.min(1.0, p)));
   }, [customPeaks, barCount]);
