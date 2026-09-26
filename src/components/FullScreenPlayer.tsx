@@ -5,6 +5,7 @@ import { audioEngine } from '../lib/audioEngine';
 import type { TrackSections } from '../lib/audioAnalyzer';
 import { WaveformPlayhead } from './WaveformPlayhead';
 import { Score } from './ScoreBadges';
+import { displayArtist } from '../lib/trackDisplay';
 import { cn } from '../lib/utils';
 
 interface FullScreenPlayerProps {
@@ -62,6 +63,7 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
   const visitLabel = track.full_track_link || "Visit on Spotify";
 
   const confidentGenreTags = track.genre_tags && track.genre_tags.length >= 2 ? track.genre_tags : null;
+  const artist = displayArtist(track.artist, track.title);
 
   return (
     <div
@@ -129,8 +131,13 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
           <h2 className="text-lg font-black text-white tracking-tight truncate font-sans uppercase">
             {track.title}
           </h2>
-          <p className="text-[13px] text-[#A8A8B8] font-medium truncate mt-0.5 font-sans">
-            {track.artist}
+          <p className="text-[13px] text-[#A8A8B8] font-medium truncate mt-0.5 font-sans flex items-center justify-center gap-1.5">
+            <span className="truncate">{artist.name}</span>
+            {artist.isRemix && (
+              <span className="shrink-0 px-1 py-0.5 text-[8px] font-bold uppercase tracking-wider rounded-[2px] bg-[#47106B]/40 border border-[#7424A9]/60 text-[#c99ee8]">
+                Remix
+              </span>
+            )}
           </p>
           {(track.label || track.catalog_number) && (
             <p className="text-[11px] text-[#A8A8B8]/70 truncate mt-0.5 font-sans uppercase tracking-wider">
@@ -144,14 +151,11 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
           )}
         </div>
 
-        {/* Stat Tiles: Confidence Radar & BPM */}
+        {/* Stat Tiles: Match Score & BPM */}
         <div className="grid grid-cols-2 gap-2.5 w-full my-2.5">
-          {/* Real scores (absent for the searched track itself, which has nothing to be matched against) */}
+          {/* Match score (absent for the searched track itself, which has nothing to be matched against) */}
           {typeof track.match_score === 'number' ? (
-            <div className="flex flex-col gap-1.5">
-              <Score size="md" label="Match" value={track.match_score} title={track.match_reasoning} />
-              <Score size="md" label="Confidence" value={track.confidence} title={track.confidence_reasoning} />
-            </div>
+            <Score size="md" label="Match" value={track.match_score} title={track.match_reasoning} />
           ) : (
             <div className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] p-2.5 flex items-center">
               <span className="text-[10px] font-bold uppercase tracking-wider text-[#A8A8B8] font-sans">
@@ -224,10 +228,13 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
             const isActive = isPlaying && auditionPhase === segment;
             const section = analysis ? analysis.sections[segment] : undefined;
             const isMissing = section === null;
+            // A missing intro/outro means the loudest part starts right away or runs to the end —
+            // expected for a short clip, so the label says that instead of reading as an error.
+            const missingLabel = segment === 'intro' ? 'Starts loud' : 'Runs to end';
             const detail = section
               ? `${Math.round(section.start)}s–${Math.round(section.start + section.duration)}s`
               : isMissing
-                ? 'not in preview'
+                ? ''
                 : analysisFailed
                   ? 'unavailable'
                   : 'analyzing…';
@@ -240,14 +247,16 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
                 onClick={() => onSelectPhase?.(segment)}
                 className={cn(
                   "flex-1 h-11 rounded-[4px] text-xs font-sans font-bold uppercase tracking-wider transition-all border-[1.5px] flex flex-col items-center justify-center",
-                  isMissing || analysisFailed
-                    ? "bg-[#1a1a2e]/50 text-[#A8A8B8]/40 border-[#47106B]/20 cursor-not-allowed"
-                    : isActive
-                      ? "bg-[#47106B] text-white border-[#7424A9] shadow-lg scale-[1.02] cursor-pointer"
-                      : "bg-[#1a1a2e] text-[#A8A8B8] border-[#47106B]/50 hover:text-white hover:border-[#1F6131] cursor-pointer"
+                  isMissing
+                    ? "bg-[#1a1a2e]/50 text-[#A8A8B8]/70 border-[#47106B]/20 cursor-default"
+                    : analysisFailed
+                      ? "bg-[#1a1a2e]/50 text-[#A8A8B8]/40 border-[#47106B]/20 cursor-not-allowed"
+                      : isActive
+                        ? "bg-[#47106B] text-white border-[#7424A9] shadow-lg scale-[1.02] cursor-pointer"
+                        : "bg-[#1a1a2e] text-[#A8A8B8] border-[#47106B]/50 hover:text-white hover:border-[#1F6131] cursor-pointer"
                 )}
               >
-                <span>{segment}</span>
+                <span>{isMissing ? missingLabel : segment}</span>
                 <span className="text-[9px] opacity-70 font-mono normal-case">
                   {detail}
                 </span>

@@ -134,10 +134,9 @@ export const SeedTrackHeader: React.FC<SeedTrackHeaderProps> = ({
             )}
           </div>
 
-          {/* Real scores: best match found, and how well this track itself was measured */}
+          {/* Best match score found for this search */}
           <div className="flex items-center gap-1.5 mt-1.5">
             <Score label="Best match" value={seedTrack.best_match_score} title="Match score of the closest track in the library" />
-            <Score label="Conf" value={seedTrack.confidence} title={seedTrack.confidence_reasoning} />
           </div>
         </div>
       </div>

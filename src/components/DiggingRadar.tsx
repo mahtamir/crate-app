@@ -196,7 +196,7 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
                 Matched Crates
               </span>
               <span className="px-2 py-0.5 rounded-[2px] bg-[#1F6131]/20 border border-[#1F6131] text-[9.5px] font-mono font-bold text-[#2ebd54]">
-                {sortedTracks.length} REAL MATCHES
+                {sortedTracks.length} MATCHES
               </span>
             </div>
           )}

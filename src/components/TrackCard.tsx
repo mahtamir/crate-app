@@ -5,6 +5,7 @@ import { audioEngine } from '../lib/audioEngine';
 import type { TrackSections } from '../lib/audioAnalyzer';
 import { WaveformPlayhead } from './WaveformPlayhead';
 import { Score } from './ScoreBadges';
+import { displayArtist } from '../lib/trackDisplay';
 import { cn } from '../lib/utils';
 
 interface TrackCardProps {
@@ -52,6 +53,7 @@ export const TrackCard: React.FC<TrackCardProps> = ({
 
   const visitUrl = track.spotify_url || track.full_track_url || `https://open.spotify.com/search/${encodeURIComponent(`${track.artist} ${track.title}`)}`;
   const visitLabel = track.full_track_link || "Visit on Spotify";
+  const artist = displayArtist(track.artist, track.title);
 
   // Confident AI-inferred genre tags (only display if 2+ confident tags exist)
   const confidentGenreTags = track.genre_tags && track.genre_tags.length >= 2 ? track.genre_tags : null;
@@ -113,17 +115,14 @@ export const TrackCard: React.FC<TrackCardProps> = ({
           <h4 className="text-[13px] font-bold text-white tracking-tight truncate leading-tight font-sans">
             {track.title}
           </h4>
-          <p className="text-[11.5px] text-[#A8A8B8] truncate mt-0.5 font-sans">
-            {track.artist}
+          <p className="text-[11.5px] text-[#A8A8B8] truncate mt-0.5 font-sans flex items-center gap-1.5">
+            <span className="truncate">{artist.name}</span>
+            {artist.isRemix && (
+              <span className="shrink-0 px-1 py-0.5 text-[8px] font-bold uppercase tracking-wider rounded-[2px] bg-[#47106B]/40 border border-[#7424A9]/60 text-[#c99ee8]">
+                Remix
+              </span>
+            )}
           </p>
-          {typeof track.artist_follower_count === 'number' && (
-            <p
-              className="text-[10px] text-[#A8A8B8]/70 truncate mt-0.5 font-sans uppercase tracking-wider"
-              title="Artist's fan count on Deezer"
-            >
-              {track.artist_follower_count.toLocaleString('en-US')} fans on Deezer
-            </p>
-          )}
 
           {/* Confident AI-Inferred Genre Tags (Only displayed if high confidence) */}
           {confidentGenreTags && (
@@ -133,7 +132,7 @@ export const TrackCard: React.FC<TrackCardProps> = ({
           )}
         </div>
 
-        {/* Right Stats: BPM & Minimalist Confidence Radar Indicator */}
+        {/* Right Stats: BPM, Key & Match Score */}
         <div className="flex items-center gap-2 shrink-0">
           {/* BPM */}
           <div className="flex flex-col items-center justify-center min-w-[34px] text-right">
@@ -145,11 +144,20 @@ export const TrackCard: React.FC<TrackCardProps> = ({
             </span>
           </div>
 
-          {/* Real scores: sonic closeness, and how much measured data backs it */}
-          <div className="flex flex-col gap-1">
-            <Score label="Match" value={track.match_score} title={track.match_reasoning} />
-            <Score label="Conf" value={track.confidence} title={track.confidence_reasoning} />
-          </div>
+          {/* Key, same visual weight as BPM (absent when the key wasn't measured) */}
+          {track.key && (
+            <div className="flex flex-col items-center justify-center min-w-[34px] text-right">
+              <span className="text-[13.5px] font-sans font-black text-white leading-none tabular-nums">
+                {track.key}
+              </span>
+              <span className="text-[8px] font-sans font-bold uppercase tracking-wider text-[#A8A8B8] mt-1">
+                Key
+              </span>
+            </div>
+          )}
+
+          {/* Match score: sonic closeness to the searched track */}
+          <Score label="Match" value={track.match_score} title={track.match_reasoning} />
         </div>
       </div>
 
@@ -191,10 +199,15 @@ export const TrackCard: React.FC<TrackCardProps> = ({
             const section = sections ? sections[segment] : undefined;
             // Only disabled once analysis has shown the section isn't in the preview
             const isMissing = section === null;
+            // A missing intro/outro just means the loudest part starts right away or runs to the
+            // end — expected for a short, punchy clip, not a broken button.
+            const missingLabel = segment === 'intro' ? 'Starts loud' : 'Runs to end';
             const title = section
               ? `Preview ${segment}: ${Math.round(section.start)}s–${Math.round(section.start + section.duration)}s of the clip`
               : isMissing
-                ? `No ${segment} in this preview`
+                ? segment === 'intro'
+                  ? "No intro: this preview's loudest part starts right away"
+                  : "No outro: this preview's loudest part runs to the end"
                 : `Preview ${segment}`;
             return (
               <button
@@ -208,14 +221,14 @@ export const TrackCard: React.FC<TrackCardProps> = ({
                 className={cn(
                   "min-h-[28px] px-2.5 rounded-[4px] text-[9.5px] font-sans font-bold uppercase tracking-wider transition-colors border-[1.5px]",
                   isMissing
-                    ? "bg-[#041208] text-[#A8A8B8]/30 border-[#47106B]/20 line-through cursor-not-allowed"
+                    ? "bg-[#041208] text-[#A8A8B8]/60 border-[#47106B]/20 cursor-default"
                     : isActivePhase
                       ? "bg-[#47106B] text-white border-[#7424A9] shadow-sm cursor-pointer"
                       : "bg-[#041208] text-[#A8A8B8] border-[#47106B]/40 hover:text-white hover:border-[#1F6131] active:bg-[#47106B] cursor-pointer"
                 )}
                 title={title}
               >
-                {segment}
+                {isMissing ? missingLabel : segment}
               </button>
             );
           })}
