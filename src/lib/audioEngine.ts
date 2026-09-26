@@ -46,8 +46,12 @@ class AudioEngine {
   // Caps how many tracks get their waveform pre-analyzed in the background at once, so a page of
   // results doesn't flood the connection and slow down whichever track someone actually taps.
   private analysisQueueActive = 0;
-  private readonly analysisQueueLimit = 3;
+  private readonly analysisQueueLimit = 2;
   private analysisQueueWaiters: (() => void)[] = [];
+  // True the instant someone taps play, until that track's audio has actually loaded. No *new*
+  // background waveform prefetch is allowed to start while this is true, so a tap always gets a
+  // clear run at the connection instead of competing with the next queued background track.
+  private explicitPlayPending = false;
   private analysisCache: Map<string, TrackAudioAnalysis> = new Map();
   private activeSources: AudioBufferSourceNode[] = [];
   private activeGainNodes: GainNode[] = [];
@@ -114,7 +118,7 @@ class AudioEngine {
       return this.analysisCache.get(url)!;
     }
 
-    if (this.analysisQueueActive >= this.analysisQueueLimit) {
+    while (this.analysisQueueActive >= this.analysisQueueLimit || this.explicitPlayPending) {
       await new Promise<void>((resolve) => this.analysisQueueWaiters.push(resolve));
       // The cache may already hold the answer by the time this waiter is released.
       if (this.analysisCache.has(url)) return this.analysisCache.get(url)!;
@@ -129,8 +133,25 @@ class AudioEngine {
       return analysis;
     } finally {
       this.analysisQueueActive--;
-      this.analysisQueueWaiters.shift()?.();
+      this.wakeAnalysisQueueWaiters();
     }
+  }
+
+  /** Wakes every waiting background prefetch so each can re-check whether it's now clear to run. */
+  private wakeAnalysisQueueWaiters(): void {
+    const waiters = this.analysisQueueWaiters;
+    this.analysisQueueWaiters = [];
+    waiters.forEach((resolve) => resolve());
+  }
+
+  /** Marks an explicit tap-to-play as in flight, pausing new background prefetches until it clears. */
+  private beginExplicitPlay(): void {
+    this.explicitPlayPending = true;
+  }
+
+  private endExplicitPlay(): void {
+    this.explicitPlayPending = false;
+    this.wakeAnalysisQueueWaiters();
   }
 
   public async fetchAndDecodeAudio(url: string): Promise<AudioBuffer> {
@@ -513,6 +534,7 @@ class AudioEngine {
 
     let buffer: AudioBuffer;
     let segment: TrackSections[AuditionPhase];
+    this.beginExplicitPlay();
     try {
       buffer = await this.fetchAndDecodeAudio(url);
       const analysis = this.analyzeAudio(buffer);
@@ -523,6 +545,8 @@ class AudioEngine {
       console.warn("Audio analysis failed:", err);
       onError?.("Couldn't analyze this preview's audio, so its sections can't be located.");
       return;
+    } finally {
+      this.endExplicitPlay();
     }
     if (!segment) {
       onError?.(phase === 'intro'
@@ -599,10 +623,17 @@ class AudioEngine {
     this.stop();
 
     try {
-      const buffer = await this.fetchAndDecodeAudio(url);
-      const analysis = this.analyzeAudio(buffer);
-      this.analysisCache.set(url, analysis);
-      this.waveformCache.set(url, analysis.waveformPeaks);
+      this.beginExplicitPlay();
+      let buffer: AudioBuffer;
+      let analysis: TrackAudioAnalysis;
+      try {
+        buffer = await this.fetchAndDecodeAudio(url);
+        analysis = this.analyzeAudio(buffer);
+        this.analysisCache.set(url, analysis);
+        this.waveformCache.set(url, analysis.waveformPeaks);
+      } finally {
+        this.endExplicitPlay();
+      }
 
       const ctx = this.getContext();
       this.isPlayingAudition = true;
@@ -692,7 +723,13 @@ class AudioEngine {
     this.stop();
 
     try {
-      const buffer = await this.fetchAndDecodeAudio(url);
+      this.beginExplicitPlay();
+      let buffer: AudioBuffer;
+      try {
+        buffer = await this.fetchAndDecodeAudio(url);
+      } finally {
+        this.endExplicitPlay();
+      }
       const ctx = this.getContext();
       this.isPlayingAudition = true;
 
