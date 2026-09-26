@@ -5,7 +5,7 @@ import axios from "axios";
 import dotenv from "dotenv";
 import { analyzeQuery } from "./engine/analyze";
 import { growLibraryAround } from "./engine/discover";
-import { describeSource, findMatches, toCamelot, trackConfidence } from "./engine/match";
+import { describeSource, findMatches, LOOSE_MIN_SCORE, STRICT_MIN_SCORE, toCamelot, trackConfidence } from "./engine/match";
 import * as db from "./engine/db";
 import * as deezer from "./engine/deezer";
 import { artistsOverlap } from "./engine/normalize";
@@ -108,6 +108,8 @@ async function startServer() {
       }
       const sortBy = req.body?.filters?.sort || "match";
       const followerFilter = (req.body?.filters?.followers || "any").toLowerCase();
+      const looseMatches = Boolean(req.body?.filters?.looseMatches);
+      const minScore = looseMatches ? LOOSE_MIN_SCORE : STRICT_MIN_SCORE;
 
       console.log(`\n[SEARCH] "${query}"`);
       const outcome = await analyzeQuery(query);
@@ -135,10 +137,10 @@ async function startServer() {
       console.log(`   library growth: ${growth.skipped ?? `+${growth.added} new (${growth.tracksSeen} seen from ${growth.artistsScanned} artists, ${growth.alreadyStored} already stored, ${growth.withoutData} without data)`}`);
       for (const err of growth.errors) console.log(`   growth error: ${err}`);
 
-      const matches = findMatches(seed, sortBy);
+      const matches = findMatches(seed, sortBy, minScore);
       const librarySize = db.countTracks();
       console.log(`   seed: ${seed.artist} - ${seed.title} | ${seed.bpm} BPM | key ${toCamelot(seed.pitch, seed.mode) ?? "unknown"} | energy ${seed.energy ?? "unknown"} | source ${seed.source}`);
-      console.log(`   ${matches.length} matches from a library of ${librarySize} tracks`);
+      console.log(`   ${matches.length} matches (min score ${minScore}${looseMatches ? ", loose" : ""}) from a library of ${librarySize} tracks`);
 
       const [seedTrackRow, ...matchRows] = await Promise.all([seed, ...matches.map((m) => m.track)].map(withPlayback));
 
@@ -177,6 +179,7 @@ async function startServer() {
       });
 
       const seedTrack = {
+        id: `db-${seed.id}`,
         artist: seed.artist,
         title: seed.title,
         bpm: Math.round(seed.bpm),
@@ -207,7 +210,7 @@ async function startServer() {
           : undefined,
         analysis_attempts: outcome.attempts,
         library_growth: growth,
-        filters_applied: { followers: followerFilter, sort: sortBy },
+        filters_applied: { followers: followerFilter, sort: sortBy, loose_matches: looseMatches, min_match_score: minScore },
       });
     } catch (error: any) {
       console.error("Search error:", error);

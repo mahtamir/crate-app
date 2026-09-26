@@ -8,6 +8,11 @@ import type { AnalyzedTrack } from "./types";
 const BPM_WINDOW = 8;           // ±8 BPM (incl. half/double time) is mixable with pitch adjustment
 const MAX_PER_ARTIST = 3;
 
+// Minimum match score (0-10) a candidate needs to be shown. The user can loosen this via the
+// "Show looser matches" toggle to surface weaker matches that are normally hidden.
+export const STRICT_MIN_SCORE = 8.6;
+export const LOOSE_MIN_SCORE = 7.5;
+
 const WEIGHTS = { bpm: 0.4, key: 0.3, energy: 0.2, danceability: 0.1 };
 const TOTAL_WEIGHT = WEIGHTS.bpm + WEIGHTS.key + WEIGHTS.energy + WEIGHTS.danceability;
 
@@ -94,14 +99,14 @@ export function scoreCandidate(seed: AnalyzedTrack, cand: AnalyzedTrack): Scored
   };
 }
 
-export function findMatches(seed: AnalyzedTrack, sort: string, limit = 16): ScoredMatch[] {
+export function findMatches(seed: AnalyzedTrack, sort: string, minScore: number = STRICT_MIN_SCORE, limit = 16): ScoredMatch[] {
   const seedArtist = normalize(seed.artist);
   const seedTitle = normalizeTitle(seed.title);
 
   const scored = db.findByBpmWindow(seed.bpm, BPM_WINDOW)
     .filter((t) => t.id !== seed.id && !(normalize(t.artist) === seedArtist && normalizeTitle(t.title) === seedTitle))
     .map((t) => scoreCandidate(seed, t))
-    .filter((m): m is ScoredMatch => m !== null)
+    .filter((m): m is ScoredMatch => m !== null && m.score >= minScore)
     .sort((a, b) => b.score - a.score || a.bpmDelta - b.bpmDelta);
 
   // Keep the list varied: at most a few tracks per artist

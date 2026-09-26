@@ -8,6 +8,8 @@ import { DiggingRadar } from './components/DiggingRadar';
 import { MiniPlayer } from './components/MiniPlayer';
 import { FullScreenPlayer } from './components/FullScreenPlayer';
 import { ToastContainer, ToastMessage } from './components/Toast';
+import { ViewTabs, MainView } from './components/ViewTabs';
+import { SavedView } from './components/SavedView';
 
 export default function App() {
   // Core Search & Match State - starts empty to show curated genre starting points
@@ -21,6 +23,10 @@ export default function App() {
   // Simplified DJ Horizontal Filters: Followers and Sort
   const [followerFilter, setFollowerFilter] = useState<FollowerFilterOption>('any');
   const [sortBy, setSortBy] = useState<SortOption>('match');
+  const [looseMatches, setLooseMatches] = useState(false);
+
+  // Main content: search/results, or the Saved list
+  const [activeView, setActiveView] = useState<MainView>('search');
 
   // Audio Playback & Player Presentation State
   const [currentTrack, setCurrentTrack] = useState<Track | null>(null);
@@ -45,7 +51,7 @@ export default function App() {
   }, []);
 
   // Handle Search Flow
-  const performSearch = useCallback(async (searchQuery: string) => {
+  const performSearch = useCallback(async (searchQuery: string, looseOverride?: boolean) => {
     const query = searchQuery.trim();
     if (!query) return;
 
@@ -61,7 +67,8 @@ export default function App() {
         vibe: query,
         filters: {
           followers: followerFilter,
-          sort: sortBy
+          sort: sortBy,
+          looseMatches: looseOverride ?? looseMatches
         }
       });
 
@@ -91,12 +98,20 @@ export default function App() {
     } finally {
       setIsSearching(false);
     }
-  }, [followerFilter, sortBy, addToast]);
+  }, [followerFilter, sortBy, looseMatches, addToast]);
 
   const handleSearch = (e?: React.FormEvent) => {
     e?.preventDefault();
     performSearch(vibe);
   };
+
+  // The match-score floor is enforced server-side (it decides which candidates are even
+  // returned), so toggling it re-runs the last search immediately rather than just re-filtering
+  // client-side, unlike the Followers/Sort controls.
+  const handleToggleLooseMatches = useCallback((value: boolean) => {
+    setLooseMatches(value);
+    performSearch(vibe, value);
+  }, [vibe, performSearch]);
 
   const handleSelectVibePreset = useCallback((presetVibe: string) => {
     setVibe(presetVibe);
@@ -276,37 +291,53 @@ export default function App() {
           />
         </header>
 
-        {/* SIMPLIFIED HORIZONTAL FILTER ROW */}
-        <CompactFilterBar
-          followerFilter={followerFilter}
-          setFollowerFilter={setFollowerFilter}
-          sortBy={sortBy}
-          setSortBy={setSortBy}
-        />
+        {/* SEARCH RESULTS / SAVED TRACKS TAB SWITCH */}
+        <ViewTabs active={activeView} onChange={setActiveView} />
 
-        {/* MAIN BODY VIEWPORT (Curated Starting Screen -> Digging Radar) */}
-        <main className="flex-1 flex min-h-0 overflow-hidden relative">
-          <DiggingRadar
-            tracks={tracks}
-            seedTrack={seedTrack}
-            queryAnalysis={queryAnalysis}
-            isSearching={isSearching}
-            searchError={searchError}
+        {/* SIMPLIFIED HORIZONTAL FILTER ROW (only relevant to search results) */}
+        {activeView === 'search' && (
+          <CompactFilterBar
             followerFilter={followerFilter}
+            setFollowerFilter={setFollowerFilter}
             sortBy={sortBy}
-            onSelectVibePreset={handleSelectVibePreset}
-            onShowToast={addToast}
-            playingTrackId={playingTrackId}
-            auditionPhase={auditionPhase}
-            auditionProgress={auditionProgress}
-            onToggleAudition={(track) => toggleAudition(track)}
-            onToggleSeedAudition={(seed) => toggleSeedAudition(seed)}
-            onOpenFullScreen={(track) => {
-              setCurrentTrack(track);
-              setIsFullScreenPlayerOpen(true);
-            }}
-            onSelectPhase={(phase, track) => handleSelectPhase(phase, track)}
+            setSortBy={setSortBy}
+            looseMatches={looseMatches}
+            onToggleLooseMatches={handleToggleLooseMatches}
           />
+        )}
+
+        {/* MAIN BODY VIEWPORT (Curated Starting Screen -> Digging Radar, or Saved) */}
+        <main className="flex-1 flex min-h-0 overflow-hidden relative">
+          {activeView === 'search' ? (
+            <DiggingRadar
+              tracks={tracks}
+              seedTrack={seedTrack}
+              queryAnalysis={queryAnalysis}
+              isSearching={isSearching}
+              searchError={searchError}
+              followerFilter={followerFilter}
+              sortBy={sortBy}
+              onSelectVibePreset={handleSelectVibePreset}
+              onShowToast={addToast}
+              playingTrackId={playingTrackId}
+              auditionPhase={auditionPhase}
+              auditionProgress={auditionProgress}
+              onToggleAudition={(track) => toggleAudition(track)}
+              onToggleSeedAudition={(seed) => toggleSeedAudition(seed)}
+              onOpenFullScreen={(track) => {
+                setCurrentTrack(track);
+                setIsFullScreenPlayerOpen(true);
+              }}
+              onSelectPhase={(phase, track) => handleSelectPhase(phase, track)}
+            />
+          ) : (
+            <SavedView
+              onOpenTrack={(track) => {
+                setCurrentTrack(track);
+                setIsFullScreenPlayerOpen(true);
+              }}
+            />
+          )}
         </main>
 
         {/* MINI PLAYER (Docked at the bottom when previewing) */}
@@ -343,6 +374,7 @@ export default function App() {
             }
           }}
           onSelectPhase={(phase) => handleSelectPhase(phase)}
+          saveId={currentTrack?.id === 'seed-track-reference' ? seedTrack?.id : undefined}
         />
       </div>
     </div>
