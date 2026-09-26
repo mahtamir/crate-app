@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ChevronDown, Play, Pause, ExternalLink, Disc, Volume2, Loader2 } from 'lucide-react';
+import { Play, Pause, ExternalLink, Disc, Volume2, Loader2 } from 'lucide-react';
 import { Track } from '../types';
 import { audioEngine } from '../lib/audioEngine';
 import type { TrackSections } from '../lib/audioAnalyzer';
@@ -116,7 +116,7 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
     >
       {/* Drag handle: swipe down anywhere on this grip or the header to dismiss, like an iOS sheet */}
       <div
-        className="w-full flex justify-center pt-1 pb-1 shrink-0 cursor-grab active:cursor-grabbing touch-none"
+        className="w-full flex justify-center pt-3 pb-2.5 shrink-0 cursor-grab active:cursor-grabbing touch-none"
         onTouchStart={(e) => handleDragStart(e.touches[0].clientY)}
         onTouchMove={(e) => handleDragMove(e.touches[0].clientY)}
         onTouchEnd={handleDragEnd}
@@ -124,7 +124,7 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
         onPointerMove={(e) => isDragging && handleDragMove(e.clientY)}
         onPointerUp={handleDragEnd}
       >
-        <div className="w-9 h-1 rounded-full bg-[#47106B]" />
+        <div className="w-12 h-1.5 rounded-full bg-[#7424A9]" />
       </div>
 
       {/* Top Bar with Dismiss and Visit Action */}
@@ -137,16 +137,7 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
         onPointerMove={(e) => isDragging && handleDragMove(e.clientY)}
         onPointerUp={handleDragEnd}
       >
-        <button
-          type="button"
-          onClick={onClose}
-          className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-[4px] bg-[#1a1a2e] border-[1.5px] border-[#47106B] flex items-center justify-center text-[#A8A8B8] hover:text-white transition-colors cursor-pointer"
-          aria-label="Close player"
-        >
-          <ChevronDown className="w-5 h-5" />
-        </button>
-
-        <div className="text-center">
+        <div className="text-left">
           <span className="text-[10px] font-sans font-bold uppercase tracking-widest text-[#A8A8B8]">
             Now Previewing
           </span>
