@@ -54,7 +54,6 @@ export interface Track {
 }
 
 export interface SeedTrackData {
-  id?: string;
   artist: string;
   title: string;
   bpm: number;

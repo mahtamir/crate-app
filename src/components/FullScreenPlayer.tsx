@@ -5,8 +5,6 @@ import { audioEngine } from '../lib/audioEngine';
 import type { TrackSections } from '../lib/audioAnalyzer';
 import { WaveformPlayhead } from './WaveformPlayhead';
 import { Score } from './ScoreBadges';
-import { BookmarkButton } from './BookmarkButton';
-import { trackToSavedItem } from '../lib/collections';
 import { displayArtist } from '../lib/trackDisplay';
 import { cn } from '../lib/utils';
 
@@ -19,8 +17,6 @@ interface FullScreenPlayerProps {
   onClose: () => void;
   onTogglePlay: () => void;
   onSelectPhase?: (phase: 'intro' | 'drop' | 'outro') => void;
-  /** Overrides track.id when saving - needed for the transient "now playing seed" track, whose id is a sentinel, not a stable identity. */
-  saveId?: string;
 }
 
 export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
@@ -31,8 +27,7 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
   auditionProgress,
   onClose,
   onTogglePlay,
-  onSelectPhase,
-  saveId
+  onSelectPhase
 }) => {
   // Empty until the real preview audio has been decoded
   const [waveformPeaks, setWaveformPeaks] = useState<number[]>([]);
@@ -69,7 +64,6 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
 
   const confidentGenreTags = track.genre_tags && track.genre_tags.length >= 2 ? track.genre_tags : null;
   const artist = displayArtist(track.artist, track.title);
-  const saveItem = trackToSavedItem(track, saveId);
 
   return (
     <div
@@ -96,19 +90,16 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
-          <BookmarkButton item={saveItem} size="md" />
-          <a
-            href={visitUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="h-11 min-w-[44px] px-3.5 rounded-[4px] bg-[#1F6131] text-white border-[1.5px] border-[#2ebd54]/40 font-sans font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 hover:bg-[#2ebd54] hover:text-black transition-colors"
-            title={visitLabel}
-          >
-            <span>Visit</span>
-            <ExternalLink className="w-3.5 h-3.5" />
-          </a>
-        </div>
+        <a
+          href={visitUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="h-11 min-w-[44px] px-3.5 rounded-[4px] bg-[#1F6131] text-white border-[1.5px] border-[#2ebd54]/40 font-sans font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 hover:bg-[#2ebd54] hover:text-black transition-colors"
+          title={visitLabel}
+        >
+          <span>Visit</span>
+          <ExternalLink className="w-3.5 h-3.5" />
+        </a>
       </div>
 
       {/* Main Container */}
@@ -162,14 +153,13 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
 
         {/* Stat Tiles: Match Score & BPM */}
         <div className="grid grid-cols-2 gap-2.5 w-full my-2.5">
-          {/* Match score is absent when there's no active search to compare against
-              (the searched track itself, or a saved track opened directly) */}
+          {/* Match score (absent for the searched track itself, which has nothing to be matched against) */}
           {typeof track.match_score === 'number' ? (
             <Score size="md" label="Match" value={track.match_score} title={track.match_reasoning} />
           ) : (
             <div className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] p-2.5 flex items-center">
               <span className="text-[10px] font-bold uppercase tracking-wider text-[#A8A8B8] font-sans">
-                No active search to compare
+                Your search (reference track)
               </span>
             </div>
           )}
