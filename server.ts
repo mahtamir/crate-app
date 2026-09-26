@@ -60,6 +60,18 @@ async function startServer() {
       if (!audioUrl) {
         return res.status(400).json({ error: "Audio url parameter required" });
       }
+      // Only Deezer's preview CDN: otherwise this route would fetch any URL for anyone who can reach the server
+      let host: string;
+      try {
+        const parsed = new URL(audioUrl);
+        if (parsed.protocol !== "https:") throw new Error("not https");
+        host = parsed.hostname;
+      } catch {
+        return res.status(400).json({ error: "Invalid audio url" });
+      }
+      if (!host.endsWith(".dzcdn.net")) {
+        return res.status(403).json({ error: "Audio host not allowed" });
+      }
 
       const response = await axios.get(audioUrl, {
         responseType: "stream",

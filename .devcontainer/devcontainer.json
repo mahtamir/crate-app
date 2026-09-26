@@ -1,0 +1,17 @@
+{
+  // Opens Crate in GitHub Codespaces: installs dependencies, starts the app, and opens it in a browser tab.
+  "name": "Crate",
+  // Node 22 is required for the built-in SQLite track library (node:sqlite)
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:22",
+  "postCreateCommand": "npm install -g bun && bun install",
+  "postAttachCommand": {
+    "app": "bun run dev"
+  },
+  "forwardPorts": [3000],
+  "portsAttributes": {
+    "3000": {
+      "label": "Crate app",
+      "onAutoForward": "openBrowser"
+    }
+  }
+}
