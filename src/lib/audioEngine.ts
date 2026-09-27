@@ -70,6 +70,23 @@ class AudioEngine {
 
   private activeHtmlAudio: HTMLAudioElement | null = null;
 
+  // Mobile browsers suspend the AudioContext when the app is backgrounded (e.g. switching to
+  // Spotify and back) - whatever was scheduled before that is no longer trustworthy to resume
+  // silently. Rather than risk the UI showing a "playing" progress bar with no sound, this fires
+  // the active playback's onEnded so the UI drops back to idle and a tap starts fresh.
+  private activeOnInterrupt: (() => void) | null = null;
+
+  constructor() {
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState !== 'visible' || !this.activeOnInterrupt) return;
+        const handler = this.activeOnInterrupt;
+        this.stop();
+        handler();
+      });
+    }
+  }
+
   private getContext(): AudioContext {
     if (!this.audioCtx) {
       const AudioCtxClass = window.AudioContext || (window as any).webkitAudioContext;
@@ -239,6 +256,7 @@ class AudioEngine {
 
     this.isPlayingBlend = false;
     this.isPlayingAudition = false;
+    this.activeOnInterrupt = null;
   }
 
   public getIsPlayingBlend(): boolean {
@@ -570,6 +588,7 @@ class AudioEngine {
 
     try {
       this.isPlayingAudition = true;
+      this.activeOnInterrupt = () => onError?.("Playback stopped after leaving the app - tap play to resume.");
 
       const source = ctx.createBufferSource();
       source.buffer = buffer;
@@ -653,6 +672,7 @@ class AudioEngine {
       }
 
       this.isPlayingAudition = true;
+      this.activeOnInterrupt = () => onError?.("Playback stopped after leaving the app - tap play to resume.");
 
       // Play through track's real analyzed segments: Intro -> Drop -> Outro
       const segments = (['intro', 'drop', 'outro'] as const)
@@ -751,6 +771,7 @@ class AudioEngine {
         this.endExplicitPlay();
       }
       this.isPlayingAudition = true;
+      this.activeOnInterrupt = () => onError?.("Playback stopped after leaving the app - tap play to resume.");
 
       const source = ctx.createBufferSource();
       source.buffer = buffer;
