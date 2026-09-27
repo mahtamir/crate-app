@@ -59,6 +59,12 @@ function AccessGatedApp() {
   if (!device) {
     return <AccessGate onDone={setDevice} />;
   }
+  // Wait for the pass check before showing anything past this point - otherwise onboarding can
+  // mount for an instant and then get yanked away the moment the check resolves and turns out to
+  // need a pass, which reads as a flash/glitch rather than a deliberate screen.
+  if (needsPass === null) {
+    return null;
+  }
   if (needsPass) {
     return <SetPassScreen device={device} onDone={() => setNeedsPass(false)} />;
   }

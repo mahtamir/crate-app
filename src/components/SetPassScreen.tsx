@@ -48,12 +48,6 @@ export const SetPassScreen: React.FC<SetPassScreenProps> = ({ device, onDone }) 
           <div className="self-center px-3 py-1.5 rounded-[3px] bg-[#7424A9] border border-[#9b39df] text-white text-[10px] font-black uppercase tracking-[3px]">
             You're In, {device.name}
           </div>
-          <h1 className="text-center text-[26px] font-black uppercase tracking-tight leading-[1.15]">
-            A Private AI Beta<br />For DJs Who Dig Deeper
-          </h1>
-          <p className="text-center text-[13px] leading-relaxed text-[#A8A8B8] max-w-[300px] mx-auto">
-            No algorithm pushing the same overplayed tracks. Real sound matching — tempo, key, energy — so the deep cuts find <span className="text-white font-semibold">you</span> first.
-          </p>
 
           <AccessWaveform />
 

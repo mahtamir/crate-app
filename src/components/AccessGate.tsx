@@ -23,6 +23,11 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
   const [name, setName] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Someone who typed their code in by hand already saw the full pitch on that screen - showing it
+  // again right after on the confirm screen would just repeat the same headline and waveform back
+  // to back. Arriving straight off a link skips 'code' entirely, so the confirm screen is the only
+  // place they see it.
+  const [pitchAlreadyShown, setPitchAlreadyShown] = useState(false);
 
   /**
    * A personal code already has its owner's name attached (whoever generated it typed it in), so
@@ -78,6 +83,7 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
         onDone(await redeemInviteCode(trimmed, ''));
         return;
       } else {
+        setPitchAlreadyShown(true);
         routeValidCode(result);
       }
     } catch {
@@ -203,12 +209,16 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
               <div className="self-center px-3 py-1.5 rounded-[3px] bg-[#7424A9] border border-[#9b39df] text-white text-[10px] font-black uppercase tracking-[3px]">
                 You're Invited
               </div>
-              <h1 className="text-center text-[26px] font-black uppercase tracking-tight leading-[1.15]">
-                A Private AI Beta<br />For DJs Who Dig Deeper
-              </h1>
-              <p className="text-center text-[13px] leading-relaxed text-[#A8A8B8] max-w-[300px] mx-auto">
-                No algorithm pushing the same overplayed tracks. Real sound matching — tempo, key, energy — so the deep cuts find <span className="text-white font-semibold">you</span> first.
-              </p>
+              {!pitchAlreadyShown && (
+                <>
+                  <h1 className="text-center text-[26px] font-black uppercase tracking-tight leading-[1.15]">
+                    A Private AI Beta<br />For DJs Who Dig Deeper
+                  </h1>
+                  <p className="text-center text-[13px] leading-relaxed text-[#A8A8B8] max-w-[300px] mx-auto">
+                    No algorithm pushing the same overplayed tracks. Real sound matching — tempo, key, energy — so the deep cuts find <span className="text-white font-semibold">you</span> first.
+                  </p>
+                </>
+              )}
 
               <AccessWaveform />
 
@@ -216,7 +226,7 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
 
               <div className="flex flex-col items-center gap-3">
                 <p className="text-[13.5px] text-center text-[#A8A8B8]">
-                  <span className="text-white font-bold">{knownName}</span>, you're in. Let's go.
+                  <span className="text-white font-bold">{knownName}</span>, you're in.
                 </p>
                 <button
                   type="button"
