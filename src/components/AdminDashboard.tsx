@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
-import { Loader2, Lock, Copy, Check, Share2 } from 'lucide-react';
+import { Loader2, Lock, Copy, Check, Share2, Trash2 } from 'lucide-react';
 import { copyToClipboard } from '../lib/clipboard';
 import { buildInviteUrl } from '../lib/access';
 
@@ -116,6 +116,15 @@ export const AdminDashboard: React.FC = () => {
     } else {
       handleCopy(code);
     }
+  };
+
+  const handleDeleteCode = (code: string, name: string) => {
+    if (!key) return;
+    if (!window.confirm(`Delete "${name}" (${code}) for good? The code stops working and any saved usage history for it is removed. This can't be undone.`)) return;
+    axios
+      .post('/api/admin/delete-code', { code }, { headers: { 'x-admin-key': key } })
+      .then(() => load(key))
+      .catch((err) => setError(err.response?.data?.error || "Couldn't delete that code."));
   };
 
   const handleResetCode = (code: string, name: string) => {
@@ -234,6 +243,17 @@ export const AdminDashboard: React.FC = () => {
                       >
                         <Share2 className="w-3.5 h-3.5" />
                       </button>
+                      {r.status !== 'active' && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteCode(r.code, r.label)}
+                          className="w-7 h-7 flex items-center justify-center rounded-[4px] border-[1.5px] border-[#C96470]/50 text-[#C96470] hover:text-white hover:bg-[#C96470]"
+                          aria-label="Delete invite code"
+                          title="Delete this code"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                     </div>
                   </div>
                   <div className="flex items-center justify-between gap-2 text-[10.5px] text-[#A8A8B8]">
@@ -320,6 +340,17 @@ export const AdminDashboard: React.FC = () => {
                             >
                               <Share2 className="w-3.5 h-3.5" />
                             </button>
+                            {r.status !== 'active' && (
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteCode(r.code, r.label)}
+                                className="w-7 h-7 flex items-center justify-center rounded-[4px] border-[1.5px] border-[#C96470]/50 text-[#C96470] hover:text-white hover:bg-[#C96470]"
+                                aria-label="Delete invite code"
+                                title="Delete this code"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                             {r.status !== 'not_started' && (
                               <button
                                 type="button"

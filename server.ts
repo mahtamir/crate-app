@@ -185,6 +185,15 @@ async function startServer() {
     res.json({ ok: true });
   });
 
+  app.post("/api/admin/delete-code", (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    const code = typeof req.body?.code === "string" ? req.body.code : "";
+    const result = access.deleteCode(code);
+    if (result === "not_found") return res.status(404).json({ error: "That code doesn't exist." });
+    if (result === "active") return res.status(409).json({ error: "That tester is still active - reset their access instead." });
+    res.json({ ok: true });
+  });
+
   // SEARCH: analyze the seed (database first), grow the library around it, match against the library
   app.post("/api/search", async (req, res) => {
     try {
