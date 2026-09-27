@@ -4,6 +4,7 @@ import { Track, QueryAnalysis, SeedTrackData, TitleCandidate } from '../types';
 import { TrackCard } from './TrackCard';
 import { SeedTrackHeader } from './SeedTrackHeader';
 import { FollowerFilterOption, SortOption } from './CompactFilterBar';
+import { seedTrackToTrack } from '../lib/trackDisplay';
 
 interface DiggingRadarProps {
   tracks: Track[];
@@ -235,6 +236,7 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
               isLoading={isSeedLoading}
               auditionProgress={isSeedPlaying ? auditionProgress : 0}
               onTogglePlay={() => onToggleSeedAudition?.(seedTrack)}
+              onOpenFullScreen={() => onOpenFullScreen(seedTrackToTrack(seedTrack))}
             />
           )}
 

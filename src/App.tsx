@@ -17,6 +17,7 @@ import { Onboarding, hasSeenOnboarding } from './components/Onboarding';
 import { InvitePanel } from './components/InvitePanel';
 import { AdminDashboard } from './components/AdminDashboard';
 import { getStoredDevice, pingDevice, DeviceInfo } from './lib/access';
+import { seedTrackToTrack } from './lib/trackDisplay';
 
 export default function App() {
   if (window.location.pathname === '/admin') {
@@ -295,29 +296,7 @@ function MainApp({ device }: { device: DeviceInfo }) {
       return;
     }
 
-    // Wrap seed into Track representation
-    const seedAsTrack: Track = {
-      id: 'seed-track-reference',
-      track_id: 'seed-track-reference',
-      artist: seed.artist,
-      title: seed.title,
-      label: "",
-      bpm: seed.bpm,
-      key: seed.key,
-      key_name: seed.key_name,
-      energy: seed.energy,
-      danceability: seed.danceability,
-      valence: seed.valence,
-      loudness: seed.loudness,
-      album_title: seed.album_title,
-      coverArt: seed.coverArt || null,
-      previewUrl: seed.previewUrl,
-      preview_url: seed.previewUrl,
-      spotify_url: seed.spotify_url,
-      full_track_url: seed.spotify_url
-    };
-
-    return toggleAudition(seedAsTrack, 'continuous');
+    return toggleAudition(seedTrackToTrack(seed), 'continuous');
   }, [toggleAudition, addToast]);
 
   // Handle Specific Segment Playback (Intro, Drop, Outro)

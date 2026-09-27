@@ -9,17 +9,21 @@ interface SeedTrackHeaderProps {
   isLoading?: boolean;
   auditionProgress?: number;
   onTogglePlay?: () => void;
+  /** Opens the full-screen detail view for this track - same as tapping any match card. */
+  onOpenFullScreen?: () => void;
 }
 
 export const SeedTrackHeader: React.FC<SeedTrackHeaderProps> = ({
   seedTrack,
   isPlaying = false,
   isLoading = false,
-  onTogglePlay
+  onTogglePlay,
+  onOpenFullScreen
 }) => {
   const hasPreview = !!seedTrack.previewUrl;
 
-  // Track conversion helper so seed track can be clicked for audition
+  // The artwork toggles audition; tapping anywhere else on the card opens the detail view -
+  // same split TrackCard uses, so this behaves consistently with every other track card.
   const handlePlayClick = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (onTogglePlay) {
@@ -29,10 +33,10 @@ export const SeedTrackHeader: React.FC<SeedTrackHeaderProps> = ({
 
   return (
     <div
-      onClick={handlePlayClick}
+      onClick={onOpenFullScreen}
       className={cn(
         "w-full bg-[#13091e] rounded-[4px] p-3 mb-3 shadow-lg relative overflow-hidden transition-all select-none border-[1.5px]",
-        hasPreview ? "cursor-pointer" : "cursor-default",
+        onOpenFullScreen ? "cursor-pointer" : "cursor-default",
         isPlaying ? "border-[#1F6131] bg-[#160d24]" : "border-[#7424A9] hover:border-[#9b39df]"
       )}
     >
