@@ -190,5 +190,6 @@ export function savedItemToTrack(item: SavedTrackItem): Track {
     spotify_url: item.spotify_url,
     full_track_url: item.full_track_url,
     full_track_link: item.full_track_link,
+    savedFromQuery: item.savedFromQuery,
   };
 }

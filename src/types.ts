@@ -51,6 +51,8 @@ export interface Track {
   tags?: string[];
   genre_tags?: string[];
   label_name?: string;
+  /** The search that was active when this was saved, if opened from the Saved list. */
+  savedFromQuery?: string;
 }
 
 export interface SeedTrackData {

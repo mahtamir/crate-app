@@ -145,13 +145,8 @@ export const TrackCard: React.FC<TrackCardProps> = ({
           <h4 className="text-[13px] font-bold text-white tracking-tight truncate leading-tight font-sans">
             {track.title}
           </h4>
-          <p className="text-[11.5px] text-[#A8A8B8] truncate mt-0.5 font-sans flex items-center gap-1.5">
-            <span className="truncate">{artist.name}</span>
-            {artist.isRemix && (
-              <span className="shrink-0 px-1 py-0.5 text-[8px] font-bold uppercase tracking-wider rounded-[2px] bg-[#47106B]/40 border border-[#7424A9]/60 text-[#c99ee8]">
-                Remix
-              </span>
-            )}
+          <p className="text-[11.5px] text-[#A8A8B8] truncate mt-0.5 font-sans">
+            {artist.name}
           </p>
 
           {/* Confident AI-Inferred Genre Tags (Only displayed if high confidence) */}

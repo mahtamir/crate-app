@@ -56,9 +56,9 @@ const SavedRow: React.FC<{ item: SavedTrackItem; onOpen: () => void }> = ({ item
   return (
   <div
     onClick={onOpen}
-    className="flex items-center gap-2.5 p-2 rounded-[4px] border-[1.5px] border-[#47106B]/50 bg-[#041208]/80 hover:bg-[#1a1a2e]/50 hover:border-[#7424A9] cursor-pointer transition-colors"
+    className="flex items-center gap-2.5 p-3 rounded-[4px] border-[1.5px] border-[#47106B]/50 bg-[#041208]/80 hover:bg-[#1a1a2e]/50 hover:border-[#7424A9] cursor-pointer transition-colors"
   >
-    <div className="w-10 h-10 rounded-[3px] overflow-hidden bg-[#1a1a2e] border-[1.5px] border-[#47106B] shrink-0 flex items-center justify-center">
+    <div className="w-11 h-11 rounded-[3px] overflow-hidden bg-[#1a1a2e] border-[1.5px] border-[#47106B] shrink-0 flex items-center justify-center">
       {item.coverArt ? (
         <img src={item.coverArt} alt="" className="w-full h-full object-cover" referrerPolicy="no-referrer" loading="lazy" />
       ) : (
@@ -68,16 +68,11 @@ const SavedRow: React.FC<{ item: SavedTrackItem; onOpen: () => void }> = ({ item
 
     <div className="flex-1 min-w-0">
       <p className="text-[12.5px] font-bold text-white truncate font-sans leading-tight">{item.title}</p>
-      <p className="text-[11px] text-[#A8A8B8] truncate font-sans mt-0.5 flex items-center gap-1.5">
-        <span className="truncate">{artist.name}</span>
-        {artist.isRemix && (
-          <span className="shrink-0 px-1 py-0.5 text-[7.5px] font-bold uppercase tracking-wider rounded-[2px] bg-[#47106B]/40 border border-[#7424A9]/60 text-[#c99ee8]">
-            Remix
-          </span>
-        )}
+      <p className="text-[11px] text-[#A8A8B8] truncate font-sans mt-0.5">
+        {artist.name}
       </p>
       {item.savedFromQuery && (
-        <p className="text-[9.5px] text-[#c99ee8]/80 truncate font-sans mt-0.5">
+        <p className="text-[9.5px] text-[#c99ee8]/80 font-sans mt-0.5 leading-snug line-clamp-2">
           via search: {item.savedFromQuery}
         </p>
       )}

@@ -175,6 +175,17 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
           onTouchStart={(e) => e.stopPropagation()}
           onPointerDown={(e) => e.stopPropagation()}
         >
+          {onFindMatches && (
+            <button
+              type="button"
+              onClick={() => onFindMatches(track)}
+              className="w-11 h-11 flex items-center justify-center rounded-[4px] border-[1.5px] border-[#1F6131]/60 bg-[#1F6131]/10 text-[#2ebd54] hover:bg-[#1F6131] hover:text-white transition-colors"
+              aria-label="Find matches for this track"
+              title="Find matches for this track"
+            >
+              <Search className="w-4 h-4" />
+            </button>
+          )}
           <BookmarkButton item={saveItem} size="md" />
           <a
             href={visitUrl}
@@ -230,13 +241,8 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
           <h2 className="text-lg font-black text-white tracking-tight truncate font-sans uppercase">
             {track.title}
           </h2>
-          <p className="text-[13px] text-[#A8A8B8] font-medium truncate mt-0.5 font-sans flex items-center justify-center gap-1.5">
-            <span className="truncate">{artist.name}</span>
-            {artist.isRemix && (
-              <span className="shrink-0 px-1 py-0.5 text-[8px] font-bold uppercase tracking-wider rounded-[2px] bg-[#47106B]/40 border border-[#7424A9]/60 text-[#c99ee8]">
-                Remix
-              </span>
-            )}
+          <p className="text-[13px] text-[#A8A8B8] font-medium truncate mt-0.5 font-sans">
+            {artist.name}
           </p>
           {(track.label || track.catalog_number) && (
             <p className="text-[11px] text-[#A8A8B8]/70 truncate mt-0.5 font-sans uppercase tracking-wider">
@@ -256,18 +262,15 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
           {/* Match score (absent for the searched track itself, which has nothing to be matched against) */}
           {typeof track.match_score === 'number' ? (
             <Score size="md" label="Match" value={track.match_score} title={track.match_reasoning} />
-          ) : onFindMatches ? (
-            <button
-              type="button"
-              onClick={() => onFindMatches(track)}
-              className="bg-[#1F6131]/20 border-[1.5px] border-[#1F6131] rounded-[4px] p-2.5 flex items-center justify-center gap-1.5 hover:bg-[#1F6131] transition-colors group"
-              title="Search for tracks that sound like this one"
-            >
-              <Search className="w-3.5 h-3.5 text-[#2ebd54] group-hover:text-white shrink-0" />
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#2ebd54] group-hover:text-white font-sans">
-                Find Matches
+          ) : track.savedFromQuery ? (
+            <div className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] p-2.5 flex flex-col justify-center gap-0.5 min-w-0">
+              <span className="text-[9px] font-bold uppercase tracking-wider text-[#A8A8B8] font-sans">
+                Saved via search
               </span>
-            </button>
+              <span className="text-[11.5px] text-[#c99ee8] truncate font-sans" title={track.savedFromQuery}>
+                {track.savedFromQuery}
+              </span>
+            </div>
           ) : (
             <div className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] p-2.5 flex items-center">
               <span className="text-[10px] font-bold uppercase tracking-wider text-[#A8A8B8] font-sans">
