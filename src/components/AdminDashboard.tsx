@@ -194,7 +194,9 @@ export const AdminDashboard: React.FC = () => {
             </div>
 
             <div className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] overflow-hidden">
-              <table className="w-full text-[12.5px]">
+              {/* Horizontal scroll on narrow screens instead of clipping columns/action buttons off-screen */}
+              <div className="overflow-x-auto">
+              <table className="w-full min-w-[640px] text-[12.5px]">
                 <thead>
                   <tr className="border-b-[1.5px] border-[#47106B]/40">
                     <th className="text-left px-4 py-2.5 text-[10px] uppercase tracking-wider text-[#A8A8B8] font-extrabold">Name / Code</th>
@@ -283,6 +285,7 @@ export const AdminDashboard: React.FC = () => {
                   )}
                 </tbody>
               </table>
+              </div>
             </div>
           </>
         )}
