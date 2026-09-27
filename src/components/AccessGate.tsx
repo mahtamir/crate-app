@@ -216,7 +216,7 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
 
               <div className="flex flex-col items-center gap-3">
                 <p className="text-[13.5px] text-center text-[#A8A8B8]">
-                  Hey <span className="text-white font-bold">{knownName}</span> — your spot's ready.
+                  <span className="text-white font-bold">{knownName}</span>, you're in. Let's go.
                 </p>
                 <button
                   type="button"
