@@ -87,23 +87,42 @@ export function findCode(code: string): InviteCodeRow | undefined {
 }
 
 export type RedeemResult =
-  | { status: "ok"; deviceId: string; name: string }
+  | { status: "ok"; deviceId: string; name: string; returning: boolean }
   | { status: "invalid" }
-  | { status: "taken" };
+  | { status: "needs_name" };
 
 /**
- * Redeems a code for a brand-new device. A code already redeemed by a DIFFERENT device is
- * "taken" - it can't be reused, which is what stops a personal code from being passed around.
- * The client is expected to skip this entirely when a device already has a stored token; this
- * only runs for a device that has never redeemed anything.
+ * Redeems a code, or lets the person it already belongs to back in.
+ *
+ * A device id lives in localStorage, which is per-browser: someone who opens their invite in
+ * Telegram's in-app browser and later in Safari (or adds the app to their home screen) arrives
+ * with no stored id both times. Refusing an already-redeemed code locked those people out of
+ * their own invite with no way back, so a second redemption now returns the identity the code
+ * was first redeemed with instead. Reusing that original device id - rather than the fresh one
+ * the client generated - keeps one identity, and one set of stats, per code.
  */
 export function redeemCode(codeInput: string, deviceId: string, name: string): RedeemResult {
   const code = codeInput.trim().toUpperCase();
   const row = findCode(code);
   if (!row) return { status: "invalid" };
-  if (row.redeemed_device_id) return { status: "taken" };
 
   const now = new Date().toISOString();
+
+  if (row.redeemed_device_id) {
+    const existing = findDevice(row.redeemed_device_id);
+    const knownName = existing?.name ?? row.redeemed_name ?? name.trim();
+    if (existing) {
+      touchDevice(row.redeemed_device_id);
+    } else {
+      db.prepare(
+        `INSERT INTO devices (device_id, name, invite_code, invite_slots_total, invite_slots_used, created_at, last_seen_at)
+         VALUES (?, ?, ?, ?, 0, ?, ?)`
+      ).run(row.redeemed_device_id, knownName, code, INVITE_SLOTS_PER_DEVICE, row.redeemed_at ?? now, now);
+    }
+    return { status: "ok", deviceId: row.redeemed_device_id, name: knownName, returning: true };
+  }
+
+  if (!name.trim()) return { status: "needs_name" };
   db.prepare(
     "UPDATE invite_codes SET redeemed_device_id = ?, redeemed_name = ?, redeemed_at = ? WHERE code = ?"
   ).run(deviceId, name, now, code);
@@ -111,7 +130,7 @@ export function redeemCode(codeInput: string, deviceId: string, name: string): R
     `INSERT INTO devices (device_id, name, invite_code, invite_slots_total, invite_slots_used, created_at, last_seen_at)
      VALUES (?, ?, ?, ?, 0, ?, ?)`
   ).run(deviceId, name, code, INVITE_SLOTS_PER_DEVICE, now, now);
-  return { status: "ok", deviceId, name };
+  return { status: "ok", deviceId, name, returning: false };
 }
 
 export function touchDevice(deviceId: string): void {

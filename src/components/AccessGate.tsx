@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Loader2, ArrowRight } from 'lucide-react';
 import { checkInviteCode, redeemInviteCode, inviteCodeFromUrl, DeviceInfo } from '../lib/access';
 import { CrateLogo } from './CrateLogo';
+import { OpenInBrowserNotice } from './OpenInBrowserNotice';
 
 interface AccessGateProps {
   onDone: (device: DeviceInfo) => void;
@@ -25,10 +26,15 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
     setError(null);
     try {
       const result = await checkInviteCode(trimmed);
-      if (result.alreadyRedeemed) {
-        setError("This invite has already been used by someone else. Ask for a fresh one.");
-      } else if (!result.valid) {
+      if (!result.valid) {
         setError("That code isn't valid. Double-check it, or ask whoever shared Crate with you.");
+      } else if (result.alreadyRedeemed) {
+        // Already used means this person is coming back on a different browser (opening the link
+        // from a chat app and then in Safari does exactly this) - let them straight in under the
+        // name they already gave rather than asking for it again.
+        const device = await redeemInviteCode(trimmed, '');
+        onDone(device);
+        return;
       } else {
         setStep('name');
       }
@@ -68,6 +74,8 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
           <CrateLogo size={32} />
           <span className="text-[19px] font-black tracking-tighter uppercase">Crate</span>
         </div>
+
+        <OpenInBrowserNotice />
 
         <div className="flex-1 flex flex-col justify-center gap-5 relative z-10">
           {step === 'code' ? (

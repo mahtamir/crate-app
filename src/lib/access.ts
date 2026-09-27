@@ -35,20 +35,27 @@ function newDeviceId(): string {
   return `dev-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-export async function checkInviteCode(code: string): Promise<{ valid: boolean; alreadyRedeemed?: boolean }> {
+export async function checkInviteCode(
+  code: string
+): Promise<{ valid: boolean; alreadyRedeemed?: boolean; name?: string | null }> {
   const res = await axios.post('/api/access/check-code', { code });
   return res.data;
 }
 
-/** Redeems a code for a brand new device, storing the result for future visits. */
+/**
+ * Redeems a code and stores the resulting identity for future visits. The name is only needed the
+ * very first time a code is used; entering an already-redeemed code hands back the identity it
+ * belongs to, which is how someone gets back in after switching browsers.
+ */
 export async function redeemInviteCode(code: string, name: string): Promise<DeviceInfo> {
-  const deviceId = newDeviceId();
-  const res = await axios.post('/api/access/redeem', { code, deviceId, name });
-  const device: DeviceInfo = { deviceId, name: res.data.name };
+  const res = await axios.post('/api/access/redeem', { code, deviceId: newDeviceId(), name });
+  // The server decides the id: a returning person keeps the one their code was first redeemed
+  // with, so they don't fragment into a new identity every time they open a different browser.
+  const device: DeviceInfo = { deviceId: res.data.deviceId, name: res.data.name };
   storeDevice(device);
-  // This only ever runs once per browser (right when a brand-new device redeems its very first
-  // code) - never on a returning device, so an existing tester's saved tracks are never touched.
-  clearAllSaved();
+  // Only wipe for a genuinely first-time redemption, so a fresh tester doesn't inherit whatever a
+  // previous one saved on a shared browser. Someone re-entering their own code keeps their saves.
+  if (!res.data.returning) clearAllSaved();
   return device;
 }
 

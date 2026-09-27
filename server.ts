@@ -107,7 +107,8 @@ async function startServer() {
     const code = typeof req.body?.code === "string" ? req.body.code : "";
     const row = access.findCode(code);
     if (!row) return res.json({ valid: false });
-    if (row.redeemed_device_id) return res.json({ valid: false, alreadyRedeemed: true });
+    // An already-redeemed code is still valid: it lets its owner back in on another browser.
+    if (row.redeemed_device_id) return res.json({ valid: true, alreadyRedeemed: true, name: row.redeemed_name });
     res.json({ valid: true });
   });
 
@@ -115,13 +116,13 @@ async function startServer() {
     const code = typeof req.body?.code === "string" ? req.body.code : "";
     const deviceId = typeof req.body?.deviceId === "string" ? req.body.deviceId : "";
     const name = typeof req.body?.name === "string" ? req.body.name.trim().slice(0, 40) : "";
-    if (!code || !deviceId || !name) {
-      return res.status(400).json({ error: "Code, device id, and name are required." });
+    if (!code || !deviceId) {
+      return res.status(400).json({ error: "Code and device id are required." });
     }
     const result = access.redeemCode(code, deviceId, name);
     if (result.status === "invalid") return res.status(404).json({ error: "That invite code isn't valid." });
-    if (result.status === "taken") return res.status(409).json({ error: "That invite code has already been used." });
-    res.json({ deviceId: result.deviceId, name: result.name });
+    if (result.status === "needs_name") return res.status(400).json({ error: "A name is required." });
+    res.json({ deviceId: result.deviceId, name: result.name, returning: result.returning });
   });
 
   app.post("/api/access/ping", (req, res) => {
