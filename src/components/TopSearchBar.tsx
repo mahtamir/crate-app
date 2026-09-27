@@ -9,6 +9,10 @@ interface TopSearchBarProps {
   isSearching: boolean;
   onSearch: (e?: React.FormEvent) => void;
   onSelectHistory: (query: string) => void;
+  /** Resets any in-progress/finished search results too, not just the typed text - so clearing
+   *  the search bar actually returns to the curated starting screen instead of leaving stale
+   *  results showing behind an empty input. */
+  onClear?: () => void;
 }
 
 export const TopSearchBar: React.FC<TopSearchBarProps> = ({
@@ -16,7 +20,8 @@ export const TopSearchBar: React.FC<TopSearchBarProps> = ({
   setVibe,
   isSearching,
   onSearch,
-  onSelectHistory
+  onSelectHistory,
+  onClear
 }) => {
   const [isFocused, setIsFocused] = useState(false);
   const history = useSearchHistory();
@@ -68,7 +73,7 @@ export const TopSearchBar: React.FC<TopSearchBarProps> = ({
           ) : vibe.length > 0 ? (
             <button
               type="button"
-              onClick={() => setVibe('')}
+              onClick={() => (onClear ? onClear() : setVibe(''))}
               className="absolute right-3 w-6 h-6 flex items-center justify-center text-[#A8A8B8] hover:text-white cursor-pointer"
               aria-label="Clear search"
             >

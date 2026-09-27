@@ -382,6 +382,8 @@ function MainApp({ device }: { device: DeviceInfo }) {
               setTracks([]);
               setSeedTrack(null);
               setQueryAnalysis(null);
+              setDisambiguation(null);
+              setSearchError(null);
             }}
           />
         </header>
