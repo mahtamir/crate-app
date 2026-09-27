@@ -10,6 +10,12 @@ export interface SavedTrackItem {
   title: string;
   bpm: number;
   key?: string;
+  key_name?: string;
+  energy?: number;
+  danceability?: number;
+  valence?: number;
+  loudness?: number;
+  album_title?: string;
   coverArt: string | null;
   previewUrl: string | null;
   spotify_url?: string;
@@ -152,7 +158,7 @@ export function useSavedCount(): number {
  * explicit idOverride - the seed's real database id - to save it anyway).
  */
 export function trackToSavedItem(
-  track: Pick<Track, 'id' | 'artist' | 'title' | 'bpm' | 'key' | 'coverArt' | 'previewUrl' | 'spotify_url' | 'full_track_url' | 'full_track_link'>,
+  track: Pick<Track, 'id' | 'artist' | 'title' | 'bpm' | 'key' | 'key_name' | 'energy' | 'danceability' | 'valence' | 'loudness' | 'album_title' | 'coverArt' | 'previewUrl' | 'spotify_url' | 'full_track_url' | 'full_track_link'>,
   idOverride?: string,
   savedFromQuery?: string,
 ): SavedTrackItem | null {
@@ -164,6 +170,12 @@ export function trackToSavedItem(
     title: track.title,
     bpm: track.bpm,
     key: track.key,
+    key_name: track.key_name,
+    energy: track.energy,
+    danceability: track.danceability,
+    valence: track.valence,
+    loudness: track.loudness,
+    album_title: track.album_title,
     coverArt: track.coverArt,
     previewUrl: track.previewUrl,
     spotify_url: track.spotify_url,
@@ -184,6 +196,12 @@ export function savedItemToTrack(item: SavedTrackItem): Track {
     label: '',
     bpm: item.bpm,
     key: item.key,
+    key_name: item.key_name,
+    energy: item.energy,
+    danceability: item.danceability,
+    valence: item.valence,
+    loudness: item.loudness,
+    album_title: item.album_title,
     coverArt: item.coverArt,
     previewUrl: item.previewUrl,
     preview_url: item.previewUrl,
