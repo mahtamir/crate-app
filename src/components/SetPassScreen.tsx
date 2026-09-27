@@ -49,11 +49,10 @@ export const SetPassScreen: React.FC<SetPassScreenProps> = ({ device, onDone }) 
             You're In, {device.name}
           </div>
           <h1 className="text-center text-[26px] font-black uppercase tracking-tight leading-[1.15]">
-            Create Your<br />Beta Pass
+            A Private AI Beta<br />For DJs Who Dig Deeper
           </h1>
           <p className="text-center text-[13px] leading-relaxed text-[#A8A8B8] max-w-[300px] mx-auto">
-            Pick 4–6 digits. This is your key to the beta — use it to get back into Crate on any
-            phone or browser. <span className="text-white font-semibold">No invite link needed again.</span>
+            No algorithm pushing the same overplayed tracks. Real sound matching — tempo, key, energy — so the deep cuts find <span className="text-white font-semibold">you</span> first.
           </p>
 
           <AccessWaveform />
@@ -61,7 +60,8 @@ export const SetPassScreen: React.FC<SetPassScreenProps> = ({ device, onDone }) 
           <div className="h-px bg-[#47106B]/40 max-w-[300px] w-full mx-auto" />
 
           <form onSubmit={handleSubmit} className="flex flex-col items-center gap-3">
-            <span className="text-[10px] font-black uppercase tracking-[3px] text-[#A8A8B8]">Your Beta Pass</span>
+            <span className="text-[10px] font-black uppercase tracking-[3px] text-[#A8A8B8]">Choose Your Beta Pass</span>
+            <span className="-mt-1.5 text-[11.5px] text-[#A8A8B8]">4–6 digits</span>
             <input
               type="text"
               inputMode="numeric"
@@ -73,6 +73,9 @@ export const SetPassScreen: React.FC<SetPassScreenProps> = ({ device, onDone }) 
               autoFocus
               className="w-full h-[58px] bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] px-3.5 text-white text-center text-[24px] font-bold tracking-[8px] placeholder-[#A8A8B8]/30 focus:outline-none focus:border-[#7424A9] font-sans"
             />
+            <p className="text-[12px] text-center text-[#A8A8B8] leading-snug max-w-[290px]">
+              You'll need it for your next entry — on any phone or browser.
+            </p>
             <button
               type="submit"
               disabled={isSubmitting || pass.length < 4}

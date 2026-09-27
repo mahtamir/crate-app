@@ -109,7 +109,9 @@ async function startServer() {
     if (!row) return res.json({ valid: false });
     // An already-redeemed code is still valid: it lets its owner back in on another browser.
     if (row.redeemed_device_id) return res.json({ valid: true, alreadyRedeemed: true, name: row.redeemed_name });
-    res.json({ valid: true });
+    // A personal code already has its owner's name attached at creation - no need to ask them for
+    // it again. A referral code doesn't know who redeems it until they say, so it still asks.
+    res.json({ valid: true, kind: row.kind, name: row.kind === "personal" ? row.label : undefined });
   });
 
   app.post("/api/access/redeem", (req, res) => {
@@ -237,7 +239,6 @@ async function startServer() {
     const code = typeof req.body?.code === "string" ? req.body.code : "";
     const result = access.deleteCode(code);
     if (result === "not_found") return res.status(404).json({ error: "That code doesn't exist." });
-    if (result === "active") return res.status(409).json({ error: "That tester is still active - reset their access instead." });
     res.json({ ok: true });
   });
 

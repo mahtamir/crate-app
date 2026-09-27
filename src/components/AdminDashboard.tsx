@@ -244,8 +244,7 @@ export const AdminDashboard: React.FC = () => {
                       >
                         <Share2 className="w-3.5 h-3.5" />
                       </button>
-                      {r.status !== 'active' && (
-                        <button
+                      <button
                           type="button"
                           onClick={() => handleDeleteCode(r.code, r.label)}
                           className="w-7 h-7 flex items-center justify-center rounded-[4px] border-[1.5px] border-[#C96470]/50 text-[#C96470] hover:text-white hover:bg-[#C96470]"
@@ -254,7 +253,6 @@ export const AdminDashboard: React.FC = () => {
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
-                      )}
                     </div>
                   </div>
                   <div className="flex items-center justify-between gap-2 text-[10.5px] text-[#A8A8B8]">
@@ -350,8 +348,7 @@ export const AdminDashboard: React.FC = () => {
                             >
                               <Share2 className="w-3.5 h-3.5" />
                             </button>
-                            {r.status !== 'active' && (
-                              <button
+                            <button
                                 type="button"
                                 onClick={() => handleDeleteCode(r.code, r.label)}
                                 className="w-7 h-7 flex items-center justify-center rounded-[4px] border-[1.5px] border-[#C96470]/50 text-[#C96470] hover:text-white hover:bg-[#C96470]"
@@ -360,7 +357,6 @@ export const AdminDashboard: React.FC = () => {
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
-                            )}
                             {r.status !== 'not_started' && (
                               <button
                                 type="button"

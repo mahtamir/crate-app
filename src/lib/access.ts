@@ -37,7 +37,12 @@ function newDeviceId(): string {
 
 export async function checkInviteCode(
   code: string
-): Promise<{ valid: boolean; alreadyRedeemed?: boolean; name?: string | null }> {
+): Promise<{
+  valid: boolean;
+  alreadyRedeemed?: boolean;
+  kind?: 'personal' | 'referral';
+  name?: string | null;
+}> {
   const res = await axios.post('/api/access/check-code', { code });
   return res.data;
 }

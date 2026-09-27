@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Loader2, ArrowRight } from 'lucide-react';
 import { checkInviteCode, redeemInviteCode, loginWithPass, inviteCodeFromUrl, DeviceInfo } from '../lib/access';
 import { CrateLogo } from './CrateLogo';
@@ -9,13 +9,57 @@ interface AccessGateProps {
   onDone: (device: DeviceInfo) => void;
 }
 
+type Step = 'checking' | 'code' | 'confirm' | 'name' | 'pass';
+
 export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
-  const [step, setStep] = useState<'code' | 'name' | 'pass'>('code');
+  // A link with a code in it is checked automatically on load - nobody should have to type or even
+  // see a code they just tapped a link to get here with. Typing one in by hand is the fallback for
+  // landing on the bare site with no link at all.
+  const urlCode = inviteCodeFromUrl();
+  const [step, setStep] = useState<Step>(urlCode ? 'checking' : 'code');
   const [pass, setPass] = useState('');
-  const [code, setCode] = useState(inviteCodeFromUrl() ?? '');
+  const [code, setCode] = useState(urlCode ?? '');
+  const [knownName, setKnownName] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  /**
+   * A personal code already has its owner's name attached (whoever generated it typed it in), so
+   * that person only ever has to confirm - not retype their own name. A referral code (one an
+   * existing tester generated for a friend) doesn't know who redeems it, so that path still asks.
+   */
+  const routeValidCode = (result: { alreadyRedeemed?: boolean; kind?: 'personal' | 'referral'; name?: string | null }) => {
+    if (result.kind === 'personal' && result.name) {
+      setKnownName(result.name);
+      setStep('confirm');
+    } else {
+      setStep('name');
+    }
+  };
+
+  useEffect(() => {
+    if (!urlCode) return;
+    (async () => {
+      try {
+        const result = await checkInviteCode(urlCode);
+        if (!result.valid) {
+          setError("That invite link isn't valid anymore. Ask whoever shared Crate with you for a fresh one.");
+          setStep('code');
+          return;
+        }
+        if (result.alreadyRedeemed) {
+          onDone(await redeemInviteCode(urlCode, ''));
+          return;
+        }
+        routeValidCode(result);
+      } catch {
+        setError("Couldn't reach the server. Try again in a moment.");
+        setStep('code');
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleCheckCode = async (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -31,14 +75,26 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
         // Already used means this person is coming back on a different browser (opening the link
         // from a chat app and then in Safari does exactly this) - let them straight in under the
         // name they already gave rather than asking for it again.
-        const device = await redeemInviteCode(trimmed, '');
-        onDone(device);
+        onDone(await redeemInviteCode(trimmed, ''));
         return;
       } else {
-        setStep('name');
+        routeValidCode(result);
       }
     } catch {
       setError("Couldn't reach the server. Try again in a moment.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleConfirmEnter = async () => {
+    setIsSubmitting(true);
+    setError(null);
+    try {
+      onDone(await redeemInviteCode(code.trim(), knownName ?? ''));
+    } catch (err: any) {
+      setError(err.response?.data?.error || "Couldn't redeem that code. Try again.");
+      setStep('code');
     } finally {
       setIsSubmitting(false);
     }
@@ -65,8 +121,7 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
     setIsSubmitting(true);
     setError(null);
     try {
-      const device = await redeemInviteCode(code.trim(), trimmedName);
-      onDone(device);
+      onDone(await redeemInviteCode(code.trim(), trimmedName));
     } catch (err: any) {
       const msg = err.response?.data?.error || "Couldn't redeem that code. Try again.";
       setError(msg);
@@ -91,7 +146,11 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
         <OpenInBrowserNotice />
 
         <div className="flex-1 flex flex-col justify-center gap-5 relative z-10">
-          {step === 'code' ? (
+          {step === 'checking' ? (
+            <div className="flex items-center justify-center py-16">
+              <Loader2 className="w-5 h-5 animate-spin text-[#A8A8B8]" />
+            </div>
+          ) : step === 'code' ? (
             <>
               <div className="self-center px-3 py-1.5 rounded-[3px] bg-[#7424A9] border border-[#9b39df] text-white text-[10px] font-black uppercase tracking-[3px]">
                 You're Invited
@@ -138,6 +197,41 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
               >
                 Already in the beta? Use your pass
               </button>
+            </>
+          ) : step === 'confirm' ? (
+            <>
+              <div className="self-center px-3 py-1.5 rounded-[3px] bg-[#7424A9] border border-[#9b39df] text-white text-[10px] font-black uppercase tracking-[3px]">
+                You're Invited
+              </div>
+              <h1 className="text-center text-[26px] font-black uppercase tracking-tight leading-[1.15]">
+                A Private AI Beta<br />For DJs Who Dig Deeper
+              </h1>
+              <p className="text-center text-[13px] leading-relaxed text-[#A8A8B8] max-w-[300px] mx-auto">
+                No algorithm pushing the same overplayed tracks. Real sound matching — tempo, key, energy — so the deep cuts find <span className="text-white font-semibold">you</span> first.
+              </p>
+
+              <AccessWaveform />
+
+              <div className="h-px bg-[#47106B]/40 max-w-[300px] w-full mx-auto" />
+
+              <div className="flex flex-col items-center gap-3">
+                <p className="text-[13.5px] text-center text-[#A8A8B8]">
+                  Hey <span className="text-white font-bold">{knownName}</span> — your spot's ready.
+                </p>
+                <button
+                  type="button"
+                  onClick={handleConfirmEnter}
+                  disabled={isSubmitting}
+                  className="w-full h-[52px] bg-[#1F6131] border-[1.5px] border-[#2ebd54] rounded-[4px] text-white text-[13px] font-extrabold uppercase tracking-[2px] disabled:opacity-50 flex items-center justify-center gap-2"
+                >
+                  {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : (
+                    <>
+                      <span>Enter Crate</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </>
+                  )}
+                </button>
+              </div>
             </>
           ) : step === 'pass' ? (
             <>
@@ -232,7 +326,7 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
         </div>
 
         <p className="relative z-10 text-[11px] text-center text-[#A8A8B8]/70 leading-relaxed mt-4">
-          {step === 'code'
+          {step === 'code' || step === 'confirm'
             ? "Private beta · invite-only · one tester per code"
             : step === 'pass'
               ? "Forgot it? Ask whoever invited you to look it up."

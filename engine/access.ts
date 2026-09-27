@@ -209,24 +209,18 @@ export function resetCode(code: string): boolean {
   return true;
 }
 
-export type DeleteCodeResult = "deleted" | "not_found" | "active";
+export type DeleteCodeResult = "deleted" | "not_found";
 
 /**
- * Permanently removes a code, plus the tester and usage history behind it if it was redeemed -
- * for clearing out test entries. Refused for a tester seen in the past week, so an in-use account
- * can't be pulled out from under someone; the dashboard hides the control for those too, but the
- * check lives here because that's the only place it can actually be enforced.
+ * Permanently removes a code, plus the tester and usage history behind it if it was redeemed.
+ * Any code can be deleted, active tester or not - the dashboard confirms first, and that prompt
+ * is the only check, so an active tester really does go if the admin says so.
  */
 export function deleteCode(code: string): DeleteCodeResult {
   const row = findCode(code);
   if (!row) return "not_found";
 
   if (row.redeemed_device_id) {
-    const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-    const device = db
-      .prepare("SELECT last_seen_at FROM devices WHERE device_id = ?")
-      .get(row.redeemed_device_id) as { last_seen_at: string } | undefined;
-    if (device && device.last_seen_at >= weekAgo) return "active";
     db.prepare("DELETE FROM usage_events WHERE device_id = ?").run(row.redeemed_device_id);
     db.prepare("DELETE FROM devices WHERE device_id = ?").run(row.redeemed_device_id);
   }
