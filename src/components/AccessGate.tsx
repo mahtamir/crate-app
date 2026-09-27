@@ -1,11 +1,14 @@
 import React, { useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { Loader2, ArrowRight } from 'lucide-react';
 import { checkInviteCode, redeemInviteCode, inviteCodeFromUrl, DeviceInfo } from '../lib/access';
 import { CrateLogo } from './CrateLogo';
 
 interface AccessGateProps {
   onDone: (device: DeviceInfo) => void;
 }
+
+// Decorative only - echoes the waveform bars used throughout the rest of the app.
+const WAVEFORM_HEIGHTS = [8, 14, 20, 12, 26, 17, 11, 22, 16, 9, 19, 24, 13, 17, 8, 14, 20, 11, 16, 9];
 
 export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
   const [step, setStep] = useState<'code' | 'name'>('code');
@@ -56,36 +59,63 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
 
   return (
     <div className="flex justify-center min-h-screen bg-[#020904] text-white antialiased font-sans">
-      <div className="w-full max-w-[390px] min-h-[100dvh] flex flex-col bg-[#041208] border-x-[1.5px] border-[#47106B] px-6 py-14">
-        <div className="flex items-center justify-center gap-2 mb-16">
-          <CrateLogo size={28} />
-          <span className="text-[17px] font-black tracking-tighter uppercase">Crate</span>
+      <div className="w-full max-w-[390px] min-h-[100dvh] flex flex-col bg-[#041208] border-x-[1.5px] border-[#47106B] px-6 py-12 relative overflow-hidden">
+        {/* Ambient glow accents, matching the invite card's treatment */}
+        <div className="absolute -top-20 -right-20 w-[220px] h-[220px] bg-[#7424A9] opacity-20 blur-[70px] rounded-full pointer-events-none" />
+        <div className="absolute -bottom-24 -left-16 w-[200px] h-[200px] bg-[#1F6131] opacity-15 blur-[70px] rounded-full pointer-events-none" />
+
+        <div className="flex items-center justify-center gap-2 mb-8 relative z-10">
+          <CrateLogo size={32} />
+          <span className="text-[19px] font-black tracking-tighter uppercase">Crate</span>
         </div>
 
-        <div className="flex-1 flex flex-col justify-center gap-6">
+        <div className="flex-1 flex flex-col justify-center gap-5 relative z-10">
           {step === 'code' ? (
             <>
-              <div className="flex flex-col gap-2.5 text-center">
-                <h1 className="text-[24px] font-black uppercase tracking-tighter">You're Invited</h1>
-                <p className="text-[13.5px] leading-relaxed text-[#A8A8B8]">
-                  Crate is in a small private beta.<br />Enter your invite code to start digging.
-                </p>
+              <div className="self-center px-3 py-1.5 rounded-[3px] bg-[#7424A9] border border-[#9b39df] text-white text-[10px] font-black uppercase tracking-[3px]">
+                You're Invited
               </div>
-              <form onSubmit={handleCheckCode} className="flex flex-col gap-3 mt-3">
+              <h1 className="text-center text-[26px] font-black uppercase tracking-tight leading-[1.15]">
+                A Private AI Beta<br />For DJs Who Dig Deeper
+              </h1>
+              <p className="text-center text-[13px] leading-relaxed text-[#A8A8B8] max-w-[300px] mx-auto">
+                No algorithm pushing the same overplayed tracks. Real sound matching — tempo, key, energy — so the deep cuts find <span className="text-white font-semibold">you</span> first.
+              </p>
+
+              {/* Decorative waveform, echoing the app's own audio preview bars */}
+              <div className="flex items-end justify-center gap-[3px] h-7">
+                {WAVEFORM_HEIGHTS.map((h, i) => (
+                  <div
+                    key={i}
+                    style={{ height: `${h}px`, background: i % 2 === 0 ? '#7424A9' : '#2ebd54' }}
+                    className="w-[3px] rounded-[1px] opacity-85"
+                  />
+                ))}
+              </div>
+
+              <div className="h-px bg-[#47106B]/40 max-w-[300px] w-full mx-auto" />
+
+              <form onSubmit={handleCheckCode} className="flex flex-col items-center gap-3">
+                <span className="text-[10px] font-black uppercase tracking-[3px] text-[#A8A8B8]">Your Access Code</span>
                 <input
                   type="text"
                   value={code}
                   onChange={(e) => setCode(e.target.value.toUpperCase())}
-                  placeholder="Invite code"
+                  placeholder="CODE"
                   autoFocus
-                  className="w-full h-[46px] bg-[#041208]/90 border-[1.5px] border-[#47106B] rounded-[4px] px-3.5 text-white text-center text-[16px] font-bold tracking-wider placeholder-[#A8A8B8]/60 focus:outline-none focus:border-[#7424A9]"
+                  className="w-full h-[58px] bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] px-3.5 text-white text-center text-[24px] font-bold tracking-[4px] placeholder-[#A8A8B8]/40 focus:outline-none focus:border-[#7424A9] font-sans"
                 />
                 <button
                   type="submit"
                   disabled={isSubmitting || !code.trim()}
-                  className="w-full h-[46px] bg-[#1F6131] border-[1.5px] border-[#2ebd54] rounded-[4px] text-white text-[12.5px] font-extrabold uppercase tracking-wider disabled:opacity-50 flex items-center justify-center gap-2"
+                  className="w-full h-[52px] bg-[#1F6131] border-[1.5px] border-[#2ebd54] rounded-[4px] text-white text-[13px] font-extrabold uppercase tracking-[2px] disabled:opacity-50 flex items-center justify-center gap-2 mt-1"
                 >
-                  {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Enter'}
+                  {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : (
+                    <>
+                      <span>Enter Crate</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </>
+                  )}
                 </button>
               </form>
             </>
@@ -107,14 +137,19 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Your first name"
                   autoFocus
-                  className="w-full h-[46px] bg-[#041208]/90 border-[1.5px] border-[#47106B] rounded-[4px] px-3.5 text-white text-center text-[16px] placeholder-[#A8A8B8]/60 focus:outline-none focus:border-[#7424A9]"
+                  className="w-full h-[52px] bg-[#041208]/90 border-[1.5px] border-[#47106B] rounded-[4px] px-3.5 text-white text-center text-[16px] placeholder-[#A8A8B8]/60 focus:outline-none focus:border-[#7424A9]"
                 />
                 <button
                   type="submit"
                   disabled={isSubmitting || !name.trim()}
-                  className="w-full h-[46px] bg-[#1F6131] border-[1.5px] border-[#2ebd54] rounded-[4px] text-white text-[12.5px] font-extrabold uppercase tracking-wider disabled:opacity-50 flex items-center justify-center gap-2"
+                  className="w-full h-[52px] bg-[#1F6131] border-[1.5px] border-[#2ebd54] rounded-[4px] text-white text-[13px] font-extrabold uppercase tracking-[2px] disabled:opacity-50 flex items-center justify-center gap-2"
                 >
-                  {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : "Let's Go"}
+                  {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : (
+                    <>
+                      <span>Let's Go</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </>
+                  )}
                 </button>
               </form>
             </>
@@ -125,8 +160,10 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
           )}
         </div>
 
-        <p className="text-[11px] text-center text-[#A8A8B8]/70 leading-relaxed">
-          {step === 'code' ? "Don't have a code? Ask whoever shared Crate with you." : "This only happens once on this device."}
+        <p className="relative z-10 text-[11px] text-center text-[#A8A8B8]/70 leading-relaxed mt-4">
+          {step === 'code'
+            ? "Private beta · invite-only · one tester per code"
+            : "This only happens once on this device."}
         </p>
       </div>
     </div>
