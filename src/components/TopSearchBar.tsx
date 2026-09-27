@@ -1,20 +1,27 @@
-import React from 'react';
-import { Search, X, Loader2 } from 'lucide-react';
+import React, { useState } from 'react';
+import { Search, X, Loader2, Clock } from 'lucide-react';
 import { CrateLogo } from './CrateLogo';
+import { useSearchHistory, removeSearch } from '../lib/searchHistory';
 
 interface TopSearchBarProps {
   vibe: string;
   setVibe: (v: string) => void;
   isSearching: boolean;
   onSearch: (e?: React.FormEvent) => void;
+  onSelectHistory: (query: string) => void;
 }
 
 export const TopSearchBar: React.FC<TopSearchBarProps> = ({
   vibe,
   setVibe,
   isSearching,
-  onSearch
+  onSearch,
+  onSelectHistory
 }) => {
+  const [isFocused, setIsFocused] = useState(false);
+  const history = useSearchHistory();
+  const showHistory = isFocused && vibe.trim().length === 0 && history.length > 0;
+
   return (
     <header
       className="w-full bg-[#041208] px-3.5 pt-3 pb-2 shrink-0 z-30 select-none"
@@ -44,6 +51,9 @@ export const TopSearchBar: React.FC<TopSearchBarProps> = ({
             type="text"
             value={vibe}
             onChange={(e) => setVibe(e.target.value)}
+            onFocus={() => setIsFocused(true)}
+            // Delayed so a tap on a dropdown item below still registers before the list disappears
+            onBlur={() => setTimeout(() => setIsFocused(false), 150)}
             placeholder="Artist and track title..."
             className="w-full h-10 min-h-[40px] bg-[#041208]/90 border-[1.5px] border-[#47106B] rounded-[4px] pl-9 pr-9 text-[12.5px] text-white placeholder-[#A8A8B8]/60 focus:outline-none focus:border-[#1F6131] transition-colors font-sans tracking-tight"
           />
@@ -63,6 +73,36 @@ export const TopSearchBar: React.FC<TopSearchBarProps> = ({
               <X className="w-3.5 h-3.5" />
             </button>
           ) : null}
+
+          {/* Recent searches: shown when the (empty) search bar is focused */}
+          {showHistory && (
+            <div className="absolute top-[calc(100%+4px)] left-0 right-0 bg-[#0e0e1a] border-[1.5px] border-[#47106B] rounded-[4px] shadow-xl z-40 overflow-hidden">
+              <div className="px-3 py-1.5 text-[9px] font-sans font-bold uppercase tracking-widest text-[#A8A8B8] border-b border-[#47106B]/40">
+                Recent Searches
+              </div>
+              {history.map((query) => (
+                <div
+                  key={query}
+                  onClick={() => onSelectHistory(query)}
+                  className="flex items-center gap-2 px-3 py-2 hover:bg-[#1a1a2e] cursor-pointer"
+                >
+                  <Clock className="w-3.5 h-3.5 text-[#A8A8B8] shrink-0" />
+                  <span className="flex-1 min-w-0 truncate text-[12px] text-white font-sans">{query}</span>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      removeSearch(query);
+                    }}
+                    className="shrink-0 w-5 h-5 flex items-center justify-center text-[#A8A8B8]/60 hover:text-white cursor-pointer"
+                    aria-label={`Remove "${query}" from recent searches`}
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </form>
       </div>
     </header>

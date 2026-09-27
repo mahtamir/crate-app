@@ -3,6 +3,7 @@ import axios from 'axios';
 import { Track, QueryAnalysis, SeedTrackData, TitleCandidate } from './types';
 import { audioEngine } from './lib/audioEngine';
 import { TopSearchBar } from './components/TopSearchBar';
+import { addSearch } from './lib/searchHistory';
 import { CompactFilterBar, FollowerFilterOption, SortOption, MatchPriorityOption } from './components/CompactFilterBar';
 import { DiggingRadar } from './components/DiggingRadar';
 import { MiniPlayer } from './components/MiniPlayer';
@@ -62,6 +63,8 @@ export default function App() {
   const performSearch = useCallback(async (searchQuery: string, priorityOverride?: MatchPriorityOption) => {
     const query = searchQuery.trim();
     if (!query) return;
+
+    addSearch(query);
 
     // Reset previous search results immediately to ensure zero DOM lingering
     setTracks([]);
@@ -137,8 +140,10 @@ export default function App() {
     }
   }, [vibe, seedTrack, tracks.length, performSearch]);
 
-  // Audio Playback: Full Audition for match tracks
-  const toggleAudition = useCallback(async (track: Track) => {
+  // Audio Playback: Full Audition for match tracks. 'segments' is the quick intro/drop/outro
+  // cycle used from the list; 'continuous' plays the whole preview straight through, used when
+  // someone expands into the full song-detail view to actually hear the whole thing.
+  const toggleAudition = useCallback(async (track: Track, mode: 'segments' | 'continuous' = 'segments') => {
     if (playingTrackId === track.id) {
       audioEngine.stop();
       setPlayingTrackId(null);
@@ -156,55 +161,56 @@ export default function App() {
     setCurrentTrack(track);
     setPlayingTrackId(track.id);
     setLoadingTrackId(track.id);
-    setAuditionPhase('intro');
+    setAuditionPhase(mode === 'continuous' ? null : 'intro');
     setAuditionProgress(0);
 
-    try {
-      await audioEngine.playSmartAudition(track.previewUrl, {
-        onProgress: (phase, progress) => {
-          setLoadingTrackId(null);
-          setAuditionPhase(phase);
-          // The waveform shown during a phase is zoomed to that phase's own section (see
-          // WaveformPlayhead usage in TrackCard/MiniPlayer/FullScreenPlayer), so progress here is
-          // relative to that section's own clip, not the full track.
-          setAuditionProgress(progress);
-        },
-        onEnded: () => {
-          setPlayingTrackId(null);
-          setLoadingTrackId(null);
-          setAuditionPhase(null);
-          setAuditionProgress(0);
-        },
-        onError: (errMsg) => {
-          setPlayingTrackId(null);
-          setLoadingTrackId(null);
-          setAuditionPhase(null);
-          setAuditionProgress(0);
-          addToast(errMsg || "Audio preview stream error.", "error");
-        }
-      });
-    } catch (err: any) {
-      console.error("Audition playback failed:", err);
+    const resetPlaybackState = () => {
       setPlayingTrackId(null);
       setLoadingTrackId(null);
       setAuditionPhase(null);
       setAuditionProgress(0);
+    };
+
+    try {
+      if (mode === 'continuous') {
+        await audioEngine.playContinuousTrack(track.previewUrl, {
+          onProgress: (progress) => {
+            setLoadingTrackId(null);
+            setAuditionProgress(progress);
+          },
+          onEnded: resetPlaybackState,
+          onError: (errMsg) => {
+            resetPlaybackState();
+            addToast(errMsg || "Audio preview stream error.", "error");
+          }
+        });
+      } else {
+        await audioEngine.playSmartAudition(track.previewUrl, {
+          onProgress: (phase, progress) => {
+            setLoadingTrackId(null);
+            setAuditionPhase(phase);
+            // The waveform shown during a phase is zoomed to that phase's own section (see
+            // WaveformPlayhead usage in TrackCard/MiniPlayer/FullScreenPlayer), so progress here
+            // is relative to that section's own clip, not the full track.
+            setAuditionProgress(progress);
+          },
+          onEnded: resetPlaybackState,
+          onError: (errMsg) => {
+            resetPlaybackState();
+            addToast(errMsg || "Audio preview stream error.", "error");
+          }
+        });
+      }
+    } catch (err: any) {
+      console.error("Audition playback failed:", err);
+      resetPlaybackState();
       addToast("Failed to stream audio preview.", "error");
     }
   }, [playingTrackId, addToast]);
 
-  // Audio Playback: Reference Seed Track Audition
-  const toggleSeedAudition = useCallback(async (seed: SeedTrackData) => {
-    const seedId = 'seed-track-reference';
-    if (playingTrackId === seedId) {
-      audioEngine.stop();
-      setPlayingTrackId(null);
-      setLoadingTrackId(null);
-      setAuditionPhase(null);
-      setAuditionProgress(0);
-      return;
-    }
-
+  // Audio Playback: Reference Seed Track Audition - always the full continuous preview, since
+  // there's no separate list card for it to offer a quick segment preview from.
+  const toggleSeedAudition = useCallback((seed: SeedTrackData) => {
     if (!seed.previewUrl) {
       addToast("Preview stream unavailable for reference track.", "info");
       return;
@@ -212,8 +218,8 @@ export default function App() {
 
     // Wrap seed into Track representation
     const seedAsTrack: Track = {
-      id: seedId,
-      track_id: seedId,
+      id: 'seed-track-reference',
+      track_id: 'seed-track-reference',
       artist: seed.artist,
       title: seed.title,
       label: "",
@@ -228,41 +234,8 @@ export default function App() {
       full_track_url: seed.spotify_url
     };
 
-    setCurrentTrack(seedAsTrack);
-    setPlayingTrackId(seedId);
-    setLoadingTrackId(seedId);
-    setAuditionPhase('intro');
-    setAuditionProgress(0);
-
-    try {
-      await audioEngine.playContinuousTrack(seed.previewUrl, {
-        onProgress: (progress) => {
-          setLoadingTrackId(null);
-          setAuditionProgress(progress);
-        },
-        onEnded: () => {
-          setPlayingTrackId(null);
-          setLoadingTrackId(null);
-          setAuditionPhase(null);
-          setAuditionProgress(0);
-        },
-        onError: (errMsg) => {
-          setPlayingTrackId(null);
-          setLoadingTrackId(null);
-          setAuditionPhase(null);
-          setAuditionProgress(0);
-          addToast(errMsg || "Audio preview stream error.", "error");
-        }
-      });
-    } catch (err: any) {
-      console.error("Seed preview failed:", err);
-      setPlayingTrackId(null);
-      setLoadingTrackId(null);
-      setAuditionPhase(null);
-      setAuditionProgress(0);
-      addToast("Failed to stream reference audio preview.", "error");
-    }
-  }, [playingTrackId, addToast]);
+    return toggleAudition(seedAsTrack, 'continuous');
+  }, [toggleAudition, addToast]);
 
   // Handle Specific Segment Playback (Intro, Drop, Outro)
   const handleSelectPhase = useCallback(async (phase: 'intro' | 'drop' | 'outro', trackOverride?: Track) => {
@@ -326,6 +299,10 @@ export default function App() {
             setVibe={setVibe}
             isSearching={isSearching}
             onSearch={handleSearch}
+            onSelectHistory={(query) => {
+              setVibe(query);
+              performSearch(query);
+            }}
             onClear={() => {
               setVibe('');
               setTracks([]);
@@ -420,7 +397,9 @@ export default function App() {
             if (currentTrack?.id === 'seed-track-reference' && seedTrack) {
               toggleSeedAudition(seedTrack);
             } else if (currentTrack) {
-              toggleAudition(currentTrack);
+              // The full-screen detail view plays the whole preview straight through, not the
+              // quick intro/drop/outro cycle used from the list.
+              toggleAudition(currentTrack, 'continuous');
             }
           }}
           onSelectPhase={(phase) => handleSelectPhase(phase)}
