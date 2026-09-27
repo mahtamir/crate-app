@@ -412,6 +412,7 @@ function MainApp({ device }: { device: DeviceInfo }) {
           {activeView === 'search' ? (
             <DiggingRadar
               tracks={tracks}
+              searchQuery={vibe}
               seedTrack={seedTrack}
               queryAnalysis={queryAnalysis}
               isSearching={isSearching}
@@ -466,6 +467,7 @@ function MainApp({ device }: { device: DeviceInfo }) {
         {/* FULL SCREEN PLAYER MODAL */}
         <FullScreenPlayer
           track={currentTrack}
+          searchQuery={vibe}
           isOpen={isFullScreenPlayerOpen}
           isPlaying={currentTrack ? playingTrackId === currentTrack.id && !isPaused : false}
           isLoading={currentTrack ? loadingTrackId === currentTrack.id : false}

@@ -16,6 +16,9 @@ export interface SavedTrackItem {
   full_track_url?: string;
   full_track_link?: string;
   savedAt: string;
+  /** The search that was active when this was saved (e.g. "Ignez - Euphoria"), if any - lets
+   *  someone reopen the Saved list and remember why they saved a given track. */
+  savedFromQuery?: string;
 }
 
 export interface Collection {
@@ -151,6 +154,7 @@ export function useSavedCount(): number {
 export function trackToSavedItem(
   track: Pick<Track, 'id' | 'artist' | 'title' | 'bpm' | 'key' | 'coverArt' | 'previewUrl' | 'spotify_url' | 'full_track_url' | 'full_track_link'>,
   idOverride?: string,
+  savedFromQuery?: string,
 ): SavedTrackItem | null {
   const id = idOverride ?? track.id;
   if (!id || id === 'seed-track-reference') return null;
@@ -166,6 +170,7 @@ export function trackToSavedItem(
     full_track_url: track.full_track_url,
     full_track_link: track.full_track_link,
     savedAt: new Date().toISOString(),
+    savedFromQuery: savedFromQuery?.trim() || undefined,
   };
 }
 

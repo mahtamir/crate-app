@@ -76,6 +76,11 @@ const SavedRow: React.FC<{ item: SavedTrackItem; onOpen: () => void }> = ({ item
           </span>
         )}
       </p>
+      {item.savedFromQuery && (
+        <p className="text-[9.5px] text-[#c99ee8]/80 truncate font-sans mt-0.5">
+          via search: {item.savedFromQuery}
+        </p>
+      )}
     </div>
 
     <div className="flex items-center gap-1.5 shrink-0">

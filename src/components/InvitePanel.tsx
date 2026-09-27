@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { X, Copy, Share2, Check, Loader2 } from 'lucide-react';
 import { fetchInviteStatus, generateInviteLink, InviteStatus } from '../lib/access';
+import { copyToClipboard } from '../lib/clipboard';
 
 interface InvitePanelProps {
   deviceId: string;
@@ -12,6 +13,7 @@ export const InvitePanel: React.FC<InvitePanelProps> = ({ deviceId, onClose }) =
   const [links, setLinks] = useState<Record<string, string>>({});
   const [isGenerating, setIsGenerating] = useState(false);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  const [copyFailedCode, setCopyFailedCode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(() => {
@@ -46,11 +48,15 @@ export const InvitePanel: React.FC<InvitePanelProps> = ({ deviceId, onClose }) =
   };
 
   const handleCopy = async (code: string) => {
-    try {
-      await navigator.clipboard.writeText(linkFor(code));
+    const ok = await copyToClipboard(linkFor(code));
+    if (ok) {
       setCopiedCode(code);
+      setCopyFailedCode(null);
       setTimeout(() => setCopiedCode((c) => (c === code ? null : c)), 1800);
-    } catch {}
+    } else {
+      // Nothing silently swallowed - reveal the link itself so it can be copied by hand.
+      setCopyFailedCode(code);
+    }
   };
 
   const handleShare = async (code: string) => {
@@ -107,47 +113,60 @@ export const InvitePanel: React.FC<InvitePanelProps> = ({ deviceId, onClose }) =
                 <div className="flex flex-col gap-2.5">
                   <span className="text-[10px] font-extrabold uppercase tracking-widest text-[#A8A8B8]">Your invites</span>
                   {status.invites.map((invite) => (
-                    <div
-                      key={invite.code}
-                      className={`flex items-center gap-2.5 p-3 rounded-[4px] border-[1.5px] ${
-                        invite.redeemedName
-                          ? 'bg-[#1F6131]/10 border-[#1F6131]/50'
-                          : 'bg-[#1a1a2e] border-[#47106B]/50'
-                      }`}
-                    >
+                    <div key={invite.code} className="flex flex-col gap-1.5">
                       <div
-                        className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 text-[11px] font-black ${
-                          invite.redeemedName ? 'bg-[#1F6131] text-white' : 'border-[1.5px] border-dashed border-[#A8A8B8]/40'
+                        className={`flex items-center gap-2.5 p-3 rounded-[4px] border-[1.5px] ${
+                          invite.redeemedName
+                            ? 'bg-[#1F6131]/10 border-[#1F6131]/50'
+                            : 'bg-[#1a1a2e] border-[#47106B]/50'
                         }`}
                       >
-                        {invite.redeemedName ? '✓' : ''}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="text-[12.5px] font-bold truncate">{invite.redeemedName ?? 'Not used yet'}</div>
+                        <div
+                          className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 text-[11px] font-black ${
+                            invite.redeemedName ? 'bg-[#1F6131] text-white' : 'border-[1.5px] border-dashed border-[#A8A8B8]/40'
+                          }`}
+                        >
+                          {invite.redeemedName ? '✓' : ''}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="text-[12.5px] font-bold truncate">{invite.redeemedName ?? 'Not used yet'}</div>
+                          {!invite.redeemedName && (
+                            <div className="text-[10.5px] font-mono text-[#c99ee8] truncate">{invite.code}</div>
+                          )}
+                        </div>
                         {!invite.redeemedName && (
-                          <div className="text-[10.5px] font-mono text-[#c99ee8] truncate">{invite.code}</div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => handleCopy(invite.code)}
+                              className="w-8 h-8 flex items-center justify-center rounded-[4px] border-[1.5px] border-[#47106B]/60 text-[#A8A8B8] hover:text-white"
+                              aria-label="Copy invite link"
+                              title="Copy invite link"
+                            >
+                              {copiedCode === invite.code ? <Check className="w-3.5 h-3.5 text-[#2ebd54]" /> : <Copy className="w-3.5 h-3.5" />}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleShare(invite.code)}
+                              className="w-8 h-8 flex items-center justify-center rounded-[4px] border-[1.5px] border-[#1F6131]/60 text-[#2ebd54] hover:text-white hover:bg-[#1F6131]"
+                              aria-label="Share invite link"
+                              title="Share invite link"
+                            >
+                              <Share2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         )}
                       </div>
-                      {!invite.redeemedName && (
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => handleCopy(invite.code)}
-                            className="w-8 h-8 flex items-center justify-center rounded-[4px] border-[1.5px] border-[#47106B]/60 text-[#A8A8B8] hover:text-white"
-                            aria-label="Copy invite link"
-                            title="Copy invite link"
-                          >
-                            {copiedCode === invite.code ? <Check className="w-3.5 h-3.5 text-[#2ebd54]" /> : <Copy className="w-3.5 h-3.5" />}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleShare(invite.code)}
-                            className="w-8 h-8 flex items-center justify-center rounded-[4px] border-[1.5px] border-[#1F6131]/60 text-[#2ebd54] hover:text-white hover:bg-[#1F6131]"
-                            aria-label="Share invite link"
-                            title="Share invite link"
-                          >
-                            <Share2 className="w-3.5 h-3.5" />
-                          </button>
+                      {copyFailedCode === invite.code && (
+                        <div className="flex flex-col gap-1 px-1">
+                          <span className="text-[10.5px] text-[#C96470]">Couldn't copy automatically - tap the link below, then copy it by hand.</span>
+                          <input
+                            type="text"
+                            readOnly
+                            value={linkFor(invite.code)}
+                            onFocus={(e) => e.currentTarget.select()}
+                            className="w-full h-9 bg-[#041208] border-[1.5px] border-[#47106B] rounded-[4px] px-2.5 text-[11px] font-mono text-[#c99ee8]"
+                          />
                         </div>
                       )}
                     </div>

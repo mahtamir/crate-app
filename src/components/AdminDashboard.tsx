@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Loader2, Lock, Copy, Check } from 'lucide-react';
+import { copyToClipboard } from '../lib/clipboard';
 
 const KEY_STORAGE = 'crate.admin.key.v1';
 
@@ -40,6 +41,7 @@ export const AdminDashboard: React.FC = () => {
   const [newLabel, setNewLabel] = useState('');
   const [isCreating, setIsCreating] = useState(false);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  const [copyFailedCode, setCopyFailedCode] = useState<string | null>(null);
 
   const load = (adminKey: string) => {
     setIsLoading(true);
@@ -80,11 +82,14 @@ export const AdminDashboard: React.FC = () => {
   };
 
   const handleCopy = async (code: string) => {
-    try {
-      await navigator.clipboard.writeText(linkFor(code));
+    const ok = await copyToClipboard(linkFor(code));
+    if (ok) {
       setCopiedCode(code);
+      setCopyFailedCode(null);
       setTimeout(() => setCopiedCode((c) => (c === code ? null : c)), 1800);
-    } catch {}
+    } else {
+      setCopyFailedCode(code);
+    }
   };
 
   const handleResetCode = (code: string, name: string) => {
@@ -176,20 +181,34 @@ export const AdminDashboard: React.FC = () => {
               {overview.pendingCodes.length > 0 && (
                 <div className="flex flex-col gap-1.5 mt-1">
                   {overview.pendingCodes.map((c) => (
-                    <div key={c.code} className="flex items-center justify-between gap-2 px-3 py-2 bg-[#041208] border border-[#47106B]/40 rounded-[4px]">
-                      <div className="min-w-0">
-                        <span className="text-[12px] font-bold">{c.label}</span>
-                        <span className="text-[10px] text-[#A8A8B8] ml-2 uppercase tracking-wider">{c.kind}</span>
-                        <div className="text-[10.5px] font-mono text-[#c99ee8] truncate">{c.code}</div>
+                    <div key={c.code} className="flex flex-col gap-1">
+                      <div className="flex items-center justify-between gap-2 px-3 py-2 bg-[#041208] border border-[#47106B]/40 rounded-[4px]">
+                        <div className="min-w-0">
+                          <span className="text-[12px] font-bold">{c.label}</span>
+                          <span className="text-[10px] text-[#A8A8B8] ml-2 uppercase tracking-wider">{c.kind}</span>
+                          <div className="text-[10.5px] font-mono text-[#c99ee8] truncate">{c.code}</div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleCopy(c.code)}
+                          className="shrink-0 w-8 h-8 flex items-center justify-center rounded-[4px] border-[1.5px] border-[#47106B]/60 text-[#A8A8B8] hover:text-white"
+                          aria-label="Copy invite link"
+                        >
+                          {copiedCode === c.code ? <Check className="w-3.5 h-3.5 text-[#2ebd54]" /> : <Copy className="w-3.5 h-3.5" />}
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => handleCopy(c.code)}
-                        className="shrink-0 w-8 h-8 flex items-center justify-center rounded-[4px] border-[1.5px] border-[#47106B]/60 text-[#A8A8B8] hover:text-white"
-                        aria-label="Copy invite link"
-                      >
-                        {copiedCode === c.code ? <Check className="w-3.5 h-3.5 text-[#2ebd54]" /> : <Copy className="w-3.5 h-3.5" />}
-                      </button>
+                      {copyFailedCode === c.code && (
+                        <div className="flex flex-col gap-1 px-1">
+                          <span className="text-[10.5px] text-[#C96470]">Couldn't copy automatically - select the link below and copy it by hand.</span>
+                          <input
+                            type="text"
+                            readOnly
+                            value={linkFor(c.code)}
+                            onFocus={(e) => e.currentTarget.select()}
+                            className="w-full h-8 bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] px-2.5 text-[11px] font-mono text-[#c99ee8]"
+                          />
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>

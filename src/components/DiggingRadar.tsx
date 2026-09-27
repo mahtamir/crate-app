@@ -7,6 +7,9 @@ import { FollowerFilterOption, SortOption } from './CompactFilterBar';
 
 interface DiggingRadarProps {
   tracks: Track[];
+  /** The search text currently active, e.g. "Ignez - Euphoria" - attached to anything saved from
+   *  this list so the Saved view can later show what search led to it. */
+  searchQuery: string;
   seedTrack: SeedTrackData | null;
   queryAnalysis: QueryAnalysis | null;
   isSearching: boolean;
@@ -29,6 +32,7 @@ interface DiggingRadarProps {
 
 export const DiggingRadar: React.FC<DiggingRadarProps> = ({
   tracks,
+  searchQuery,
   seedTrack,
   queryAnalysis,
   isSearching,
@@ -251,6 +255,7 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
             <TrackCard
               key={`${track.id || track.track_id || track.artist}-${track.title}-${track.bpm}-${idx}`}
               track={track}
+              searchQuery={searchQuery}
               isPlaying={playingTrackId === track.id}
               isLoading={loadingTrackId === track.id}
               auditionPhase={playingTrackId === track.id ? auditionPhase : null}

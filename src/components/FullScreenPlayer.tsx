@@ -25,6 +25,8 @@ interface FullScreenPlayerProps {
   onSeek?: (ratio: number) => void;
   /** Overrides track.id when saving - needed for the transient "now playing seed" track, whose id is a sentinel, not a stable identity. */
   saveId?: string;
+  /** The search text active when this opened, if any - attached to the track if saved from here. */
+  searchQuery?: string;
 }
 
 export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
@@ -38,7 +40,8 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
   onTogglePlay,
   onSelectPhase,
   onSeek,
-  saveId
+  saveId,
+  searchQuery
 }) => {
   // Empty until the real preview audio has been decoded
   const [waveformPeaks, setWaveformPeaks] = useState<number[]>([]);
@@ -116,7 +119,7 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
 
   const confidentGenreTags = track.genre_tags && track.genre_tags.length >= 2 ? track.genre_tags : null;
   const artist = displayArtist(track.artist, track.title);
-  const saveItem = trackToSavedItem(track, saveId);
+  const saveItem = trackToSavedItem(track, saveId, searchQuery);
   // Some tracks genuinely have no preview clip licensed on the source catalog - shown upfront
   // instead of only failing with a toast after someone taps play.
   const hasPreview = !!track.previewUrl;

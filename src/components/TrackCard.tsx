@@ -13,6 +13,7 @@ import { cn } from '../lib/utils';
 
 interface TrackCardProps {
   track: Track;
+  searchQuery?: string;
   isPlaying: boolean;
   isLoading?: boolean;
   auditionPhase: 'intro' | 'drop' | 'outro' | null;
@@ -24,6 +25,7 @@ interface TrackCardProps {
 
 export const TrackCard: React.FC<TrackCardProps> = ({
   track,
+  searchQuery,
   isPlaying,
   isLoading = false,
   auditionPhase,
@@ -221,7 +223,7 @@ export const TrackCard: React.FC<TrackCardProps> = ({
             <span>Spotify</span>
             <ExternalLink className="w-2.5 h-2.5" />
           </a>
-          <BookmarkButton item={trackToSavedItem(track)} />
+          <BookmarkButton item={trackToSavedItem(track, undefined, searchQuery)} />
         </div>
 
         {/* Audition Segment Buttons */}
