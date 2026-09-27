@@ -1,24 +1,29 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
-import { Loader2, Lock, Copy, Check } from 'lucide-react';
+import { Loader2, Lock, Copy, Check, Share2 } from 'lucide-react';
 import { copyToClipboard } from '../lib/clipboard';
+import { buildInviteUrl } from '../lib/access';
 
 const KEY_STORAGE = 'crate.admin.key.v1';
+
+interface CodeRow {
+  code: string;
+  label: string;
+  kind: 'personal' | 'referral';
+  invitedBy: string;
+  status: 'not_started' | 'active' | 'inactive';
+  lastActive: string | null;
+  createdAt: string;
+}
 
 interface Overview {
   totalDevices: number;
   activeThisWeek: number;
   searchesThisWeek: number;
-  devices: { name: string; invitedBy: string; status: 'active' | 'inactive'; lastActive: string; code: string }[];
-  pendingCodes: { code: string; label: string; kind: 'personal' | 'referral' }[];
+  rows: CodeRow[];
 }
 
-function linkFor(code: string): string {
-  const url = new URL(window.location.href);
-  url.search = '';
-  url.searchParams.set('invite', code);
-  return url.toString();
-}
+const linkFor = buildInviteUrl;
 
 function timeAgo(iso: string): string {
   const ms = Date.now() - new Date(iso).getTime();
@@ -89,6 +94,15 @@ export const AdminDashboard: React.FC = () => {
       setTimeout(() => setCopiedCode((c) => (c === code ? null : c)), 1800);
     } else {
       setCopyFailedCode(code);
+    }
+  };
+
+  const handleShare = async (code: string) => {
+    const url = linkFor(code);
+    if (navigator.share) {
+      navigator.share({ title: 'Crate', text: "You're invited to Crate", url }).catch(() => {});
+    } else {
+      handleCopy(code);
     }
   };
 
@@ -177,49 +191,13 @@ export const AdminDashboard: React.FC = () => {
                   {isCreating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Create'}
                 </button>
               </form>
-
-              {overview.pendingCodes.length > 0 && (
-                <div className="flex flex-col gap-1.5 mt-1">
-                  {overview.pendingCodes.map((c) => (
-                    <div key={c.code} className="flex flex-col gap-1">
-                      <div className="flex items-center justify-between gap-2 px-3 py-2 bg-[#041208] border border-[#47106B]/40 rounded-[4px]">
-                        <div className="min-w-0">
-                          <span className="text-[12px] font-bold">{c.label}</span>
-                          <span className="text-[10px] text-[#A8A8B8] ml-2 uppercase tracking-wider">{c.kind}</span>
-                          <div className="text-[10.5px] font-mono text-[#c99ee8] truncate">{c.code}</div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleCopy(c.code)}
-                          className="shrink-0 w-8 h-8 flex items-center justify-center rounded-[4px] border-[1.5px] border-[#47106B]/60 text-[#A8A8B8] hover:text-white"
-                          aria-label="Copy invite link"
-                        >
-                          {copiedCode === c.code ? <Check className="w-3.5 h-3.5 text-[#2ebd54]" /> : <Copy className="w-3.5 h-3.5" />}
-                        </button>
-                      </div>
-                      {copyFailedCode === c.code && (
-                        <div className="flex flex-col gap-1 px-1">
-                          <span className="text-[10.5px] text-[#C96470]">Couldn't copy automatically - select the link below and copy it by hand.</span>
-                          <input
-                            type="text"
-                            readOnly
-                            value={linkFor(c.code)}
-                            onFocus={(e) => e.currentTarget.select()}
-                            className="w-full h-8 bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] px-2.5 text-[11px] font-mono text-[#c99ee8]"
-                          />
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
             </div>
 
             <div className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] overflow-hidden">
               <table className="w-full text-[12.5px]">
                 <thead>
                   <tr className="border-b-[1.5px] border-[#47106B]/40">
-                    <th className="text-left px-4 py-2.5 text-[10px] uppercase tracking-wider text-[#A8A8B8] font-extrabold">Name</th>
+                    <th className="text-left px-4 py-2.5 text-[10px] uppercase tracking-wider text-[#A8A8B8] font-extrabold">Name / Code</th>
                     <th className="text-left px-4 py-2.5 text-[10px] uppercase tracking-wider text-[#A8A8B8] font-extrabold">Invited by</th>
                     <th className="text-left px-4 py-2.5 text-[10px] uppercase tracking-wider text-[#A8A8B8] font-extrabold">Status</th>
                     <th className="text-left px-4 py-2.5 text-[10px] uppercase tracking-wider text-[#A8A8B8] font-extrabold">Last active</th>
@@ -227,34 +205,81 @@ export const AdminDashboard: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {overview.devices.map((d, i) => (
-                    <tr key={i} className={i !== overview.devices.length - 1 ? 'border-b border-[#47106B]/20' : ''}>
-                      <td className="px-4 py-2.5 font-bold">{d.name}</td>
-                      <td className="px-4 py-2.5 text-[#c99ee8]">{d.invitedBy}</td>
-                      <td className="px-4 py-2.5">
-                        <span
-                          className={`px-2 py-0.5 rounded-[3px] text-[10.5px] font-extrabold uppercase ${
-                            d.status === 'active' ? 'bg-[#2ebd54]/15 text-[#2ebd54]' : 'bg-[#A8A8B8]/12 text-[#A8A8B8]'
-                          }`}
-                        >
-                          {d.status}
-                        </span>
-                      </td>
-                      <td className="px-4 py-2.5 text-[#A8A8B8]">{timeAgo(d.lastActive)}</td>
-                      <td className="px-4 py-2.5">
-                        <button
-                          type="button"
-                          onClick={() => handleResetCode(d.code, d.name)}
-                          className="text-[10.5px] font-bold uppercase tracking-wider text-[#A8A8B8] hover:text-white underline decoration-dotted"
-                          title="Let them redeem this code again on a new device"
-                        >
-                          Reset access
-                        </button>
-                      </td>
-                    </tr>
+                  {overview.rows.map((r, i) => (
+                    <React.Fragment key={r.code}>
+                      <tr className={i !== overview.rows.length - 1 || copyFailedCode === r.code ? 'border-b border-[#47106B]/20' : ''}>
+                        <td className="px-4 py-2.5">
+                          <span className={`font-bold ${r.status === 'not_started' ? 'text-[#A8A8B8]' : 'text-white'}`}>{r.label}</span>
+                          <div className="text-[10.5px] font-mono text-[#c99ee8] truncate mt-0.5">{r.code}</div>
+                        </td>
+                        <td className="px-4 py-2.5 text-[#c99ee8]">{r.invitedBy}</td>
+                        <td className="px-4 py-2.5">
+                          <span
+                            className={`px-2 py-0.5 rounded-[3px] text-[10.5px] font-extrabold uppercase ${
+                              r.status === 'active'
+                                ? 'bg-[#2ebd54]/15 text-[#2ebd54]'
+                                : r.status === 'not_started'
+                                  ? 'bg-[#47106B]/20 text-[#c99ee8]'
+                                  : 'bg-[#A8A8B8]/12 text-[#A8A8B8]'
+                            }`}
+                          >
+                            {r.status === 'not_started' ? 'not started' : r.status}
+                          </span>
+                        </td>
+                        <td className="px-4 py-2.5 text-[#A8A8B8]">{r.lastActive ? timeAgo(r.lastActive) : '—'}</td>
+                        <td className="px-4 py-2.5">
+                          <div className="flex items-center gap-1.5 justify-end">
+                            <button
+                              type="button"
+                              onClick={() => handleCopy(r.code)}
+                              className="w-7 h-7 flex items-center justify-center rounded-[4px] border-[1.5px] border-[#47106B]/60 text-[#A8A8B8] hover:text-white"
+                              aria-label="Copy invite link"
+                              title="Copy invite link"
+                            >
+                              {copiedCode === r.code ? <Check className="w-3.5 h-3.5 text-[#2ebd54]" /> : <Copy className="w-3.5 h-3.5" />}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleShare(r.code)}
+                              className="w-7 h-7 flex items-center justify-center rounded-[4px] border-[1.5px] border-[#1F6131]/60 text-[#2ebd54] hover:text-white hover:bg-[#1F6131]"
+                              aria-label="Share invite link"
+                              title="Share invite link"
+                            >
+                              <Share2 className="w-3.5 h-3.5" />
+                            </button>
+                            {r.status !== 'not_started' && (
+                              <button
+                                type="button"
+                                onClick={() => handleResetCode(r.code, r.label)}
+                                className="ml-1 text-[10.5px] font-bold uppercase tracking-wider text-[#A8A8B8] hover:text-white underline decoration-dotted whitespace-nowrap"
+                                title="Let them redeem this code again on a new device"
+                              >
+                                Reset access
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                      {copyFailedCode === r.code && (
+                        <tr className={i !== overview.rows.length - 1 ? 'border-b border-[#47106B]/20' : ''}>
+                          <td colSpan={5} className="px-4 pb-3 -mt-1">
+                            <div className="flex flex-col gap-1">
+                              <span className="text-[10.5px] text-[#C96470]">Couldn't copy automatically - select the link below and copy it by hand.</span>
+                              <input
+                                type="text"
+                                readOnly
+                                value={linkFor(r.code)}
+                                onFocus={(e) => e.currentTarget.select()}
+                                className="w-full h-8 bg-[#041208] border-[1.5px] border-[#47106B] rounded-[4px] px-2.5 text-[11px] font-mono text-[#c99ee8]"
+                              />
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </React.Fragment>
                   ))}
-                  {overview.devices.length === 0 && (
-                    <tr><td colSpan={5} className="px-4 py-6 text-center text-[#A8A8B8]">No testers yet.</td></tr>
+                  {overview.rows.length === 0 && (
+                    <tr><td colSpan={5} className="px-4 py-6 text-center text-[#A8A8B8]">No codes yet.</td></tr>
                   )}
                 </tbody>
               </table>

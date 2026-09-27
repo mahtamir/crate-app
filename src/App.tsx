@@ -33,6 +33,14 @@ function AccessGatedApp() {
     if (device && !hasSeenOnboarding()) setShowOnboarding(true);
   }, [device]);
 
+  // Once a /invite/CODE link has been read (by AccessGate, or ignored because this device is
+  // already in), drop the path back to / - it has no other meaning and shouldn't stick around.
+  useEffect(() => {
+    if (/^\/invite\//.test(window.location.pathname)) {
+      window.history.replaceState(null, '', '/');
+    }
+  }, []);
+
   if (!device) {
     return <AccessGate onDone={setDevice} />;
   }
@@ -486,6 +494,13 @@ function MainApp({ device }: { device: DeviceInfo }) {
           onSeek={handleSeek}
           onSelectPhase={(phase) => handleSelectPhase(phase)}
           saveId={currentTrack?.id === 'seed-track-reference' ? seedTrack?.id : undefined}
+          onFindMatches={(track) => {
+            const query = `${track.artist} - ${track.title}`;
+            setActiveView('search');
+            setIsFullScreenPlayerOpen(false);
+            setVibe(query);
+            performSearch(query);
+          }}
         />
 
         {isInvitePanelOpen && (

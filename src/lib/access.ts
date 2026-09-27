@@ -63,16 +63,22 @@ export async function fetchInviteStatus(deviceId: string): Promise<InviteStatus>
   return res.data;
 }
 
+/** Always builds from the origin, never the current page's path - so a link generated while on
+ *  /admin (or anywhere else) still points at the app's real entrance, not wherever it was made. */
+export function buildInviteUrl(code: string): string {
+  return `${window.location.origin}/invite/${code}`;
+}
+
 export async function generateInviteLink(deviceId: string): Promise<string> {
   const res = await axios.post('/api/access/generate-invite', { deviceId });
   const code = res.data.code as string;
-  const url = new URL(window.location.href);
-  url.search = '';
-  url.searchParams.set('invite', code);
-  return url.toString();
+  return buildInviteUrl(code);
 }
 
-/** The `?invite=CODE` param from a shared link, if present. */
+/** The invite code from a shared link, if present - either the clean `/invite/CODE` path or the
+ *  older `?invite=CODE` query param. */
 export function inviteCodeFromUrl(): string | null {
+  const pathMatch = window.location.pathname.match(/^\/invite\/([^/]+)$/);
+  if (pathMatch) return decodeURIComponent(pathMatch[1]);
   return new URLSearchParams(window.location.search).get('invite');
 }

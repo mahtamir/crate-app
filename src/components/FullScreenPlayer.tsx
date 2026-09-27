@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Play, Pause, ExternalLink, Disc, Volume2, VolumeX, Loader2 } from 'lucide-react';
+import { Play, Pause, ExternalLink, Disc, Volume2, VolumeX, Loader2, Search } from 'lucide-react';
 import { Track } from '../types';
 import { audioEngine } from '../lib/audioEngine';
 import type { TrackSections, BandPeaks } from '../lib/audioAnalyzer';
@@ -27,6 +27,9 @@ interface FullScreenPlayerProps {
   saveId?: string;
   /** The search text active when this opened, if any - attached to the track if saved from here. */
   searchQuery?: string;
+  /** Runs a fresh search using this track as the seed - offered when there's no active search to
+   *  compare it against (e.g. opened straight from Saved). */
+  onFindMatches?: (track: Track) => void;
 }
 
 export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
@@ -41,7 +44,8 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
   onSelectPhase,
   onSeek,
   saveId,
-  searchQuery
+  searchQuery,
+  onFindMatches
 }) => {
   // Empty until the real preview audio has been decoded
   const [waveformPeaks, setWaveformPeaks] = useState<number[]>([]);
@@ -252,6 +256,18 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
           {/* Match score (absent for the searched track itself, which has nothing to be matched against) */}
           {typeof track.match_score === 'number' ? (
             <Score size="md" label="Match" value={track.match_score} title={track.match_reasoning} />
+          ) : onFindMatches ? (
+            <button
+              type="button"
+              onClick={() => onFindMatches(track)}
+              className="bg-[#1F6131]/20 border-[1.5px] border-[#1F6131] rounded-[4px] p-2.5 flex items-center justify-center gap-1.5 hover:bg-[#1F6131] transition-colors group"
+              title="Search for tracks that sound like this one"
+            >
+              <Search className="w-3.5 h-3.5 text-[#2ebd54] group-hover:text-white shrink-0" />
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#2ebd54] group-hover:text-white font-sans">
+                Find Matches
+              </span>
+            </button>
           ) : (
             <div className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] p-2.5 flex items-center">
               <span className="text-[10px] font-bold uppercase tracking-wider text-[#A8A8B8] font-sans">

@@ -183,20 +183,27 @@ export function logEvent(deviceId: string, eventType: string, detail?: string): 
   }
 }
 
+export interface AdminCodeRow {
+  code: string;
+  label: string;
+  kind: "personal" | "referral";
+  invitedBy: string;
+  status: "not_started" | "active" | "inactive";
+  lastActive: string | null;
+  createdAt: string;
+}
+
 export interface AdminOverview {
   totalDevices: number;
   activeThisWeek: number;
   searchesThisWeek: number;
-  devices: {
-    name: string;
-    invitedBy: string;
-    status: "active" | "inactive";
-    lastActive: string;
-    code: string;
-  }[];
-  pendingCodes: { code: string; label: string; kind: "personal" | "referral" }[];
+  rows: AdminCodeRow[];
 }
 
+/**
+ * One row per invite code ever created, redeemed or not - so the admin dashboard can be a single
+ * table instead of a separate "pending codes" list and "redeemed devices" table.
+ */
 export function adminOverview(): AdminOverview {
   const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
   const allDevices = db.prepare("SELECT * FROM devices ORDER BY created_at ASC").all() as {
@@ -205,8 +212,8 @@ export function adminOverview(): AdminOverview {
     invite_code: string;
     last_seen_at: string;
   }[];
-  const allCodes = db.prepare("SELECT * FROM invite_codes").all() as any as InviteCodeRow[];
-  const codeByValue = new Map(allCodes.map((c) => [c.code, c]));
+  const allCodes = db.prepare("SELECT * FROM invite_codes ORDER BY created_at ASC").all() as any as InviteCodeRow[];
+  const deviceById = new Map(allDevices.map((d) => [d.device_id, d]));
   const deviceNameById = new Map(allDevices.map((d) => [d.device_id, d.name]));
 
   const totalDevices = allDevices.length;
@@ -215,23 +222,33 @@ export function adminOverview(): AdminOverview {
     db.prepare("SELECT COUNT(*) as n FROM usage_events WHERE event_type = 'search' AND created_at >= ?").get(weekAgo) as { n: number }
   ).n;
 
-  const devices = allDevices.map((d) => {
-    const code = codeByValue.get(d.invite_code);
-    const invitedBy = code?.kind === "referral" && code.created_by_device_id
-      ? deviceNameById.get(code.created_by_device_id) ?? "unknown"
+  const rows: AdminCodeRow[] = allCodes.map((c) => {
+    const invitedBy = c.kind === "referral" && c.created_by_device_id
+      ? deviceNameById.get(c.created_by_device_id) ?? "unknown"
       : "you";
+    if (c.redeemed_device_id) {
+      const device = deviceById.get(c.redeemed_device_id);
+      const lastActive = device?.last_seen_at ?? c.redeemed_at;
+      return {
+        code: c.code,
+        label: c.redeemed_name ?? c.label,
+        kind: c.kind,
+        invitedBy,
+        status: (lastActive && lastActive >= weekAgo ? "active" : "inactive") as "active" | "inactive",
+        lastActive,
+        createdAt: c.created_at,
+      };
+    }
     return {
-      name: d.name,
+      code: c.code,
+      label: c.kind === "personal" ? c.label : "Not used yet",
+      kind: c.kind,
       invitedBy,
-      status: (d.last_seen_at >= weekAgo ? "active" : "inactive") as "active" | "inactive",
-      lastActive: d.last_seen_at,
-      code: d.invite_code,
+      status: "not_started",
+      lastActive: null,
+      createdAt: c.created_at,
     };
   });
 
-  const pendingCodes = allCodes
-    .filter((c) => !c.redeemed_device_id)
-    .map((c) => ({ code: c.code, label: c.label, kind: c.kind }));
-
-  return { totalDevices, activeThisWeek, searchesThisWeek, devices, pendingCodes };
+  return { totalDevices, activeThisWeek, searchesThisWeek, rows };
 }

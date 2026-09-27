@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { X, Copy, Share2, Check, Loader2 } from 'lucide-react';
-import { fetchInviteStatus, generateInviteLink, InviteStatus } from '../lib/access';
+import { fetchInviteStatus, generateInviteLink, buildInviteUrl, InviteStatus } from '../lib/access';
 import { copyToClipboard } from '../lib/clipboard';
 
 interface InvitePanelProps {
@@ -29,7 +29,7 @@ export const InvitePanel: React.FC<InvitePanelProps> = ({ deviceId, onClose }) =
     setError(null);
     try {
       const link = await generateInviteLink(deviceId);
-      const code = new URL(link).searchParams.get('invite') ?? '';
+      const code = link.split('/invite/')[1] ?? '';
       setLinks((prev) => ({ ...prev, [code]: link }));
       load();
     } catch (err: any) {
@@ -39,13 +39,7 @@ export const InvitePanel: React.FC<InvitePanelProps> = ({ deviceId, onClose }) =
     }
   };
 
-  const linkFor = (code: string) => {
-    if (links[code]) return links[code];
-    const url = new URL(window.location.href);
-    url.search = '';
-    url.searchParams.set('invite', code);
-    return url.toString();
-  };
+  const linkFor = (code: string) => links[code] ?? buildInviteUrl(code);
 
   const handleCopy = async (code: string) => {
     const ok = await copyToClipboard(linkFor(code));
