@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Play, Pause, ExternalLink, Disc, Loader2 } from 'lucide-react';
+import { Play, Pause, ExternalLink, Disc, Loader2, VolumeX } from 'lucide-react';
 import { Track } from '../types';
 import { audioEngine } from '../lib/audioEngine';
 import type { TrackSections, BandPeaks } from '../lib/audioAnalyzer';
@@ -66,6 +66,9 @@ export const TrackCard: React.FC<TrackCardProps> = ({
   const visitUrl = track.spotify_url || track.full_track_url || `https://open.spotify.com/search/${encodeURIComponent(`${track.artist} ${track.title}`)}`;
   const visitLabel = track.full_track_link || "Visit on Spotify";
   const artist = displayArtist(track.artist, track.title);
+  // Some tracks genuinely have no preview clip licensed on the source catalog - shown upfront
+  // instead of only failing with a toast after someone taps play.
+  const hasPreview = !!track.previewUrl;
 
   // Confident AI-inferred genre tags (only display if 2+ confident tags exist)
   const confidentGenreTags = track.genre_tags && track.genre_tags.length >= 2 ? track.genre_tags : null;
@@ -86,16 +89,23 @@ export const TrackCard: React.FC<TrackCardProps> = ({
         <div
           onClick={(e) => {
             e.stopPropagation();
-            onTapAudition();
+            if (hasPreview) onTapAudition();
           }}
-          className="relative w-12 h-12 rounded-[3px] overflow-hidden bg-[#1a1a2e] border-[1.5px] border-[#47106B] shrink-0 flex items-center justify-center cursor-pointer shadow-sm group/art"
-          title={isPlaying ? "Pause audition" : "Audition full track"}
+          className={cn(
+            "relative w-12 h-12 rounded-[3px] overflow-hidden bg-[#1a1a2e] border-[1.5px] border-[#47106B] shrink-0 flex items-center justify-center shadow-sm group/art",
+            hasPreview ? "cursor-pointer" : "cursor-default"
+          )}
+          title={!hasPreview ? "No preview available for this track" : isPlaying ? "Pause audition" : "Audition full track"}
         >
           {track.coverArt ? (
             <img
               src={track.coverArt}
               alt=""
-              className="w-full h-full object-cover transition-transform duration-200 group-hover/art:scale-105"
+              className={cn(
+                "w-full h-full object-cover transition-transform duration-200",
+                hasPreview && "group-hover/art:scale-105",
+                !hasPreview && "opacity-50 grayscale"
+              )}
               referrerPolicy="no-referrer"
               loading="lazy"
             />
@@ -109,12 +119,16 @@ export const TrackCard: React.FC<TrackCardProps> = ({
           <div
             className={cn(
               "absolute inset-0 flex items-center justify-center transition-all",
-              isPlaying
-                ? "bg-[#041208]/85 text-white"
-                : "bg-black/40 text-white/90 group-hover/art:bg-black/60 group-hover/art:text-white"
+              !hasPreview
+                ? "bg-black/50 text-white/60"
+                : isPlaying
+                  ? "bg-[#041208]/85 text-white"
+                  : "bg-black/40 text-white/90 group-hover/art:bg-black/60 group-hover/art:text-white"
             )}
           >
-            {isLoading ? (
+            {!hasPreview ? (
+              <VolumeX className="w-5 h-5 stroke-[1.5]" />
+            ) : isLoading ? (
               <Loader2 className="w-5 h-5 text-white animate-spin" />
             ) : isPlaying ? (
               <Pause className="w-5 h-5 fill-current text-white stroke-[1.5]" />
@@ -216,29 +230,33 @@ export const TrackCard: React.FC<TrackCardProps> = ({
             const isActivePhase = isPlaying && auditionPhase === segment;
             const section = sections ? sections[segment] : undefined;
             // Only disabled once analysis has shown the section isn't in the preview
-            const isMissing = section === null;
+            const sectionMissing = section === null;
+            const isDisabled = !hasPreview || sectionMissing;
             // A missing intro/outro just means the loudest part starts right away or runs to the
             // end — expected for a short, punchy clip, not a broken button.
             const missingLabel = segment === 'intro' ? 'Starts loud' : 'Ends loud';
-            const title = section
-              ? `Preview ${segment}: ${Math.round(section.start)}s–${Math.round(section.start + section.duration)}s of the clip`
-              : isMissing
-                ? segment === 'intro'
-                  ? "No intro: this preview's loudest part starts right away"
-                  : "No outro: this preview's loudest part runs to the end"
-                : `Preview ${segment}`;
+            const label = !hasPreview ? 'No preview' : sectionMissing ? missingLabel : segment;
+            const title = !hasPreview
+              ? "No preview available for this track"
+              : section
+                ? `Preview ${segment}: ${Math.round(section.start)}s–${Math.round(section.start + section.duration)}s of the clip`
+                : sectionMissing
+                  ? segment === 'intro'
+                    ? "No intro: this preview's loudest part starts right away"
+                    : "No outro: this preview's loudest part runs to the end"
+                  : `Preview ${segment}`;
             return (
               <button
                 key={segment}
                 type="button"
-                disabled={isMissing}
+                disabled={isDisabled}
                 onClick={(e) => {
                   e.stopPropagation();
                   onSelectPhase?.(segment);
                 }}
                 className={cn(
                   "min-h-[28px] px-2.5 rounded-[4px] text-[9.5px] font-sans font-bold uppercase tracking-wider transition-colors border-[1.5px]",
-                  isMissing
+                  isDisabled
                     ? "bg-[#041208] text-[#A8A8B8]/60 border-[#47106B]/20 cursor-default"
                     : isActivePhase
                       ? "bg-[#47106B] text-white border-[#7424A9] shadow-sm cursor-pointer"
@@ -246,7 +264,7 @@ export const TrackCard: React.FC<TrackCardProps> = ({
                 )}
                 title={title}
               >
-                {isMissing ? missingLabel : segment}
+                {label}
               </button>
             );
           })}

@@ -32,14 +32,23 @@ export interface SmartAuditionOptions {
   onError?: (errorMsg: string) => void;
 }
 
-interface ContinuousPlaybackState {
+/**
+ * Whatever single clip is currently loaded for pause/resume/seek - either the whole preview
+ * (clipStart 0, clipDuration = the full buffer) or one measured section (clipStart/clipDuration
+ * bound to just that intro/drop/outro segment). Seeking and pausing both work the same way
+ * regardless of which: they only ever act within this one active clip's own bounds.
+ */
+interface ActiveClipState {
   buffer: AudioBuffer;
-  duration: number;
+  clipStart: number;
+  clipDuration: number;
+  fullDuration: number;
   offsetSeconds: number;
   isPaused: boolean;
   // Identifies whichever source is "live" right now, so a stale 'onended' from a source that was
   // replaced by a seek/pause (rather than actually reaching the end) can tell it's obsolete.
   activeSourceToken: object | null;
+  /** progress is 0-1 within the clip; currentTime/duration are absolute position in the full preview. */
   onProgress?: (progress: number, currentTime: number, duration: number) => void;
   onEnded?: () => void;
   onError?: (errorMsg: string) => void;
@@ -82,7 +91,7 @@ class AudioEngine {
   private isPlayingAudition = false;
 
   private activeHtmlAudio: HTMLAudioElement | null = null;
-  private continuousState: ContinuousPlaybackState | null = null;
+  private activeClip: ActiveClipState | null = null;
 
   // Mobile browsers suspend the AudioContext when the app is backgrounded (e.g. switching to
   // Spotify and back) - whatever was scheduled before that is no longer trustworthy to resume
@@ -271,7 +280,12 @@ class AudioEngine {
     this.isPlayingBlend = false;
     this.isPlayingAudition = false;
     this.activeOnInterrupt = null;
-    this.continuousState = null;
+    // Invalidate the token on the object itself, not just this reference to it - a source we just
+    // called .stop() on above still fires 'onended' asynchronously, and its closure holds its own
+    // reference to this same state object. Without this, that stale event's token check would still
+    // pass and it could wrongly call stop() again on whatever plays next.
+    if (this.activeClip) this.activeClip.activeSourceToken = null;
+    this.activeClip = null;
   }
 
   public getIsPlayingBlend(): boolean {
@@ -605,48 +619,19 @@ class AudioEngine {
       this.isPlayingAudition = true;
       this.activeOnInterrupt = () => onError?.("Playback stopped after leaving the app - tap play to resume.");
 
-      const source = ctx.createBufferSource();
-      source.buffer = buffer;
-
-      const gain = ctx.createGain();
-      source.connect(gain);
-      gain.connect(ctx.destination);
-
-      this.activeSources = [source];
-      this.activeGainNodes = [gain];
-
-      const now = ctx.currentTime;
-      const duration = segment.duration;
-      const startTime = segment.start;
-
-      // Smooth micro crossfades at segment boundaries
-      gain.gain.setValueAtTime(0, now);
-      gain.gain.linearRampToValueAtTime(1, now + 0.08);
-      gain.gain.setValueAtTime(1, now + duration - 0.08);
-      gain.gain.linearRampToValueAtTime(0, now + duration);
-
-      source.start(now, startTime, duration);
-
-      const startPerf = performance.now();
-      const updateProg = () => {
-        const elapsed = (performance.now() - startPerf) / 1000;
-        const progress = Math.min(1, elapsed / duration);
-        const currentTime = startTime + elapsed;
-
-        onProgress?.(phase, progress, currentTime, buffer.duration);
-
-        if (elapsed < duration && this.isPlayingAudition) {
-          this.animFrameId = requestAnimationFrame(updateProg);
-        }
+      this.activeClip = {
+        buffer,
+        clipStart: segment.start,
+        clipDuration: segment.duration,
+        fullDuration: buffer.duration,
+        offsetSeconds: 0,
+        isPaused: false,
+        activeSourceToken: null,
+        onProgress: (progress, currentTime, duration) => onProgress?.(phase, progress, currentTime, duration),
+        onEnded,
+        onError,
       };
-
-      this.animFrameId = requestAnimationFrame(updateProg);
-
-      this.timerId = window.setTimeout(() => {
-        this.stop();
-        onEnded?.();
-      }, duration * 1000);
-
+      this.startActiveClipSource(0);
     } catch (err: any) {
       console.warn("Audio segment playback failed:", err);
       this.stop();
@@ -762,8 +747,8 @@ class AudioEngine {
    * change position is to stop the old source and start a new one at the desired offset - so this
    * is the one place that actually creates a source, reused by play/seek/resume alike.
    */
-  private startContinuousSource(offsetSeconds: number): void {
-    const state = this.continuousState;
+  private startActiveClipSource(offsetSeconds: number): void {
+    const state = this.activeClip;
     if (!state) return;
     const ctx = this.getContext();
 
@@ -783,9 +768,15 @@ class AudioEngine {
     this.activeGainNodes = [gain];
 
     const now = ctx.currentTime;
+    const remaining = Math.max(0, state.clipDuration - offsetSeconds);
     gain.gain.setValueAtTime(0, now);
-    gain.gain.linearRampToValueAtTime(1, now + 0.08);
-    source.start(now, offsetSeconds);
+    gain.gain.linearRampToValueAtTime(1, now + Math.min(0.08, remaining / 2));
+    // Micro fade-out right at the clip's own end, so a bounded segment doesn't click when it stops.
+    if (remaining > 0.16) {
+      gain.gain.setValueAtTime(1, now + remaining - 0.08);
+      gain.gain.linearRampToValueAtTime(0, now + remaining);
+    }
+    source.start(now, state.clipStart + offsetSeconds, remaining);
 
     state.offsetSeconds = offsetSeconds;
     state.isPaused = false;
@@ -798,10 +789,10 @@ class AudioEngine {
     const updateProg = () => {
       if (state.activeSourceToken !== sourceToken) return;
       const elapsed = (performance.now() - startPerf) / 1000;
-      const currentTime = Math.min(state.duration, offsetSeconds + elapsed);
-      const progress = Math.min(1, currentTime / state.duration);
-      state.onProgress?.(progress, currentTime, state.duration);
-      if (currentTime < state.duration && this.isPlayingAudition) {
+      const posInClip = Math.min(state.clipDuration, offsetSeconds + elapsed);
+      const progress = state.clipDuration > 0 ? Math.min(1, posInClip / state.clipDuration) : 0;
+      state.onProgress?.(progress, state.clipStart + posInClip, state.fullDuration);
+      if (posInClip < state.clipDuration && this.isPlayingAudition) {
         this.animFrameId = requestAnimationFrame(updateProg);
       }
     };
@@ -815,24 +806,25 @@ class AudioEngine {
     };
   }
 
-  /** Jumps continuous playback to `ratio` (0-1) of the track - works whether playing or paused. */
-  public seekContinuous(ratio: number): void {
-    const state = this.continuousState;
+  /** Jumps the active clip (whole preview, or a single intro/drop/outro segment) to `ratio` (0-1)
+   *  of its own length - works whether playing or paused. No-ops if nothing is loaded. */
+  public seekActiveClip(ratio: number): void {
+    const state = this.activeClip;
     if (!state) return;
-    const target = Math.max(0, Math.min(1, ratio)) * state.duration;
+    const target = Math.max(0, Math.min(1, ratio)) * state.clipDuration;
     if (state.isPaused) {
       state.offsetSeconds = target;
-      state.onProgress?.(target / state.duration, target, state.duration);
+      state.onProgress?.(state.clipDuration > 0 ? target / state.clipDuration : 0, state.clipStart + target, state.fullDuration);
     } else {
-      this.startContinuousSource(target);
+      this.startActiveClipSource(target);
     }
   }
 
-  public pauseContinuousTrack(): void {
-    const state = this.continuousState;
+  public pauseActiveClip(): void {
+    const state = this.activeClip;
     if (!state || state.isPaused) return;
     // Freeze at whatever position it had reached, then stop the source without tearing down the
-    // whole engine (this.stop() would also clear continuousState and the UI's playback state).
+    // whole engine (this.stop() would also clear activeClip and the UI's playback state).
     state.isPaused = true;
     state.activeSourceToken = null;
     if (this.animFrameId !== null) {
@@ -845,14 +837,14 @@ class AudioEngine {
     this.activeGainNodes = [];
   }
 
-  public resumeContinuousTrack(): void {
-    const state = this.continuousState;
+  public resumeActiveClip(): void {
+    const state = this.activeClip;
     if (!state || !state.isPaused) return;
-    this.startContinuousSource(state.offsetSeconds);
+    this.startActiveClipSource(state.offsetSeconds);
   }
 
-  public isContinuousPaused(): boolean {
-    return this.continuousState?.isPaused ?? false;
+  public isActiveClipPaused(): boolean {
+    return this.activeClip?.isPaused ?? false;
   }
 
   public async playContinuousTrack(
@@ -887,9 +879,11 @@ class AudioEngine {
       this.isPlayingAudition = true;
       this.activeOnInterrupt = () => onError?.("Playback stopped after leaving the app - tap play to resume.");
 
-      this.continuousState = {
+      this.activeClip = {
         buffer,
-        duration: buffer.duration,
+        clipStart: 0,
+        clipDuration: buffer.duration,
+        fullDuration: buffer.duration,
         offsetSeconds: 0,
         isPaused: false,
         activeSourceToken: null,
@@ -897,7 +891,7 @@ class AudioEngine {
         onEnded,
         onError,
       };
-      this.startContinuousSource(0);
+      this.startActiveClipSource(0);
     } catch (err: any) {
       console.warn("WebAudio playback failed, falling back to HTML5 audio:", err);
       try {

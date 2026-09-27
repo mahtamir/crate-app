@@ -145,8 +145,8 @@ export default function App() {
   }, [vibe, seedTrack, tracks.length, performSearch]);
 
   // Audio Playback: Full Audition for match tracks. 'segments' is the quick intro/drop/outro
-  // cycle used from the list; 'continuous' plays the whole preview straight through, used when
-  // someone expands into the full song-detail view to actually hear the whole thing.
+  // auto-cycle used from the list; 'continuous' plays the whole preview straight through and is
+  // only used for the searched (seed) reference track, which has no segment buttons of its own.
   const toggleAudition = useCallback(async (track: Track, mode: 'segments' | 'continuous' = 'segments') => {
     if (playingTrackId === track.id) {
       // Continuous playback has a real pause/resume (position is preserved); segmented playback
@@ -155,10 +155,10 @@ export default function App() {
       // doesn't matter once something is already playing.
       if (auditionMode === 'continuous') {
         if (isPaused) {
-          audioEngine.resumeContinuousTrack();
+          audioEngine.resumeActiveClip();
           setIsPaused(false);
         } else {
-          audioEngine.pauseContinuousTrack();
+          audioEngine.pauseActiveClip();
           setIsPaused(true);
         }
         return;
@@ -232,13 +232,12 @@ export default function App() {
     }
   }, [playingTrackId, auditionMode, isPaused, addToast]);
 
-  // Drags/taps the waveform to a new position - only meaningful during continuous playback (a
-  // zoomed intro/drop/outro segment isn't seekable, since its whole point is a fixed short clip).
+  // Drags/taps the waveform to a new position within whatever's currently loaded - the whole
+  // preview, or a single intro/drop/outro segment (seeking there moves within that segment's own
+  // short clip). No-ops safely if nothing is loaded yet.
   const handleSeek = useCallback((ratio: number) => {
-    if (auditionMode === 'continuous') {
-      audioEngine.seekContinuous(ratio);
-    }
-  }, [auditionMode]);
+    audioEngine.seekActiveClip(ratio);
+  }, []);
 
   // Audio Playback: Reference Seed Track Audition - always the full continuous preview, since
   // there's no separate list card for it to offer a quick segment preview from.
@@ -277,6 +276,19 @@ export default function App() {
       return;
     }
 
+    // Tapping the same phase that's already loaded for this track toggles pause/resume in place,
+    // instead of restarting that clip from the beginning.
+    if (playingTrackId === track.id && auditionPhase === phase) {
+      if (isPaused) {
+        audioEngine.resumeActiveClip();
+        setIsPaused(false);
+      } else {
+        audioEngine.pauseActiveClip();
+        setIsPaused(true);
+      }
+      return;
+    }
+
     setCurrentTrack(track);
     setPlayingTrackId(track.id);
     setLoadingTrackId(track.id);
@@ -311,7 +323,7 @@ export default function App() {
       resetPlaybackState();
       addToast("Failed to preview segment.", "error");
     }
-  }, [currentTrack, addToast]);
+  }, [currentTrack, playingTrackId, auditionPhase, isPaused, addToast]);
 
   return (
     <div className="flex justify-center min-h-screen bg-[#020904] text-white antialiased font-sans">
@@ -428,9 +440,9 @@ export default function App() {
             if (currentTrack?.id === 'seed-track-reference' && seedTrack) {
               toggleSeedAudition(seedTrack);
             } else if (currentTrack) {
-              // The full-screen detail view plays the whole preview straight through, not the
-              // quick intro/drop/outro cycle used from the list.
-              toggleAudition(currentTrack, 'continuous');
+              // Plays/pauses whichever section is currently loaded (intro by default), same as
+              // tapping that section's own button below.
+              handleSelectPhase(auditionPhase ?? 'intro', currentTrack);
             }
           }}
           onSeek={handleSeek}

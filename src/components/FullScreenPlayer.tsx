@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Play, Pause, ExternalLink, Disc, Volume2, Loader2 } from 'lucide-react';
+import { Play, Pause, ExternalLink, Disc, Volume2, VolumeX, Loader2 } from 'lucide-react';
 import { Track } from '../types';
 import { audioEngine } from '../lib/audioEngine';
 import type { TrackSections, BandPeaks } from '../lib/audioAnalyzer';
@@ -117,6 +117,9 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
   const confidentGenreTags = track.genre_tags && track.genre_tags.length >= 2 ? track.genre_tags : null;
   const artist = displayArtist(track.artist, track.title);
   const saveItem = trackToSavedItem(track, saveId);
+  // Some tracks genuinely have no preview clip licensed on the source catalog - shown upfront
+  // instead of only failing with a toast after someone taps play.
+  const hasPreview = !!track.previewUrl;
 
   return (
     <div
@@ -296,7 +299,7 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
             bandPeaks={zoomedBandPeaks ?? bandPeaks}
             height={36}
             barCount={150}
-            onSeek={!auditionPhase ? onSeek : undefined}
+            onSeek={onSeek}
           />
           {/* Where each measured section sits in the preview */}
           {analysis && (
@@ -329,32 +332,34 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
             // A missing intro/outro means the loudest part starts right away or runs to the end —
             // expected for a short clip, so the label says that instead of reading as an error.
             const missingLabel = segment === 'intro' ? 'Starts loud' : 'Ends loud';
-            const detail = section
-              ? `${Math.round(section.start)}s–${Math.round(section.start + section.duration)}s`
-              : isMissing
-                ? ''
-                : analysisFailed
-                  ? 'unavailable'
-                  : 'analyzing…';
+            const isDisabled = isMissing || analysisFailed || !hasPreview;
+            const label = !hasPreview ? 'No preview' : isMissing ? missingLabel : segment;
+            const detail = !hasPreview
+              ? ''
+              : section
+                ? `${Math.round(section.start)}s–${Math.round(section.start + section.duration)}s`
+                : isMissing
+                  ? ''
+                  : analysisFailed
+                    ? 'unavailable'
+                    : 'analyzing…';
 
             return (
               <button
                 key={segment}
                 type="button"
-                disabled={isMissing || analysisFailed}
+                disabled={isDisabled}
                 onClick={() => onSelectPhase?.(segment)}
                 className={cn(
                   "flex-1 h-11 rounded-[4px] text-xs font-sans font-bold uppercase tracking-wider transition-all border-[1.5px] flex flex-col items-center justify-center",
-                  isMissing
+                  isDisabled
                     ? "bg-[#1a1a2e]/50 text-[#A8A8B8]/70 border-[#47106B]/20 cursor-default"
-                    : analysisFailed
-                      ? "bg-[#1a1a2e]/50 text-[#A8A8B8]/40 border-[#47106B]/20 cursor-not-allowed"
-                      : isActive
-                        ? "bg-[#47106B] text-white border-[#7424A9] shadow-lg scale-[1.02] cursor-pointer"
-                        : "bg-[#1a1a2e] text-[#A8A8B8] border-[#47106B]/50 hover:text-white hover:border-[#1F6131] cursor-pointer"
+                    : isActive
+                      ? "bg-[#47106B] text-white border-[#7424A9] shadow-lg scale-[1.02] cursor-pointer"
+                      : "bg-[#1a1a2e] text-[#A8A8B8] border-[#47106B]/50 hover:text-white hover:border-[#1F6131] cursor-pointer"
                 )}
               >
-                <span>{isMissing ? missingLabel : segment}</span>
+                <span>{label}</span>
                 <span className="text-[9px] opacity-70 font-mono normal-case">
                   {detail}
                 </span>
@@ -369,10 +374,18 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
         <button
           type="button"
           onClick={onTogglePlay}
-          className="w-14 h-14 rounded-full bg-[#1F6131] text-white border-[2px] border-[#2ebd54] flex items-center justify-center shadow-lg hover:scale-105 active:scale-95 transition-all cursor-pointer"
-          aria-label={isPlaying ? "Pause track audition" : "Play track audition"}
+          disabled={!hasPreview}
+          className={cn(
+            "w-14 h-14 rounded-full text-white border-[2px] flex items-center justify-center shadow-lg transition-all",
+            hasPreview
+              ? "bg-[#1F6131] border-[#2ebd54] hover:scale-105 active:scale-95 cursor-pointer"
+              : "bg-[#1a1a2e] border-[#47106B]/40 text-[#A8A8B8]/60 cursor-default"
+          )}
+          aria-label={!hasPreview ? "No preview available" : isPlaying ? "Pause track audition" : "Play track audition"}
         >
-          {isLoading ? (
+          {!hasPreview ? (
+            <VolumeX className="w-6 h-6" />
+          ) : isLoading ? (
             <Loader2 className="w-6 h-6 text-white animate-spin" />
           ) : isPlaying ? (
             <Pause className="w-6 h-6 fill-current text-white" />

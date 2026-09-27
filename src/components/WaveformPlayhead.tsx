@@ -91,10 +91,24 @@ export const WaveformPlayhead: React.FC<WaveformPlayheadProps> = ({
     seekAtClientX(e.clientX, e.currentTarget.getBoundingClientRect());
   };
 
+  // Real touch events too, alongside Pointer Events above - some mobile browsers handle the two
+  // inconsistently for drag gestures (the same pattern is used for drag-to-dismiss elsewhere).
+  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (!onSeek) return;
+    seekAtClientX(e.touches[0].clientX, e.currentTarget.getBoundingClientRect());
+  };
+
+  const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (!onSeek) return;
+    seekAtClientX(e.touches[0].clientX, e.currentTarget.getBoundingClientRect());
+  };
+
   return (
     <div
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
       className={cn(
         "relative flex items-center bg-[#0e0e1a] border-[1.5px] border-[#47106B]/40 rounded-[4px] px-0 select-none overflow-hidden group",
         onSeek && "cursor-pointer touch-none",
