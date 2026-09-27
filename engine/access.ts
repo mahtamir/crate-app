@@ -41,12 +41,24 @@ db.exec(`
 
 const INVITE_SLOTS_PER_DEVICE = 2;
 
-function randomCode(): string {
-  // Short, easy to read aloud/type: 3 letters + 3 digits, skipping ambiguous characters.
-  const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+function randomDigits(n: number): string {
   const digits = "23456789";
+  return Array.from({ length: n }, () => digits[crypto.randomInt(digits.length)]).join("");
+}
+
+/**
+ * A code built from someone's name (e.g. "HOSSEIN47") is far easier to remember and retype than
+ * a fully random one - used whenever a name is available. Falls back to a short random code
+ * (skipping ambiguous letters) when it isn't.
+ */
+function randomCode(nameHint?: string): string {
+  if (nameHint) {
+    const clean = nameHint.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 10);
+    if (clean) return `${clean}${randomDigits(2)}`;
+  }
+  const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ";
   const pick = (chars: string, n: number) => Array.from({ length: n }, () => chars[crypto.randomInt(chars.length)]).join("");
-  return `${pick(letters, 3)}${pick(digits, 3)}`;
+  return `${pick(letters, 3)}${randomDigits(3)}`;
 }
 
 export interface InviteCodeRow {
@@ -62,8 +74,8 @@ export interface InviteCodeRow {
 
 /** Creates a fresh, never-redeemed personal code - for the app owner to hand out directly. */
 export function createPersonalCode(label: string): string {
-  let code = randomCode();
-  while (db.prepare("SELECT 1 FROM invite_codes WHERE code = ?").get(code)) code = randomCode();
+  let code = randomCode(label);
+  while (db.prepare("SELECT 1 FROM invite_codes WHERE code = ?").get(code)) code = randomCode(label);
   db.prepare(
     "INSERT INTO invite_codes (code, label, kind, created_by_device_id, created_at) VALUES (?, ?, 'personal', NULL, ?)"
   ).run(code, label, new Date().toISOString());
@@ -110,6 +122,19 @@ export function findDevice(deviceId: string) {
   return db.prepare("SELECT * FROM devices WHERE device_id = ?").get(deviceId) as
     | { device_id: string; name: string; invite_code: string; invite_slots_total: number; invite_slots_used: number }
     | undefined;
+}
+
+/**
+ * Frees up a redeemed code so it can be entered again - for when someone loses access (cleared
+ * browser data, new phone, app storage wiped by an update) and needs back in without a brand-new
+ * code. Only clears the code's own redemption; the old device row is left alone so anyone who was
+ * invited through it still shows the right "invited by" name.
+ */
+export function resetCode(code: string): boolean {
+  const row = findCode(code);
+  if (!row || !row.redeemed_device_id) return false;
+  db.prepare("UPDATE invite_codes SET redeemed_device_id = NULL, redeemed_name = NULL, redeemed_at = NULL WHERE code = ?").run(row.code);
+  return true;
 }
 
 export interface InviteStatus {
@@ -167,6 +192,7 @@ export interface AdminOverview {
     invitedBy: string;
     status: "active" | "inactive";
     lastActive: string;
+    code: string;
   }[];
   pendingCodes: { code: string; label: string; kind: "personal" | "referral" }[];
 }
@@ -199,6 +225,7 @@ export function adminOverview(): AdminOverview {
       invitedBy,
       status: (d.last_seen_at >= weekAgo ? "active" : "inactive") as "active" | "inactive",
       lastActive: d.last_seen_at,
+      code: d.invite_code,
     };
   });
 

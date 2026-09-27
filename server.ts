@@ -177,6 +177,14 @@ async function startServer() {
     res.json({ code });
   });
 
+  app.post("/api/admin/reset-code", (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    const code = typeof req.body?.code === "string" ? req.body.code : "";
+    const ok = access.resetCode(code);
+    if (!ok) return res.status(404).json({ error: "That code isn't redeemed, or doesn't exist." });
+    res.json({ ok: true });
+  });
+
   // SEARCH: analyze the seed (database first), grow the library around it, match against the library
   app.post("/api/search", async (req, res) => {
     try {

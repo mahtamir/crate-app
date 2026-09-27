@@ -8,7 +8,7 @@ interface Overview {
   totalDevices: number;
   activeThisWeek: number;
   searchesThisWeek: number;
-  devices: { name: string; invitedBy: string; status: 'active' | 'inactive'; lastActive: string }[];
+  devices: { name: string; invitedBy: string; status: 'active' | 'inactive'; lastActive: string; code: string }[];
   pendingCodes: { code: string; label: string; kind: 'personal' | 'referral' }[];
 }
 
@@ -85,6 +85,15 @@ export const AdminDashboard: React.FC = () => {
       setCopiedCode(code);
       setTimeout(() => setCopiedCode((c) => (c === code ? null : c)), 1800);
     } catch {}
+  };
+
+  const handleResetCode = (code: string, name: string) => {
+    if (!key) return;
+    if (!window.confirm(`Let "${name}" back in with their same code on a new device? Do this if they lost access (new phone, cleared browser data, etc).`)) return;
+    axios
+      .post('/api/admin/reset-code', { code }, { headers: { 'x-admin-key': key } })
+      .then(() => load(key))
+      .catch(() => setError("Couldn't reset that code."));
   };
 
   if (!key) {
@@ -195,6 +204,7 @@ export const AdminDashboard: React.FC = () => {
                     <th className="text-left px-4 py-2.5 text-[10px] uppercase tracking-wider text-[#A8A8B8] font-extrabold">Invited by</th>
                     <th className="text-left px-4 py-2.5 text-[10px] uppercase tracking-wider text-[#A8A8B8] font-extrabold">Status</th>
                     <th className="text-left px-4 py-2.5 text-[10px] uppercase tracking-wider text-[#A8A8B8] font-extrabold">Last active</th>
+                    <th className="text-left px-4 py-2.5 text-[10px] uppercase tracking-wider text-[#A8A8B8] font-extrabold"></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -212,10 +222,20 @@ export const AdminDashboard: React.FC = () => {
                         </span>
                       </td>
                       <td className="px-4 py-2.5 text-[#A8A8B8]">{timeAgo(d.lastActive)}</td>
+                      <td className="px-4 py-2.5">
+                        <button
+                          type="button"
+                          onClick={() => handleResetCode(d.code, d.name)}
+                          className="text-[10.5px] font-bold uppercase tracking-wider text-[#A8A8B8] hover:text-white underline decoration-dotted"
+                          title="Let them redeem this code again on a new device"
+                        >
+                          Reset access
+                        </button>
+                      </td>
                     </tr>
                   ))}
                   {overview.devices.length === 0 && (
-                    <tr><td colSpan={4} className="px-4 py-6 text-center text-[#A8A8B8]">No testers yet.</td></tr>
+                    <tr><td colSpan={5} className="px-4 py-6 text-center text-[#A8A8B8]">No testers yet.</td></tr>
                   )}
                 </tbody>
               </table>
