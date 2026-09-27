@@ -118,6 +118,7 @@ export function toIdentity(t: DeezerTrack, fans: number | null): TrackIdentity {
     artistFans: fans,
     durationSec: t.duration || null,
     releaseDate: t.release_date ?? t.album?.release_date ?? null,
+    albumTitle: t.album?.title ?? null,
   };
 }
 

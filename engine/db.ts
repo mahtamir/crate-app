@@ -38,6 +38,7 @@ db.exec(`
     artist_fans      INTEGER,
     duration_sec     INTEGER,
     release_date     TEXT,
+    album_title      TEXT,
     source           TEXT NOT NULL,
     analyzed_at      TEXT NOT NULL
   );
@@ -49,6 +50,9 @@ db.exec(`
     expanded_at      TEXT NOT NULL
   );
 `);
+// Migration for databases created before album_title existed - CREATE TABLE IF NOT EXISTS above
+// is a no-op on an already-existing table, so an older table needs the column added by hand.
+try { db.exec("ALTER TABLE tracks ADD COLUMN album_title TEXT"); } catch { /* already has it */ }
 
 function rowToTrack(r: any): AnalyzedTrack {
   return {
@@ -74,6 +78,7 @@ function rowToTrack(r: any): AnalyzedTrack {
     artistFans: r.artist_fans,
     durationSec: r.duration_sec,
     releaseDate: r.release_date,
+    albumTitle: r.album_title,
     source: r.source as AnalysisSource,
     analyzedAt: r.analyzed_at,
   };
@@ -146,7 +151,7 @@ export function saveTrack(identity: TrackIdentity, features: AudioFeatures, sour
         reccobeats_id = COALESCE(?, reccobeats_id), spotify_id = COALESCE(?, spotify_id),
         preview_url = COALESCE(?, preview_url), cover_url = COALESCE(?, cover_url),
         artist_fans = COALESCE(?, artist_fans), duration_sec = COALESCE(duration_sec, ?),
-        release_date = COALESCE(release_date, ?)
+        release_date = COALESCE(release_date, ?), album_title = COALESCE(album_title, ?)
       WHERE id = ?
     `).run(
       f.bpm, f.pitch, f.mode, f.energy, f.danceability, f.instrumentalness, f.valence,
@@ -156,7 +161,7 @@ export function saveTrack(identity: TrackIdentity, features: AudioFeatures, sour
       identity.reccobeatsId, identity.spotifyId,
       identity.previewUrl, identity.coverUrl,
       identity.artistFans, identity.durationSec,
-      identity.releaseDate,
+      identity.releaseDate, identity.albumTitle,
       existing.id,
     );
     return rowToTrack(db.prepare("SELECT * FROM tracks WHERE id = ?").get(existing.id));
@@ -166,14 +171,14 @@ export function saveTrack(identity: TrackIdentity, features: AudioFeatures, sour
     INSERT INTO tracks (
       artist, title, artist_norm, title_norm, bpm, pitch, mode, energy, danceability, instrumentalness,
       valence, acousticness, loudness, isrc, deezer_id, deezer_artist_id, reccobeats_id, spotify_id,
-      preview_url, cover_url, artist_fans, duration_sec, release_date, source, analyzed_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      preview_url, cover_url, artist_fans, duration_sec, release_date, album_title, source, analyzed_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     identity.artist, identity.title, normalize(identity.artist), normalizeTitle(identity.title),
     features.bpm, features.pitch, features.mode, features.energy, features.danceability, features.instrumentalness,
     features.valence, features.acousticness, features.loudness,
     identity.isrc?.toUpperCase() ?? null, identity.deezerId, identity.deezerArtistId, identity.reccobeatsId, identity.spotifyId,
-    identity.previewUrl, identity.coverUrl, identity.artistFans, identity.durationSec, identity.releaseDate,
+    identity.previewUrl, identity.coverUrl, identity.artistFans, identity.durationSec, identity.releaseDate, identity.albumTitle,
     source, now,
   );
   return rowToTrack(db.prepare("SELECT * FROM tracks WHERE id = ?").get(Number(result.lastInsertRowid)));

@@ -19,6 +19,14 @@ const WEIGHT_PRESETS: Record<MatchPriority, { bpm: number; key: number; energy: 
   danceability: { bpm: 0.15, key: 0.15, energy: 0.2, danceability: 0.5 },
 };
 
+const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+
+/** Traditional key name, e.g. pitch 9 + major -> "A Major". Null when the key wasn't measured. */
+export function toKeyName(pitch: number | null, mode: number | null): string | null {
+  if (pitch === null || mode === null || pitch < 0 || pitch > 11) return null;
+  return `${NOTE_NAMES[pitch]} ${mode === 1 ? "Major" : "Minor"}`;
+}
+
 /** Camelot wheel code, e.g. pitch 11 + major -> "1B". Null when the key wasn't measured. */
 export function toCamelot(pitch: number | null, mode: number | null): string | null {
   if (pitch === null || mode === null) return null;

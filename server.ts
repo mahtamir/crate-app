@@ -5,7 +5,7 @@ import axios from "axios";
 import dotenv from "dotenv";
 import { analyzeQuery } from "./engine/analyze";
 import { growLibraryAround } from "./engine/discover";
-import { describeSource, findMatches, toCamelot, trackConfidence, type MatchPriority } from "./engine/match";
+import { describeSource, findMatches, toCamelot, toKeyName, trackConfidence, type MatchPriority } from "./engine/match";
 import * as db from "./engine/db";
 import * as deezer from "./engine/deezer";
 import * as access from "./engine/access";
@@ -260,11 +260,14 @@ async function startServer() {
           release_year: t.releaseDate ? Number(t.releaseDate.slice(0, 4)) : undefined,
           bpm: Math.round(t.bpm),
           key: orUndefined(toCamelot(t.pitch, t.mode)),
+          key_name: orUndefined(toKeyName(t.pitch, t.mode)),
           energy: orUndefined(t.energy),
           danceability: orUndefined(t.danceability),
           valence: orUndefined(t.valence),
           acousticness: orUndefined(t.acousticness),
           instrumentalness: orUndefined(t.instrumentalness),
+          loudness: orUndefined(t.loudness),
+          album_title: orUndefined(t.albumTitle),
           match_score: m.score,
           underground_score: m.score,
           confidence: m.confidence,
@@ -289,10 +292,13 @@ async function startServer() {
         title: seed.title,
         bpm: Math.round(seed.bpm),
         key: orUndefined(toCamelot(seed.pitch, seed.mode)),
+        key_name: orUndefined(toKeyName(seed.pitch, seed.mode)),
         energy: orUndefined(seed.energy),
         danceability: orUndefined(seed.danceability),
         valence: orUndefined(seed.valence),
         instrumentalness: orUndefined(seed.instrumentalness),
+        loudness: orUndefined(seed.loudness),
+        album_title: orUndefined(seed.albumTitle),
         coverArt: seedTrackRow.coverUrl,
         previewUrl: seedTrackRow.previewUrl,
         spotify_url: seed.spotifyId ? spotifyUrl(seed) : undefined,

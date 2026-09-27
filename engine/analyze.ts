@@ -187,6 +187,7 @@ export async function analyzeQuery(query: string): Promise<AnalysisOutcome> {
             reccobeatsId: rbTrack?.id ?? null, spotifyId: rbTrack ? reccobeats.spotifyIdOf(rbTrack) : null,
             previewUrl: null, coverUrl: null, artistFans: null,
             durationSec: rbTrack?.durationMs ? Math.round(rbTrack.durationMs / 1000) : null, releaseDate: null,
+            albumTitle: null,
           };
       for (const [k, v] of Object.entries(result.identity ?? {})) {
         if (v !== null && v !== undefined) (identity as any)[k] = v;

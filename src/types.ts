@@ -19,11 +19,14 @@ export interface Track {
   label: string;
   bpm: number;
   key?: string;
+  key_name?: string;
   energy?: number;
   danceability?: number;
   valence?: number;
   acousticness?: number;
   instrumentalness?: number;
+  loudness?: number;
+  album_title?: string;
   match_score?: number;
   confidence?: number;
   confidence_reasoning?: string;
@@ -61,10 +64,13 @@ export interface SeedTrackData {
   title: string;
   bpm: number;
   key?: string;
+  key_name?: string;
   energy?: number;
   danceability?: number;
   valence?: number;
   instrumentalness?: number;
+  loudness?: number;
+  album_title?: string;
   mood?: string;
   genre_inferred?: string;
   confidence?: number;

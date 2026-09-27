@@ -32,6 +32,22 @@ interface FullScreenPlayerProps {
   onFindMatches?: (track: Track) => void;
 }
 
+function formatPercent(v: number | undefined): string {
+  return typeof v === 'number' ? `${Math.round(v * 100)}%` : '—';
+}
+
+/** One cell of the BPM/Key/Energy/Danceability grid - same shape and weight for all four, on purpose. */
+const StatTile: React.FC<{ label: string; value: string | number; unit?: string; sub?: string }> = ({ label, value, unit, sub }) => (
+  <div className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] p-2.5 flex flex-col justify-between min-w-0">
+    <span className="text-[9px] font-bold uppercase tracking-wider text-[#A8A8B8] font-sans">{label}</span>
+    <div className="mt-1 flex items-baseline gap-1.5 min-w-0">
+      <span className="text-lg font-black tracking-tight text-white tabular-nums font-sans truncate">{value}</span>
+      {unit && <span className="text-[11px] text-[#A8A8B8] font-sans shrink-0">{unit}</span>}
+      {sub && <span className="text-[11px] text-[#A8A8B8] font-mono ml-auto shrink-0">{sub}</span>}
+    </div>
+  </div>
+);
+
 export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
   track,
   isOpen,
@@ -130,6 +146,13 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
   // The seed/reference track IS the active search - offering to "search for matches" on it would
   // just re-run the exact same search and look like nothing happened.
   const isActiveSeed = track.id === 'seed-track-reference';
+  // A single's own "album" title is usually just the track title itself - if they don't match,
+  // this is a genuine album/EP release worth naming.
+  const albumInfo = track.album_title
+    ? track.album_title.trim().toLowerCase() === track.title.trim().toLowerCase()
+      ? 'Single Release'
+      : `From: ${track.album_title}`
+    : null;
 
   return (
     <div
@@ -262,9 +285,8 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
         </div>
         </div>
 
-        {/* Stat Tiles: Match Score & BPM */}
-        <div className="grid grid-cols-2 gap-2.5 w-full my-2.5">
-          {/* Match score (absent for the searched track itself, which has nothing to be matched against) */}
+        {/* Context: match score, or why this track is being viewed at all */}
+        <div className="w-full mt-2.5">
           {typeof track.match_score === 'number' ? (
             <Score size="md" label="Match" value={track.match_score} title={track.match_reasoning} />
           ) : track.savedFromQuery ? (
@@ -283,25 +305,36 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
               </span>
             </div>
           )}
-
-          {/* BPM */}
-          <div className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] p-2.5 flex flex-col justify-between">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[#A8A8B8] font-sans">
-              Harmonic &amp; Tempo
-            </span>
-            <div className="mt-1 flex items-baseline gap-1.5">
-              <span className="text-2xl font-black tracking-tight text-[#FFFFFF] tabular-nums font-sans">
-                {track.bpm}
-              </span>
-              <span className="text-[11px] text-[#A8A8B8] font-sans">BPM</span>
-              {track.key && (
-                <span className="text-[11px] text-[#A8A8B8] font-mono ml-auto">
-                  {track.key}
-                </span>
-              )}
-            </div>
-          </div>
         </div>
+
+        {/* Stat Grid: BPM, Key, Energy, Danceability - the four numbers matching actually runs on */}
+        <div className="grid grid-cols-2 gap-2.5 w-full mt-2.5 mb-2.5">
+          <StatTile label="Tempo" value={track.bpm} unit="BPM" />
+          <StatTile label="Key" value={track.key_name ?? '—'} sub={track.key} />
+          <StatTile label="Energy" value={formatPercent(track.energy)} />
+          <StatTile label="Danceability" value={formatPercent(track.danceability)} />
+        </div>
+
+        {/* Secondary metadata: quieter than the grid above on purpose - useful context, not the headline */}
+        {(track.valence !== undefined || track.loudness !== undefined || albumInfo) && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 w-full mt-2 mb-2.5 px-0.5">
+            {track.valence !== undefined && (
+              <span className="text-[10px] font-sans text-[#A8A8B8]">
+                Valence <strong className="text-white font-bold">{formatPercent(track.valence)}</strong>
+              </span>
+            )}
+            {track.loudness !== undefined && (
+              <span className="text-[10px] font-sans text-[#A8A8B8]">
+                Loudness <strong className="text-white font-bold">{track.loudness.toFixed(1)} dB</strong>
+              </span>
+            )}
+            {albumInfo && (
+              <span className="text-[10px] font-sans text-[#A8A8B8] truncate max-w-full" title={albumInfo}>
+                {albumInfo}
+              </span>
+            )}
+          </div>
+        )}
 
         {/* Sharp Angular Waveform Scrubber */}
         <div className="w-full">

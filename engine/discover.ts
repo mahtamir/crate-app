@@ -130,6 +130,7 @@ export async function growLibraryAround(seed: AnalyzedTrack): Promise<GrowthRepo
               title: rb.trackTitle, isrc: rb.isrc, deezerId: null,
               deezerArtistId: catalog.artist.id, reccobeatsId: null, spotifyId: null, previewUrl: null, coverUrl: null,
               artistFans: fans, durationSec: rb.durationMs ? Math.round(rb.durationMs / 1000) : null, releaseDate: null,
+              albumTitle: null,
             };
         db.saveTrack(
           { ...base, isrc: rb.isrc, reccobeatsId: rb.id, spotifyId: reccobeats.spotifyIdOf(rb) },

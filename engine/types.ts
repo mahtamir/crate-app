@@ -28,6 +28,7 @@ export interface TrackIdentity {
   artistFans: number | null;
   durationSec: number | null;
   releaseDate: string | null;
+  albumTitle: string | null;
 }
 
 export interface AnalyzedTrack extends TrackIdentity, AudioFeatures {
