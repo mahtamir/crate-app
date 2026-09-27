@@ -1,6 +1,7 @@
 // Client side of the beta access system: a random device id kept in localStorage (no accounts),
 // plus thin wrappers around the /api/access/* endpoints.
 import axios from 'axios';
+import { clearAllSaved } from './collections';
 
 const DEVICE_KEY = 'crate.device.v1';
 
@@ -45,6 +46,9 @@ export async function redeemInviteCode(code: string, name: string): Promise<Devi
   const res = await axios.post('/api/access/redeem', { code, deviceId, name });
   const device: DeviceInfo = { deviceId, name: res.data.name };
   storeDevice(device);
+  // This only ever runs once per browser (right when a brand-new device redeems its very first
+  // code) - never on a returning device, so an existing tester's saved tracks are never touched.
+  clearAllSaved();
   return device;
 }
 

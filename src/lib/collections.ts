@@ -119,6 +119,16 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
+/**
+ * Wipes every saved item, on every collection - used only when a brand-new invite code is
+ * redeemed on this browser, so a fresh tester doesn't inherit whatever was saved here before
+ * (a previous tester on the same shared/family device, or the admin's own testing).
+ */
+export function clearAllSaved(): void {
+  store = emptyStore();
+  commit();
+}
+
 export function isSaved(id: string, collectionId: string = SAVED_COLLECTION_ID): boolean {
   return store.collections[collectionId]?.itemIds.includes(id) ?? false;
 }
