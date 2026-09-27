@@ -212,7 +212,7 @@ export function adminOverview(): AdminOverview {
     invite_code: string;
     last_seen_at: string;
   }[];
-  const allCodes = db.prepare("SELECT * FROM invite_codes ORDER BY created_at ASC").all() as any as InviteCodeRow[];
+  const allCodes = db.prepare("SELECT * FROM invite_codes ORDER BY created_at DESC").all() as any as InviteCodeRow[];
   const deviceById = new Map(allDevices.map((d) => [d.device_id, d]));
   const deviceNameById = new Map(allDevices.map((d) => [d.device_id, d.name]));
 
@@ -249,6 +249,12 @@ export function adminOverview(): AdminOverview {
       createdAt: c.created_at,
     };
   });
+
+  // Codes still waiting to be redeemed surface first (right where they were just created), so a
+  // freshly generated code doesn't get buried below ones already handed out; each group keeps its
+  // newest-first order via the stable sort.
+  const statusOrder: Record<AdminCodeRow["status"], number> = { not_started: 0, active: 1, inactive: 2 };
+  rows.sort((a, b) => statusOrder[a.status] - statusOrder[b.status]);
 
   return { totalDevices, activeThisWeek, searchesThisWeek, rows };
 }
