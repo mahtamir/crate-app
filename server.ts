@@ -336,6 +336,60 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
+    // Link previews (Telegram, WhatsApp, iMessage) are built by crawlers that never run
+    // JavaScript, so anything they should show has to already be in the HTML the server sends.
+    // Two things have to be rewritten per request:
+    //   - the absolute URLs, which are baked into index.html as https://<canonical host>. Serving
+    //     over plain http means a crawler fetching that https image URL gets a TLS failure and
+    //     silently shows no banner, so they're rewritten to whatever scheme/host actually served
+    //     this request (and keep working unchanged once the site moves to https).
+    //   - the title/description on an /invite/<code> link, so the invite code itself shows up in
+    //     the preview rather than the same generic text on every link.
+    const CANONICAL_ORIGIN = "https://crate-ai.duckdns.org";
+    let cachedIndexHtml: string | null = null;
+
+    const escapeAttr = (value: string) =>
+      value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+    const setMeta = (html: string, selector: string, value: string) =>
+      html.replace(
+        new RegExp(`(<meta\\s+(?:property|name)="${selector}"\\s+content=")[^"]*(")`),
+        `$1${escapeAttr(value)}$2`
+      );
+
+    const renderIndexHtml = (req: express.Request, rawCode?: string): string => {
+      if (cachedIndexHtml === null) {
+        cachedIndexHtml = require("fs").readFileSync(path.resolve(__dirname, "index.html"), "utf8");
+      }
+      const proto = (req.headers["x-forwarded-proto"] as string | undefined)?.split(",")[0] || req.protocol;
+      const origin = `${proto}://${req.get("host")}`;
+      let html = cachedIndexHtml!.split(CANONICAL_ORIGIN).join(origin);
+
+      // Only ever interpolate a code that looks like one of ours - never raw URL text, which would
+      // otherwise let anyone inject markup into the page by crafting a link.
+      const code = rawCode && /^[A-Za-z0-9]{1,32}$/.test(rawCode) ? rawCode.toUpperCase() : null;
+      if (code) {
+        const title = `Crate — You're Invited · ${code}`;
+        const description = `Your invite code is ${code}. A private beta for DJs who dig deeper — real sound matching by tempo, key and energy.`;
+        html = setMeta(html, "og:title", title);
+        html = setMeta(html, "twitter:title", title);
+        html = setMeta(html, "og:description", description);
+        html = setMeta(html, "twitter:description", description);
+        html = setMeta(html, "description", description);
+        html = html.replace(/<title>[^<]*<\/title>/, `<title>${escapeAttr(title)}</title>`);
+      }
+      return html;
+    };
+
+    const sendIndexHtml = (req: express.Request, res: express.Response, code?: string) => {
+      res.setHeader("Cache-Control", "no-store");
+      res.type("html").send(renderIndexHtml(req, code));
+    };
+
+    // Registered before the static middleware so these win over the plain index.html on disk.
+    app.get("/", (req, res) => sendIndexHtml(req, res));
+    app.get("/invite/:code", (req, res) => sendIndexHtml(req, res, req.params.code));
+
     // The build bundles this file itself into dist/server.cjs, so __dirname at runtime is
     // already the dist folder (not the project root) - the built frontend sits right beside it.
     // Hashed assets (assets/*.js, *.css) are safe to cache forever - a content change always gets
@@ -351,10 +405,7 @@ async function startServer() {
         }
       },
     }));
-    app.get("*", (req, res) => {
-      res.setHeader("Cache-Control", "no-store");
-      res.sendFile(path.resolve(__dirname, "index.html"));
-    });
+    app.get("*", (req, res) => sendIndexHtml(req, res));
   }
 
   app.listen(PORT, () => {
