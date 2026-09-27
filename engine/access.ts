@@ -1,0 +1,210 @@
+// Beta access control: invite codes, the anonymous devices that redeem them, and basic usage
+// counts. No accounts - a "device" is just a random id a browser generates once and keeps in
+// localStorage; the only personal data stored is the first name someone types in on redemption.
+import { DatabaseSync } from "node:sqlite";
+import crypto from "crypto";
+import fs from "fs";
+import path from "path";
+
+const DB_PATH = process.env.CRATE_DB_PATH || path.resolve(process.cwd(), "data", "crate.sqlite");
+fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
+
+const db = new DatabaseSync(DB_PATH);
+db.exec(`
+  CREATE TABLE IF NOT EXISTS invite_codes (
+    code                  TEXT PRIMARY KEY,
+    label                 TEXT NOT NULL,
+    kind                  TEXT NOT NULL CHECK (kind IN ('personal', 'referral')),
+    created_by_device_id  TEXT,
+    created_at            TEXT NOT NULL,
+    redeemed_device_id    TEXT,
+    redeemed_name         TEXT,
+    redeemed_at           TEXT
+  );
+  CREATE TABLE IF NOT EXISTS devices (
+    device_id           TEXT PRIMARY KEY,
+    name                TEXT NOT NULL,
+    invite_code         TEXT NOT NULL,
+    invite_slots_total  INTEGER NOT NULL DEFAULT 2,
+    invite_slots_used   INTEGER NOT NULL DEFAULT 0,
+    created_at          TEXT NOT NULL,
+    last_seen_at        TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS usage_events (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    device_id   TEXT NOT NULL,
+    event_type  TEXT NOT NULL,
+    detail      TEXT,
+    created_at  TEXT NOT NULL
+  );
+`);
+
+const INVITE_SLOTS_PER_DEVICE = 2;
+
+function randomCode(): string {
+  // Short, easy to read aloud/type: 3 letters + 3 digits, skipping ambiguous characters.
+  const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+  const digits = "23456789";
+  const pick = (chars: string, n: number) => Array.from({ length: n }, () => chars[crypto.randomInt(chars.length)]).join("");
+  return `${pick(letters, 3)}${pick(digits, 3)}`;
+}
+
+export interface InviteCodeRow {
+  code: string;
+  label: string;
+  kind: "personal" | "referral";
+  created_by_device_id: string | null;
+  created_at: string;
+  redeemed_device_id: string | null;
+  redeemed_name: string | null;
+  redeemed_at: string | null;
+}
+
+/** Creates a fresh, never-redeemed personal code - for the app owner to hand out directly. */
+export function createPersonalCode(label: string): string {
+  let code = randomCode();
+  while (db.prepare("SELECT 1 FROM invite_codes WHERE code = ?").get(code)) code = randomCode();
+  db.prepare(
+    "INSERT INTO invite_codes (code, label, kind, created_by_device_id, created_at) VALUES (?, ?, 'personal', NULL, ?)"
+  ).run(code, label, new Date().toISOString());
+  return code;
+}
+
+export function findCode(code: string): InviteCodeRow | undefined {
+  return db.prepare("SELECT * FROM invite_codes WHERE code = ?").get(code.trim().toUpperCase()) as any;
+}
+
+export type RedeemResult =
+  | { status: "ok"; deviceId: string; name: string }
+  | { status: "invalid" }
+  | { status: "taken" };
+
+/**
+ * Redeems a code for a brand-new device. A code already redeemed by a DIFFERENT device is
+ * "taken" - it can't be reused, which is what stops a personal code from being passed around.
+ * The client is expected to skip this entirely when a device already has a stored token; this
+ * only runs for a device that has never redeemed anything.
+ */
+export function redeemCode(codeInput: string, deviceId: string, name: string): RedeemResult {
+  const code = codeInput.trim().toUpperCase();
+  const row = findCode(code);
+  if (!row) return { status: "invalid" };
+  if (row.redeemed_device_id) return { status: "taken" };
+
+  const now = new Date().toISOString();
+  db.prepare(
+    "UPDATE invite_codes SET redeemed_device_id = ?, redeemed_name = ?, redeemed_at = ? WHERE code = ?"
+  ).run(deviceId, name, now, code);
+  db.prepare(
+    `INSERT INTO devices (device_id, name, invite_code, invite_slots_total, invite_slots_used, created_at, last_seen_at)
+     VALUES (?, ?, ?, ?, 0, ?, ?)`
+  ).run(deviceId, name, code, INVITE_SLOTS_PER_DEVICE, now, now);
+  return { status: "ok", deviceId, name };
+}
+
+export function touchDevice(deviceId: string): void {
+  db.prepare("UPDATE devices SET last_seen_at = ? WHERE device_id = ?").run(new Date().toISOString(), deviceId);
+}
+
+export function findDevice(deviceId: string) {
+  return db.prepare("SELECT * FROM devices WHERE device_id = ?").get(deviceId) as
+    | { device_id: string; name: string; invite_code: string; invite_slots_total: number; invite_slots_used: number }
+    | undefined;
+}
+
+export interface InviteStatus {
+  slotsTotal: number;
+  slotsUsed: number;
+  invites: { code: string; redeemedName: string | null; redeemedAt: string | null }[];
+}
+
+export function getInviteStatus(deviceId: string): InviteStatus | null {
+  const device = findDevice(deviceId);
+  if (!device) return null;
+  const invites = db
+    .prepare("SELECT code, redeemed_name, redeemed_at FROM invite_codes WHERE created_by_device_id = ? ORDER BY created_at ASC")
+    .all(deviceId) as { code: string; redeemed_name: string | null; redeemed_at: string | null }[];
+  return {
+    slotsTotal: device.invite_slots_total,
+    slotsUsed: device.invite_slots_used,
+    invites: invites.map((i) => ({ code: i.code, redeemedName: i.redeemed_name, redeemedAt: i.redeemed_at })),
+  };
+}
+
+export type GenerateInviteResult = { status: "ok"; code: string } | { status: "no_slots" } | { status: "unknown_device" };
+
+export function generateInviteCode(deviceId: string): GenerateInviteResult {
+  const device = findDevice(deviceId);
+  if (!device) return { status: "unknown_device" };
+  if (device.invite_slots_used >= device.invite_slots_total) return { status: "no_slots" };
+
+  let code = randomCode();
+  while (findCode(code)) code = randomCode();
+  const now = new Date().toISOString();
+  db.prepare(
+    "INSERT INTO invite_codes (code, label, kind, created_by_device_id, created_at) VALUES (?, ?, 'referral', ?, ?)"
+  ).run(code, `${device.name}'s invite`, deviceId, now);
+  db.prepare("UPDATE devices SET invite_slots_used = invite_slots_used + 1 WHERE device_id = ?").run(deviceId);
+  return { status: "ok", code };
+}
+
+export function logEvent(deviceId: string, eventType: string, detail?: string): void {
+  const now = new Date().toISOString();
+  try {
+    db.prepare("INSERT INTO usage_events (device_id, event_type, detail, created_at) VALUES (?, ?, ?, ?)").run(deviceId, eventType, detail ?? null, now);
+    db.prepare("UPDATE devices SET last_seen_at = ? WHERE device_id = ?").run(now, deviceId);
+  } catch {
+    // Analytics are best-effort - never let a logging failure break the feature that triggered it.
+  }
+}
+
+export interface AdminOverview {
+  totalDevices: number;
+  activeThisWeek: number;
+  searchesThisWeek: number;
+  devices: {
+    name: string;
+    invitedBy: string;
+    status: "active" | "inactive";
+    lastActive: string;
+  }[];
+  pendingCodes: { code: string; label: string; kind: "personal" | "referral" }[];
+}
+
+export function adminOverview(): AdminOverview {
+  const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+  const allDevices = db.prepare("SELECT * FROM devices ORDER BY created_at ASC").all() as {
+    device_id: string;
+    name: string;
+    invite_code: string;
+    last_seen_at: string;
+  }[];
+  const allCodes = db.prepare("SELECT * FROM invite_codes").all() as any as InviteCodeRow[];
+  const codeByValue = new Map(allCodes.map((c) => [c.code, c]));
+  const deviceNameById = new Map(allDevices.map((d) => [d.device_id, d.name]));
+
+  const totalDevices = allDevices.length;
+  const activeThisWeek = allDevices.filter((d) => d.last_seen_at >= weekAgo).length;
+  const searchesThisWeek = (
+    db.prepare("SELECT COUNT(*) as n FROM usage_events WHERE event_type = 'search' AND created_at >= ?").get(weekAgo) as { n: number }
+  ).n;
+
+  const devices = allDevices.map((d) => {
+    const code = codeByValue.get(d.invite_code);
+    const invitedBy = code?.kind === "referral" && code.created_by_device_id
+      ? deviceNameById.get(code.created_by_device_id) ?? "unknown"
+      : "you";
+    return {
+      name: d.name,
+      invitedBy,
+      status: (d.last_seen_at >= weekAgo ? "active" : "inactive") as "active" | "inactive",
+      lastActive: d.last_seen_at,
+    };
+  });
+
+  const pendingCodes = allCodes
+    .filter((c) => !c.redeemed_device_id)
+    .map((c) => ({ code: c.code, label: c.label, kind: c.kind }));
+
+  return { totalDevices, activeThisWeek, searchesThisWeek, devices, pendingCodes };
+}

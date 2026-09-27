@@ -8,6 +8,7 @@ import { growLibraryAround } from "./engine/discover";
 import { describeSource, findMatches, toCamelot, trackConfidence, type MatchPriority } from "./engine/match";
 import * as db from "./engine/db";
 import * as deezer from "./engine/deezer";
+import * as access from "./engine/access";
 import { artistsOverlap } from "./engine/normalize";
 import type { AnalyzedTrack } from "./engine/types";
 
@@ -101,6 +102,81 @@ async function startServer() {
     }
   });
 
+  // BETA ACCESS: invite codes, anonymous devices, and referral invites. See engine/access.ts.
+  app.post("/api/access/check-code", (req, res) => {
+    const code = typeof req.body?.code === "string" ? req.body.code : "";
+    const row = access.findCode(code);
+    if (!row) return res.json({ valid: false });
+    if (row.redeemed_device_id) return res.json({ valid: false, alreadyRedeemed: true });
+    res.json({ valid: true });
+  });
+
+  app.post("/api/access/redeem", (req, res) => {
+    const code = typeof req.body?.code === "string" ? req.body.code : "";
+    const deviceId = typeof req.body?.deviceId === "string" ? req.body.deviceId : "";
+    const name = typeof req.body?.name === "string" ? req.body.name.trim().slice(0, 40) : "";
+    if (!code || !deviceId || !name) {
+      return res.status(400).json({ error: "Code, device id, and name are required." });
+    }
+    const result = access.redeemCode(code, deviceId, name);
+    if (result.status === "invalid") return res.status(404).json({ error: "That invite code isn't valid." });
+    if (result.status === "taken") return res.status(409).json({ error: "That invite code has already been used." });
+    res.json({ deviceId: result.deviceId, name: result.name });
+  });
+
+  app.post("/api/access/ping", (req, res) => {
+    const deviceId = typeof req.body?.deviceId === "string" ? req.body.deviceId : "";
+    if (deviceId) access.touchDevice(deviceId);
+    res.json({ ok: true });
+  });
+
+  app.get("/api/access/invite-status", (req, res) => {
+    const deviceId = typeof req.query.deviceId === "string" ? req.query.deviceId : "";
+    const status = deviceId ? access.getInviteStatus(deviceId) : null;
+    if (!status) return res.status(404).json({ error: "Unknown device." });
+    res.json(status);
+  });
+
+  app.post("/api/access/generate-invite", (req, res) => {
+    const deviceId = typeof req.body?.deviceId === "string" ? req.body.deviceId : "";
+    const result = access.generateInviteCode(deviceId);
+    if (result.status === "unknown_device") return res.status(404).json({ error: "Unknown device." });
+    if (result.status === "no_slots") return res.status(409).json({ error: "No invites left." });
+    res.json({ code: result.code });
+  });
+
+  // ADMIN: a single shared password (env var), never the invite codes - kept fully separate so a
+  // beta tester's code can never see anyone else's data.
+  function requireAdmin(req: express.Request, res: express.Response): boolean {
+    const provided = req.header("x-admin-key");
+    const expected = process.env.ADMIN_PASSWORD;
+    if (!expected || provided !== expected) {
+      res.status(401).json({ error: "Unauthorized" });
+      return false;
+    }
+    return true;
+  }
+
+  app.post("/api/admin/login", (req, res) => {
+    const password = typeof req.body?.password === "string" ? req.body.password : "";
+    const expected = process.env.ADMIN_PASSWORD;
+    if (!expected || password !== expected) return res.status(401).json({ error: "Wrong password." });
+    res.json({ ok: true });
+  });
+
+  app.get("/api/admin/overview", (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    res.json(access.adminOverview());
+  });
+
+  app.post("/api/admin/create-code", (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    const label = typeof req.body?.label === "string" ? req.body.label.trim().slice(0, 60) : "";
+    if (!label) return res.status(400).json({ error: "A label (who this code is for) is required." });
+    const code = access.createPersonalCode(label);
+    res.json({ code });
+  });
+
   // SEARCH: analyze the seed (database first), grow the library around it, match against the library
   app.post("/api/search", async (req, res) => {
     try {
@@ -113,6 +189,8 @@ async function startServer() {
       const matchPriority: MatchPriority = ["balanced", "bpm", "energy", "vibe"].includes(req.body?.filters?.priority)
         ? req.body.filters.priority
         : "balanced";
+      const deviceId = typeof req.body?.deviceId === "string" ? req.body.deviceId : null;
+      if (deviceId) access.logEvent(deviceId, "search", query);
 
       console.log(`\n[SEARCH] "${query}"`);
       const outcome = await analyzeQuery(query);

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Compass, Bookmark } from 'lucide-react';
+import { Compass, Bookmark, UserPlus } from 'lucide-react';
 import { useSavedCount } from '../lib/collections';
 import { cn } from '../lib/utils';
 
@@ -8,9 +8,10 @@ export type MainView = 'search' | 'saved';
 interface ViewTabsProps {
   active: MainView;
   onChange: (view: MainView) => void;
+  onInvite?: () => void;
 }
 
-export const ViewTabs: React.FC<ViewTabsProps> = ({ active, onChange }) => {
+export const ViewTabs: React.FC<ViewTabsProps> = ({ active, onChange, onInvite }) => {
   const savedCount = useSavedCount();
 
   const tabClass = (isActive: boolean) =>
@@ -29,6 +30,17 @@ export const ViewTabs: React.FC<ViewTabsProps> = ({ active, onChange }) => {
         <Bookmark className="w-3.5 h-3.5" />
         Saved{savedCount > 0 ? ` (${savedCount})` : ''}
       </button>
+      {onInvite && (
+        <button
+          type="button"
+          onClick={onInvite}
+          className="ml-auto w-7 h-7 flex items-center justify-center rounded-[4px] border-[1.5px] border-transparent text-[#A8A8B8] hover:text-white hover:border-[#47106B] cursor-pointer"
+          aria-label="Invite a friend"
+          title="Invite a friend"
+        >
+          <UserPlus className="w-3.5 h-3.5" />
+        </button>
+      )}
     </div>
   );
 };

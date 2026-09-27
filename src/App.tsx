@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import axios from 'axios';
 import { Track, QueryAnalysis, SeedTrackData, TitleCandidate } from './types';
 import { audioEngine } from './lib/audioEngine';
@@ -12,8 +12,43 @@ import { ToastContainer, ToastMessage } from './components/Toast';
 import { InstallBanner } from './components/InstallBanner';
 import { ViewTabs, MainView } from './components/ViewTabs';
 import { SavedView } from './components/SavedView';
+import { AccessGate } from './components/AccessGate';
+import { Onboarding, hasSeenOnboarding } from './components/Onboarding';
+import { InvitePanel } from './components/InvitePanel';
+import { AdminDashboard } from './components/AdminDashboard';
+import { getStoredDevice, pingDevice, DeviceInfo } from './lib/access';
 
 export default function App() {
+  if (window.location.pathname === '/admin') {
+    return <AdminDashboard />;
+  }
+  return <AccessGatedApp />;
+}
+
+function AccessGatedApp() {
+  const [device, setDevice] = useState<DeviceInfo | null>(() => getStoredDevice());
+  const [showOnboarding, setShowOnboarding] = useState(false);
+
+  useEffect(() => {
+    if (device && !hasSeenOnboarding()) setShowOnboarding(true);
+  }, [device]);
+
+  if (!device) {
+    return <AccessGate onDone={setDevice} />;
+  }
+  if (showOnboarding) {
+    return <Onboarding onDone={() => setShowOnboarding(false)} />;
+  }
+  return <MainApp device={device} />;
+}
+
+function MainApp({ device }: { device: DeviceInfo }) {
+  const [isInvitePanelOpen, setIsInvitePanelOpen] = useState(false);
+
+  useEffect(() => {
+    pingDevice(device.deviceId);
+  }, [device.deviceId]);
+
   // Core Search & Match State - starts empty to show curated genre starting points
   const [vibe, setVibe] = useState('');
   const [isSearching, setIsSearching] = useState(false);
@@ -81,6 +116,7 @@ export default function App() {
     try {
       const res = await axios.post('/api/search', {
         vibe: query,
+        deviceId: device.deviceId,
         filters: {
           followers: followerFilter,
           sort: sortBy,
@@ -356,7 +392,7 @@ export default function App() {
         </header>
 
         {/* SEARCH RESULTS / SAVED TRACKS TAB SWITCH */}
-        <ViewTabs active={activeView} onChange={setActiveView} />
+        <ViewTabs active={activeView} onChange={setActiveView} onInvite={() => setIsInvitePanelOpen(true)} />
 
         {/* Filters only appear once there's something to filter - kept off the empty start screen */}
         {/* Hidden during the disambiguation picker - nothing there is analyzed yet, so filters have nothing to act on */}
@@ -449,6 +485,10 @@ export default function App() {
           onSelectPhase={(phase) => handleSelectPhase(phase)}
           saveId={currentTrack?.id === 'seed-track-reference' ? seedTrack?.id : undefined}
         />
+
+        {isInvitePanelOpen && (
+          <InvitePanel deviceId={device.deviceId} onClose={() => setIsInvitePanelOpen(false)} />
+        )}
       </div>
     </div>
   );
