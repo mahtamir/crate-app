@@ -14,6 +14,7 @@ interface CodeRow {
   status: 'not_started' | 'active' | 'inactive';
   lastActive: string | null;
   createdAt: string;
+  pass: string | null;
 }
 
 interface Overview {
@@ -259,6 +260,12 @@ export const AdminDashboard: React.FC = () => {
                   <div className="flex items-center justify-between gap-2 text-[10.5px] text-[#A8A8B8]">
                     <div className="min-w-0 flex items-center gap-2">
                       <span className="font-mono text-[#c99ee8] truncate">{r.code}</span>
+                      {r.pass && (
+                        <>
+                          <span>·</span>
+                          <span className="font-mono text-[#2ebd54] truncate" title="Their beta pass">pass {r.pass}</span>
+                        </>
+                      )}
                       <span>·</span>
                       <span className="truncate">by {r.invitedBy}</span>
                       <span>·</span>
@@ -313,7 +320,10 @@ export const AdminDashboard: React.FC = () => {
                       <tr className={i !== overview.rows.length - 1 || copyFailedCode === r.code ? 'border-b border-[#47106B]/20' : ''}>
                         <td className="px-4 py-2.5">
                           <span className={`font-bold ${r.status === 'not_started' ? 'text-[#A8A8B8]' : 'text-white'}`}>{r.label}</span>
-                          <div className="text-[10.5px] font-mono text-[#c99ee8] truncate mt-0.5">{r.code}</div>
+                          <div className="text-[10.5px] font-mono text-[#c99ee8] truncate mt-0.5">
+                            {r.code}
+                            {r.pass && <span className="text-[#2ebd54]" title="Their beta pass"> · pass {r.pass}</span>}
+                          </div>
                         </td>
                         <td className="px-4 py-2.5 text-[#c99ee8]">{r.invitedBy}</td>
                         <td className="px-4 py-2.5">

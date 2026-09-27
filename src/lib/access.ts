@@ -59,6 +59,24 @@ export async function redeemInviteCode(code: string, name: string): Promise<Devi
   return device;
 }
 
+/** Sets the short numeric pass this tester will use to get back in on any other browser. */
+export async function setDevicePass(deviceId: string, pass: string): Promise<void> {
+  await axios.post('/api/access/set-pass', { deviceId, pass });
+}
+
+/** Signs back in from a pass alone - the whole point being that it's short enough to remember. */
+export async function loginWithPass(pass: string): Promise<DeviceInfo> {
+  const res = await axios.post('/api/access/login-pass', { pass });
+  const device: DeviceInfo = { deviceId: res.data.deviceId, name: res.data.name };
+  storeDevice(device);
+  return device;
+}
+
+export async function fetchMyPass(deviceId: string): Promise<string | null> {
+  const res = await axios.get('/api/access/my-pass', { params: { deviceId } });
+  return res.data.pass ?? null;
+}
+
 export function pingDevice(deviceId: string): void {
   axios.post('/api/access/ping', { deviceId }).catch(() => {});
 }

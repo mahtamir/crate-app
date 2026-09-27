@@ -39,6 +39,15 @@ db.exec(`
   );
 `);
 
+// Added after the first testers were already in, so it's an ALTER rather than part of the table:
+// their rows keep working with no pass until they set one. The unique index is partial so any
+// number of devices can sit at NULL while every pass that does exist identifies exactly one.
+const deviceColumns = db.prepare("PRAGMA table_info(devices)").all() as { name: string }[];
+if (!deviceColumns.some((c) => c.name === "pass")) {
+  db.exec("ALTER TABLE devices ADD COLUMN pass TEXT");
+}
+db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_devices_pass ON devices(pass) WHERE pass IS NOT NULL");
+
 const INVITE_SLOTS_PER_DEVICE = 2;
 
 function randomDigits(n: number): string {
@@ -131,6 +140,50 @@ export function redeemCode(codeInput: string, deviceId: string, name: string): R
      VALUES (?, ?, ?, ?, 0, ?, ?)`
   ).run(deviceId, name, code, INVITE_SLOTS_PER_DEVICE, now, now);
   return { status: "ok", deviceId, name, returning: false };
+}
+
+export type SetPassResult = "ok" | "taken" | "invalid" | "unknown_device";
+
+/** A pass that is all one digit, or a run straight up or down, is the first thing anyone guesses. */
+function isTooObvious(pass: string): boolean {
+  if (new Set(pass).size === 1) return true;
+  const digits = [...pass].map(Number);
+  const runsBy = (step: number) => digits.every((d, i) => i === 0 || d === digits[i - 1] + step);
+  return runsBy(1) || runsBy(-1);
+}
+
+/**
+ * Sets the short numeric pass a tester uses to get back in on another browser, in place of
+ * retyping their invite code. It has to be unique across testers because the pass alone is what
+ * identifies them - two people sharing one would land in the same account.
+ */
+export function setDevicePass(deviceId: string, passInput: string): SetPassResult {
+  const pass = passInput.trim();
+  if (!/^\d{4,6}$/.test(pass) || isTooObvious(pass)) return "invalid";
+  if (!findDevice(deviceId)) return "unknown_device";
+
+  const owner = db.prepare("SELECT device_id FROM devices WHERE pass = ?").get(pass) as
+    | { device_id: string }
+    | undefined;
+  if (owner && owner.device_id !== deviceId) return "taken";
+
+  db.prepare("UPDATE devices SET pass = ? WHERE device_id = ?").run(pass, deviceId);
+  return "ok";
+}
+
+export function findDeviceByPass(passInput: string): { device_id: string; name: string } | undefined {
+  const pass = passInput.trim();
+  if (!/^\d{4,6}$/.test(pass)) return undefined;
+  return db.prepare("SELECT device_id, name FROM devices WHERE pass = ?").get(pass) as
+    | { device_id: string; name: string }
+    | undefined;
+}
+
+export function getDevicePass(deviceId: string): string | null {
+  const row = db.prepare("SELECT pass FROM devices WHERE device_id = ?").get(deviceId) as
+    | { pass: string | null }
+    | undefined;
+  return row?.pass ?? null;
 }
 
 export function touchDevice(deviceId: string): void {
@@ -236,6 +289,7 @@ export interface AdminCodeRow {
   status: "not_started" | "active" | "inactive";
   lastActive: string | null;
   createdAt: string;
+  pass: string | null;
 }
 
 export interface AdminOverview {
@@ -256,6 +310,7 @@ export function adminOverview(): AdminOverview {
     name: string;
     invite_code: string;
     last_seen_at: string;
+    pass: string | null;
   }[];
   const allCodes = db.prepare("SELECT * FROM invite_codes ORDER BY created_at DESC").all() as any as InviteCodeRow[];
   const deviceById = new Map(allDevices.map((d) => [d.device_id, d]));
@@ -282,6 +337,7 @@ export function adminOverview(): AdminOverview {
         status: (lastActive && lastActive >= weekAgo ? "active" : "inactive") as "active" | "inactive",
         lastActive,
         createdAt: c.created_at,
+        pass: device?.pass ?? null,
       };
     }
     return {
@@ -292,6 +348,7 @@ export function adminOverview(): AdminOverview {
       status: "not_started",
       lastActive: null,
       createdAt: c.created_at,
+      pass: null,
     };
   });
 

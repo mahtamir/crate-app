@@ -125,6 +125,52 @@ async function startServer() {
     res.json({ deviceId: result.deviceId, name: result.name, returning: result.returning });
   });
 
+  // A 4-6 digit pass is short enough to guess by hand if given unlimited tries, so entering one is
+  // capped per address. In-memory is enough here: a restart clearing it is not worth a table.
+  const passAttempts = new Map<string, { count: number; firstAt: number }>();
+  const ATTEMPT_WINDOW_MS = 10 * 60 * 1000;
+  const MAX_ATTEMPTS = 12;
+
+  const tooManyAttempts = (ip: string): boolean => {
+    const now = Date.now();
+    const seen = passAttempts.get(ip);
+    if (!seen || now - seen.firstAt > ATTEMPT_WINDOW_MS) {
+      passAttempts.set(ip, { count: 1, firstAt: now });
+      return false;
+    }
+    seen.count += 1;
+    return seen.count > MAX_ATTEMPTS;
+  };
+
+  app.post("/api/access/set-pass", (req, res) => {
+    const deviceId = typeof req.body?.deviceId === "string" ? req.body.deviceId : "";
+    const pass = typeof req.body?.pass === "string" ? req.body.pass : "";
+    const result = access.setDevicePass(deviceId, pass);
+    if (result === "invalid") {
+      return res.status(400).json({ error: "Pick 4-6 digits that aren't all the same or in a row." });
+    }
+    if (result === "taken") return res.status(409).json({ error: "Someone already uses that one. Try another." });
+    if (result === "unknown_device") return res.status(404).json({ error: "Unknown device." });
+    res.json({ ok: true });
+  });
+
+  app.post("/api/access/login-pass", (req, res) => {
+    const pass = typeof req.body?.pass === "string" ? req.body.pass : "";
+    if (tooManyAttempts(req.ip || "unknown")) {
+      return res.status(429).json({ error: "Too many tries. Wait a few minutes and try again." });
+    }
+    const device = access.findDeviceByPass(pass);
+    if (!device) return res.status(404).json({ error: "That pass doesn't match anyone. Check it, or use your invite link." });
+    access.touchDevice(device.device_id);
+    res.json({ deviceId: device.device_id, name: device.name });
+  });
+
+  app.get("/api/access/my-pass", (req, res) => {
+    const deviceId = typeof req.query.deviceId === "string" ? req.query.deviceId : "";
+    if (!deviceId) return res.status(400).json({ error: "Device id required." });
+    res.json({ pass: access.getDevicePass(deviceId) });
+  });
+
   app.post("/api/access/ping", (req, res) => {
     const deviceId = typeof req.body?.deviceId === "string" ? req.body.deviceId : "";
     if (deviceId) access.touchDevice(deviceId);

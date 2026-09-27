@@ -13,10 +13,11 @@ import { InstallBanner } from './components/InstallBanner';
 import { ViewTabs, MainView } from './components/ViewTabs';
 import { SavedView } from './components/SavedView';
 import { AccessGate } from './components/AccessGate';
+import { SetPassScreen } from './components/SetPassScreen';
 import { Onboarding, hasSeenOnboarding } from './components/Onboarding';
 import { InvitePanel } from './components/InvitePanel';
 import { AdminDashboard } from './components/AdminDashboard';
-import { getStoredDevice, pingDevice, DeviceInfo } from './lib/access';
+import { getStoredDevice, pingDevice, fetchMyPass, DeviceInfo } from './lib/access';
 import { seedTrackToTrack } from './lib/trackDisplay';
 
 export default function App() {
@@ -29,9 +30,22 @@ export default function App() {
 function AccessGatedApp() {
   const [device, setDevice] = useState<DeviceInfo | null>(() => getStoredDevice());
   const [showOnboarding, setShowOnboarding] = useState(false);
+  // null while unknown - the app waits rather than flashing the pass screen at someone who has one.
+  const [needsPass, setNeedsPass] = useState<boolean | null>(null);
 
   useEffect(() => {
     if (device && !hasSeenOnboarding()) setShowOnboarding(true);
+  }, [device]);
+
+  // Everyone without a pass is asked for one on their next visit, which is also how the testers
+  // who joined before passes existed get theirs. A failed lookup never blocks the app.
+  useEffect(() => {
+    if (!device) return;
+    let cancelled = false;
+    fetchMyPass(device.deviceId)
+      .then((pass) => { if (!cancelled) setNeedsPass(!pass); })
+      .catch(() => { if (!cancelled) setNeedsPass(false); });
+    return () => { cancelled = true; };
   }, [device]);
 
   // Once a /invite/CODE link has been read (by AccessGate, or ignored because this device is
@@ -44,6 +58,9 @@ function AccessGatedApp() {
 
   if (!device) {
     return <AccessGate onDone={setDevice} />;
+  }
+  if (needsPass) {
+    return <SetPassScreen device={device} onDone={() => setNeedsPass(false)} />;
   }
   if (showOnboarding) {
     return <Onboarding onDone={() => setShowOnboarding(false)} />;

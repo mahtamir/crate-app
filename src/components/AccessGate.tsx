@@ -1,18 +1,17 @@
 import React, { useState } from 'react';
 import { Loader2, ArrowRight } from 'lucide-react';
-import { checkInviteCode, redeemInviteCode, inviteCodeFromUrl, DeviceInfo } from '../lib/access';
+import { checkInviteCode, redeemInviteCode, loginWithPass, inviteCodeFromUrl, DeviceInfo } from '../lib/access';
 import { CrateLogo } from './CrateLogo';
 import { OpenInBrowserNotice } from './OpenInBrowserNotice';
+import { AccessWaveform } from './AccessWaveform';
 
 interface AccessGateProps {
   onDone: (device: DeviceInfo) => void;
 }
 
-// Decorative only - echoes the waveform bars used throughout the rest of the app.
-const WAVEFORM_HEIGHTS = [8, 14, 20, 12, 26, 17, 11, 22, 16, 9, 19, 24, 13, 17, 8, 14, 20, 11, 16, 9];
-
 export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
-  const [step, setStep] = useState<'code' | 'name'>('code');
+  const [step, setStep] = useState<'code' | 'name' | 'pass'>('code');
+  const [pass, setPass] = useState('');
   const [code, setCode] = useState(inviteCodeFromUrl() ?? '');
   const [name, setName] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -40,6 +39,20 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
       }
     } catch {
       setError("Couldn't reach the server. Try again in a moment.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handlePassLogin = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (pass.length < 4) return;
+    setIsSubmitting(true);
+    setError(null);
+    try {
+      onDone(await loginWithPass(pass));
+    } catch (err: any) {
+      setError(err.response?.data?.error || "Couldn't check that pass. Try again in a moment.");
     } finally {
       setIsSubmitting(false);
     }
@@ -90,16 +103,7 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
                 No algorithm pushing the same overplayed tracks. Real sound matching — tempo, key, energy — so the deep cuts find <span className="text-white font-semibold">you</span> first.
               </p>
 
-              {/* Decorative waveform, echoing the app's own audio preview bars */}
-              <div className="flex items-end justify-center gap-[3px] h-7">
-                {WAVEFORM_HEIGHTS.map((h, i) => (
-                  <div
-                    key={i}
-                    style={{ height: `${h}px`, background: i % 2 === 0 ? '#7424A9' : '#2ebd54' }}
-                    className="w-[3px] rounded-[1px] opacity-85"
-                  />
-                ))}
-              </div>
+              <AccessWaveform />
 
               <div className="h-px bg-[#47106B]/40 max-w-[300px] w-full mx-auto" />
 
@@ -126,6 +130,65 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
                   )}
                 </button>
               </form>
+
+              <button
+                type="button"
+                onClick={() => { setStep('pass'); setError(null); }}
+                className="text-[11.5px] text-[#A8A8B8] hover:text-white underline decoration-dotted self-center"
+              >
+                Already in the beta? Use your pass
+              </button>
+            </>
+          ) : step === 'pass' ? (
+            <>
+              <div className="self-center px-3 py-1.5 rounded-[3px] bg-[#7424A9] border border-[#9b39df] text-white text-[10px] font-black uppercase tracking-[3px]">
+                Welcome Back
+              </div>
+              <h1 className="text-center text-[26px] font-black uppercase tracking-tight leading-[1.15]">
+                Enter Your<br />Beta Pass
+              </h1>
+              <p className="text-center text-[13px] leading-relaxed text-[#A8A8B8] max-w-[300px] mx-auto">
+                The 4–6 digits you picked when you joined. Gets you back into your crate on this device.
+              </p>
+
+              <AccessWaveform />
+
+              <div className="h-px bg-[#47106B]/40 max-w-[300px] w-full mx-auto" />
+
+              <form onSubmit={handlePassLogin} className="flex flex-col items-center gap-3">
+                <span className="text-[10px] font-black uppercase tracking-[3px] text-[#A8A8B8]">Your Beta Pass</span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  autoComplete="off"
+                  value={pass}
+                  onChange={(e) => setPass(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="0000"
+                  autoFocus
+                  className="w-full h-[58px] bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] px-3.5 text-white text-center text-[24px] font-bold tracking-[8px] placeholder-[#A8A8B8]/30 focus:outline-none focus:border-[#7424A9] font-sans"
+                />
+                <button
+                  type="submit"
+                  disabled={isSubmitting || pass.length < 4}
+                  className="w-full h-[52px] bg-[#1F6131] border-[1.5px] border-[#2ebd54] rounded-[4px] text-white text-[13px] font-extrabold uppercase tracking-[2px] disabled:opacity-50 flex items-center justify-center gap-2 mt-1"
+                >
+                  {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : (
+                    <>
+                      <span>Enter Crate</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </>
+                  )}
+                </button>
+              </form>
+
+              <button
+                type="button"
+                onClick={() => { setStep('code'); setError(null); }}
+                className="text-[11.5px] text-[#A8A8B8] hover:text-white underline decoration-dotted self-center"
+              >
+                Use an invite code instead
+              </button>
             </>
           ) : (
             <>
@@ -171,7 +234,9 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
         <p className="relative z-10 text-[11px] text-center text-[#A8A8B8]/70 leading-relaxed mt-4">
           {step === 'code'
             ? "Private beta · invite-only · one tester per code"
-            : "This only happens once on this device."}
+            : step === 'pass'
+              ? "Forgot it? Ask whoever invited you to look it up."
+              : "This only happens once on this device."}
         </p>
       </div>
     </div>
