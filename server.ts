@@ -194,7 +194,7 @@ async function startServer() {
       }
       const sortBy = req.body?.filters?.sort || "match";
       const followerFilter = (req.body?.filters?.followers || "any").toLowerCase();
-      const matchPriority: MatchPriority = ["balanced", "bpm", "energy", "vibe"].includes(req.body?.filters?.priority)
+      const matchPriority: MatchPriority = ["balanced", "bpm", "energy", "vibe", "danceability"].includes(req.body?.filters?.priority)
         ? req.body.filters.priority
         : "balanced";
       const deviceId = typeof req.body?.deviceId === "string" ? req.body.deviceId : null;

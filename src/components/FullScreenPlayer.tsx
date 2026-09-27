@@ -164,14 +164,8 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
         onPointerMove={(e) => isDragging && handleDragMove(e.clientY)}
         onPointerUp={handleDragEnd}
       >
-        <div className="text-left">
-          <span className="text-[10px] font-sans font-bold uppercase tracking-widest text-[#A8A8B8]">
-            Now Previewing
-          </span>
-        </div>
-
         <div
-          className="flex items-center gap-2"
+          className="text-left"
           onTouchStart={(e) => e.stopPropagation()}
           onPointerDown={(e) => e.stopPropagation()}
         >
@@ -179,13 +173,21 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
             <button
               type="button"
               onClick={() => onFindMatches(track)}
-              className="w-11 h-11 flex items-center justify-center rounded-[4px] border-[1.5px] border-[#1F6131]/60 bg-[#1F6131]/10 text-[#2ebd54] hover:bg-[#1F6131] hover:text-white transition-colors"
-              aria-label="Find matches for this track"
-              title="Find matches for this track"
+              className="flex items-center gap-1.5 px-2 py-1 rounded-[2px] bg-[#7424A9] text-white text-[9px] font-sans font-black uppercase tracking-widest border border-[#9b39df] hover:bg-[#9b39df] transition-colors"
+              aria-label="Search for matches based on this track"
+              title="Search for matches based on this track"
             >
-              <Search className="w-4 h-4" />
+              <Search className="w-3 h-3" />
+              <span>Search For Matches</span>
             </button>
           )}
+        </div>
+
+        <div
+          className="flex items-center gap-2"
+          onTouchStart={(e) => e.stopPropagation()}
+          onPointerDown={(e) => e.stopPropagation()}
+        >
           <BookmarkButton item={saveItem} size="md" />
           <a
             href={visitUrl}

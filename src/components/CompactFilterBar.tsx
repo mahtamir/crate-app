@@ -3,7 +3,7 @@ import { ChevronDown, ArrowUpDown } from 'lucide-react';
 
 export type FollowerFilterOption = 'any' | 'underground' | 'emerging';
 export type SortOption = 'match' | 'bpm-asc' | 'bpm-desc';
-export type MatchPriorityOption = 'balanced' | 'bpm' | 'energy' | 'vibe';
+export type MatchPriorityOption = 'balanced' | 'bpm' | 'energy' | 'vibe' | 'danceability';
 
 interface CompactFilterBarProps {
   followerFilter: FollowerFilterOption;
@@ -70,6 +70,7 @@ export const CompactFilterBar: React.FC<CompactFilterBarProps> = ({
           <option value="bpm">Match: BPM Focus</option>
           <option value="energy">Match: Energy Focus</option>
           <option value="vibe">Match: Vibe Focus</option>
+          <option value="danceability">Match: Danceability Focus</option>
         </select>
         <ChevronDown className="w-3.5 h-3.5 text-[#A8A8B8] absolute right-1.5 top-1/2 -translate-y-1/2 pointer-events-none" />
       </div>

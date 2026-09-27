@@ -2,7 +2,6 @@ import React from 'react';
 import { Disc, Activity, Play, Pause, ExternalLink, Loader2 } from 'lucide-react';
 import { SeedTrackData, Track } from '../types';
 import { cn } from '../lib/utils';
-import { Score } from './ScoreBadges';
 
 interface SeedTrackHeaderProps {
   seedTrack: SeedTrackData;
@@ -136,11 +135,6 @@ export const SeedTrackHeader: React.FC<SeedTrackHeaderProps> = ({
                 <ExternalLink className="w-2.5 h-2.5" />
               </a>
             )}
-          </div>
-
-          {/* Best match score found for this search */}
-          <div className="flex items-center gap-1.5 mt-1.5">
-            <Score label="Best match" value={seedTrack.best_match_score} title="Match score of the closest track in the library" />
           </div>
         </div>
       </div>

@@ -8,7 +8,7 @@ import type { AnalyzedTrack } from "./types";
 const BPM_WINDOW = 8;           // ±8 BPM (incl. half/double time) is mixable with pitch adjustment
 const MAX_PER_ARTIST = 3;
 
-export type MatchPriority = "balanced" | "bpm" | "energy" | "vibe";
+export type MatchPriority = "balanced" | "bpm" | "energy" | "vibe" | "danceability";
 
 // Same measured dimensions every time - only how much each one counts toward the score changes.
 const WEIGHT_PRESETS: Record<MatchPriority, { bpm: number; key: number; energy: number; danceability: number }> = {
@@ -16,6 +16,7 @@ const WEIGHT_PRESETS: Record<MatchPriority, { bpm: number; key: number; energy: 
   bpm: { bpm: 0.7, key: 0.15, energy: 0.1, danceability: 0.05 },
   energy: { bpm: 0.2, key: 0.15, energy: 0.5, danceability: 0.15 },
   vibe: { bpm: 0.15, key: 0.15, energy: 0.35, danceability: 0.35 },
+  danceability: { bpm: 0.15, key: 0.15, energy: 0.2, danceability: 0.5 },
 };
 
 /** Camelot wheel code, e.g. pitch 11 + major -> "1B". Null when the key wasn't measured. */
