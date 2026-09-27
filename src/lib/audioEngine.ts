@@ -32,6 +32,19 @@ export interface SmartAuditionOptions {
   onError?: (errorMsg: string) => void;
 }
 
+interface ContinuousPlaybackState {
+  buffer: AudioBuffer;
+  duration: number;
+  offsetSeconds: number;
+  isPaused: boolean;
+  // Identifies whichever source is "live" right now, so a stale 'onended' from a source that was
+  // replaced by a seek/pause (rather than actually reaching the end) can tell it's obsolete.
+  activeSourceToken: object | null;
+  onProgress?: (progress: number, currentTime: number, duration: number) => void;
+  onEnded?: () => void;
+  onError?: (errorMsg: string) => void;
+}
+
 export interface TrackAudioAnalysis {
   duration: number;
   waveformPeaks: number[];
@@ -69,6 +82,7 @@ class AudioEngine {
   private isPlayingAudition = false;
 
   private activeHtmlAudio: HTMLAudioElement | null = null;
+  private continuousState: ContinuousPlaybackState | null = null;
 
   // Mobile browsers suspend the AudioContext when the app is backgrounded (e.g. switching to
   // Spotify and back) - whatever was scheduled before that is no longer trustworthy to resume
@@ -257,6 +271,7 @@ class AudioEngine {
     this.isPlayingBlend = false;
     this.isPlayingAudition = false;
     this.activeOnInterrupt = null;
+    this.continuousState = null;
   }
 
   public getIsPlayingBlend(): boolean {
@@ -741,6 +756,105 @@ class AudioEngine {
   /**
    * Plays a track continuously from start to end without segment skips (for the searched reference track)
    */
+  /**
+   * Starts (or restarts, after a seek/resume) the WebAudio source for the current continuous
+   * playback at `offsetSeconds` into the buffer. Web Audio has no native seek - the only way to
+   * change position is to stop the old source and start a new one at the desired offset - so this
+   * is the one place that actually creates a source, reused by play/seek/resume alike.
+   */
+  private startContinuousSource(offsetSeconds: number): void {
+    const state = this.continuousState;
+    if (!state) return;
+    const ctx = this.getContext();
+
+    if (this.animFrameId !== null) {
+      cancelAnimationFrame(this.animFrameId);
+      this.animFrameId = null;
+    }
+    this.activeSources.forEach((s) => { try { s.stop(); } catch {} try { s.disconnect(); } catch {} });
+    this.activeGainNodes.forEach((g) => { try { g.disconnect(); } catch {} });
+
+    const source = ctx.createBufferSource();
+    source.buffer = state.buffer;
+    const gain = ctx.createGain();
+    source.connect(gain);
+    gain.connect(ctx.destination);
+    this.activeSources = [source];
+    this.activeGainNodes = [gain];
+
+    const now = ctx.currentTime;
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(1, now + 0.08);
+    source.start(now, offsetSeconds);
+
+    state.offsetSeconds = offsetSeconds;
+    state.isPaused = false;
+    const startPerf = performance.now();
+    // A source we deliberately replace (seek/pause) also fires 'onended' - this token lets that
+    // stale event tell it's no longer the active one and skip reporting a real "track ended".
+    const sourceToken = {};
+    state.activeSourceToken = sourceToken;
+
+    const updateProg = () => {
+      if (state.activeSourceToken !== sourceToken) return;
+      const elapsed = (performance.now() - startPerf) / 1000;
+      const currentTime = Math.min(state.duration, offsetSeconds + elapsed);
+      const progress = Math.min(1, currentTime / state.duration);
+      state.onProgress?.(progress, currentTime, state.duration);
+      if (currentTime < state.duration && this.isPlayingAudition) {
+        this.animFrameId = requestAnimationFrame(updateProg);
+      }
+    };
+    this.animFrameId = requestAnimationFrame(updateProg);
+
+    source.onended = () => {
+      if (state.activeSourceToken === sourceToken && this.isPlayingAudition) {
+        this.stop();
+        state.onEnded?.();
+      }
+    };
+  }
+
+  /** Jumps continuous playback to `ratio` (0-1) of the track - works whether playing or paused. */
+  public seekContinuous(ratio: number): void {
+    const state = this.continuousState;
+    if (!state) return;
+    const target = Math.max(0, Math.min(1, ratio)) * state.duration;
+    if (state.isPaused) {
+      state.offsetSeconds = target;
+      state.onProgress?.(target / state.duration, target, state.duration);
+    } else {
+      this.startContinuousSource(target);
+    }
+  }
+
+  public pauseContinuousTrack(): void {
+    const state = this.continuousState;
+    if (!state || state.isPaused) return;
+    // Freeze at whatever position it had reached, then stop the source without tearing down the
+    // whole engine (this.stop() would also clear continuousState and the UI's playback state).
+    state.isPaused = true;
+    state.activeSourceToken = null;
+    if (this.animFrameId !== null) {
+      cancelAnimationFrame(this.animFrameId);
+      this.animFrameId = null;
+    }
+    this.activeSources.forEach((s) => { try { s.stop(); } catch {} try { s.disconnect(); } catch {} });
+    this.activeGainNodes.forEach((g) => { try { g.disconnect(); } catch {} });
+    this.activeSources = [];
+    this.activeGainNodes = [];
+  }
+
+  public resumeContinuousTrack(): void {
+    const state = this.continuousState;
+    if (!state || !state.isPaused) return;
+    this.startContinuousSource(state.offsetSeconds);
+  }
+
+  public isContinuousPaused(): boolean {
+    return this.continuousState?.isPaused ?? false;
+  }
+
   public async playContinuousTrack(
     url: string | null,
     options: {
@@ -760,7 +874,7 @@ class AudioEngine {
     this.stop();
     // Unlock iOS Safari's audio output synchronously within this tap, before the async fetch/decode
     // below - resuming the context after that delay can leave playback silent with no error.
-    const ctx = this.getContext();
+    this.getContext();
 
     try {
       this.beginExplicitPlay();
@@ -773,45 +887,17 @@ class AudioEngine {
       this.isPlayingAudition = true;
       this.activeOnInterrupt = () => onError?.("Playback stopped after leaving the app - tap play to resume.");
 
-      const source = ctx.createBufferSource();
-      source.buffer = buffer;
-
-      const gain = ctx.createGain();
-      source.connect(gain);
-      gain.connect(ctx.destination);
-
-      this.activeSources = [source];
-      this.activeGainNodes = [gain];
-
-      const now = ctx.currentTime;
-      const duration = buffer.duration;
-
-      gain.gain.setValueAtTime(0, now);
-      gain.gain.linearRampToValueAtTime(1, now + 0.08);
-
-      source.start(now, 0);
-
-      const startPerf = performance.now();
-      const updateProg = () => {
-        const elapsed = (performance.now() - startPerf) / 1000;
-        const progress = Math.min(1, elapsed / duration);
-
-        onProgress?.(progress, elapsed, duration);
-
-        if (elapsed < duration && this.isPlayingAudition) {
-          this.animFrameId = requestAnimationFrame(updateProg);
-        }
+      this.continuousState = {
+        buffer,
+        duration: buffer.duration,
+        offsetSeconds: 0,
+        isPaused: false,
+        activeSourceToken: null,
+        onProgress,
+        onEnded,
+        onError,
       };
-
-      this.animFrameId = requestAnimationFrame(updateProg);
-
-      source.onended = () => {
-        if (this.isPlayingAudition) {
-          this.stop();
-          onEnded?.();
-        }
-      };
-
+      this.startContinuousSource(0);
     } catch (err: any) {
       console.warn("WebAudio playback failed, falling back to HTML5 audio:", err);
       try {

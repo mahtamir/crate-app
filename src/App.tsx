@@ -40,6 +40,10 @@ export default function App() {
   const [loadingTrackId, setLoadingTrackId] = useState<string | null>(null);
   const [auditionPhase, setAuditionPhase] = useState<'intro' | 'drop' | 'outro' | null>(null);
   const [auditionProgress, setAuditionProgress] = useState<number>(0);
+  const [auditionMode, setAuditionMode] = useState<'segments' | 'continuous' | null>(null);
+  // Only meaningful for 'continuous' playback - segmented (intro/drop/outro) playback has no real
+  // pause, tapping it again just stops.
+  const [isPaused, setIsPaused] = useState(false);
   const [isFullScreenPlayerOpen, setIsFullScreenPlayerOpen] = useState<boolean>(false);
 
   // Notifications
@@ -145,11 +149,27 @@ export default function App() {
   // someone expands into the full song-detail view to actually hear the whole thing.
   const toggleAudition = useCallback(async (track: Track, mode: 'segments' | 'continuous' = 'segments') => {
     if (playingTrackId === track.id) {
+      // Continuous playback has a real pause/resume (position is preserved); segmented playback
+      // doesn't, so tapping it again just stops. Whether it's actually playing continuous or
+      // segmented right now is whatever auditionMode already is - the caller's own `mode` default
+      // doesn't matter once something is already playing.
+      if (auditionMode === 'continuous') {
+        if (isPaused) {
+          audioEngine.resumeContinuousTrack();
+          setIsPaused(false);
+        } else {
+          audioEngine.pauseContinuousTrack();
+          setIsPaused(true);
+        }
+        return;
+      }
       audioEngine.stop();
       setPlayingTrackId(null);
       setLoadingTrackId(null);
       setAuditionPhase(null);
+      setAuditionMode(null);
       setAuditionProgress(0);
+      setIsPaused(false);
       return;
     }
 
@@ -162,13 +182,17 @@ export default function App() {
     setPlayingTrackId(track.id);
     setLoadingTrackId(track.id);
     setAuditionPhase(mode === 'continuous' ? null : 'intro');
+    setAuditionMode(mode);
     setAuditionProgress(0);
+    setIsPaused(false);
 
     const resetPlaybackState = () => {
       setPlayingTrackId(null);
       setLoadingTrackId(null);
       setAuditionPhase(null);
+      setAuditionMode(null);
       setAuditionProgress(0);
+      setIsPaused(false);
     };
 
     try {
@@ -206,7 +230,15 @@ export default function App() {
       resetPlaybackState();
       addToast("Failed to stream audio preview.", "error");
     }
-  }, [playingTrackId, addToast]);
+  }, [playingTrackId, auditionMode, isPaused, addToast]);
+
+  // Drags/taps the waveform to a new position - only meaningful during continuous playback (a
+  // zoomed intro/drop/outro segment isn't seekable, since its whole point is a fixed short clip).
+  const handleSeek = useCallback((ratio: number) => {
+    if (auditionMode === 'continuous') {
+      audioEngine.seekContinuous(ratio);
+    }
+  }, [auditionMode]);
 
   // Audio Playback: Reference Seed Track Audition - always the full continuous preview, since
   // there's no separate list card for it to offer a quick segment preview from.
@@ -249,6 +281,16 @@ export default function App() {
     setPlayingTrackId(track.id);
     setLoadingTrackId(track.id);
     setAuditionPhase(phase);
+    setAuditionMode('segments');
+    setIsPaused(false);
+
+    const resetPlaybackState = () => {
+      setPlayingTrackId(null);
+      setLoadingTrackId(null);
+      setAuditionPhase(null);
+      setAuditionMode(null);
+      setAuditionProgress(0);
+    };
 
     try {
       await audioEngine.playSegment(track.previewUrl, phase, {
@@ -258,26 +300,15 @@ export default function App() {
           // here is relative to that section's own clip, not the full track.
           setAuditionProgress(progress);
         },
-        onEnded: () => {
-          setPlayingTrackId(null);
-          setLoadingTrackId(null);
-          setAuditionPhase(null);
-          setAuditionProgress(0);
-        },
+        onEnded: resetPlaybackState,
         onError: (errMsg) => {
-          setPlayingTrackId(null);
-          setLoadingTrackId(null);
-          setAuditionPhase(null);
-          setAuditionProgress(0);
+          resetPlaybackState();
           addToast(errMsg || "Segment preview failed.", "error");
         }
       });
     } catch (err: any) {
       console.error("Segment audition playback error:", err);
-      setPlayingTrackId(null);
-      setLoadingTrackId(null);
-      setAuditionPhase(null);
-      setAuditionProgress(0);
+      resetPlaybackState();
       addToast("Failed to preview segment.", "error");
     }
   }, [currentTrack, addToast]);
@@ -369,7 +400,7 @@ export default function App() {
         {currentTrack && (
           <MiniPlayer
             track={currentTrack}
-            isPlaying={playingTrackId === currentTrack.id}
+            isPlaying={playingTrackId === currentTrack.id && !isPaused}
             isLoading={loadingTrackId === currentTrack.id}
             auditionPhase={auditionPhase}
             auditionProgress={auditionProgress}
@@ -388,7 +419,7 @@ export default function App() {
         <FullScreenPlayer
           track={currentTrack}
           isOpen={isFullScreenPlayerOpen}
-          isPlaying={currentTrack ? playingTrackId === currentTrack.id : false}
+          isPlaying={currentTrack ? playingTrackId === currentTrack.id && !isPaused : false}
           isLoading={currentTrack ? loadingTrackId === currentTrack.id : false}
           auditionPhase={auditionPhase}
           auditionProgress={auditionProgress}
@@ -402,6 +433,7 @@ export default function App() {
               toggleAudition(currentTrack, 'continuous');
             }
           }}
+          onSeek={handleSeek}
           onSelectPhase={(phase) => handleSelectPhase(phase)}
           saveId={currentTrack?.id === 'seed-track-reference' ? seedTrack?.id : undefined}
         />

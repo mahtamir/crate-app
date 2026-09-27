@@ -73,20 +73,31 @@ export const WaveformPlayhead: React.FC<WaveformPlayheadProps> = ({
     });
   }, [peaks, bandPeaks]);
 
-  const handleClick = (e: React.MouseEvent<HTMLDivElement>) => {
+  const seekAtClientX = (clientX: number, rect: DOMRect) => {
+    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    onSeek?.(ratio);
+  };
+
+  // Tap-to-jump plus drag-to-scrub: the same seek fires continuously while dragging across the
+  // bar, not just once on release, so the playhead visibly follows the finger.
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!onSeek) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const clickX = e.clientX - rect.left;
-    const ratio = Math.max(0, Math.min(1, clickX / rect.width));
-    onSeek(ratio);
+    e.currentTarget.setPointerCapture(e.pointerId);
+    seekAtClientX(e.clientX, e.currentTarget.getBoundingClientRect());
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!onSeek || e.buttons === 0) return;
+    seekAtClientX(e.clientX, e.currentTarget.getBoundingClientRect());
   };
 
   return (
     <div
-      onClick={handleClick}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
       className={cn(
         "relative flex items-center bg-[#0e0e1a] border-[1.5px] border-[#47106B]/40 rounded-[4px] px-0 select-none overflow-hidden group",
-        onSeek && "cursor-pointer",
+        onSeek && "cursor-pointer touch-none",
         className
       )}
       style={{ height: `${height}px` }}

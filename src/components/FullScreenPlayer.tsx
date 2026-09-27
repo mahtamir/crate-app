@@ -21,6 +21,8 @@ interface FullScreenPlayerProps {
   onClose: () => void;
   onTogglePlay: () => void;
   onSelectPhase?: (phase: 'intro' | 'drop' | 'outro') => void;
+  /** Drag/tap-to-seek on the waveform - only meaningful during continuous (whole-preview) playback. */
+  onSeek?: (ratio: number) => void;
   /** Overrides track.id when saving - needed for the transient "now playing seed" track, whose id is a sentinel, not a stable identity. */
   saveId?: string;
 }
@@ -35,6 +37,7 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
   onClose,
   onTogglePlay,
   onSelectPhase,
+  onSeek,
   saveId
 }) => {
   // Empty until the real preview audio has been decoded
@@ -293,6 +296,7 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
             bandPeaks={zoomedBandPeaks ?? bandPeaks}
             height={36}
             barCount={150}
+            onSeek={!auditionPhase ? onSeek : undefined}
           />
           {/* Where each measured section sits in the preview */}
           {analysis && (
