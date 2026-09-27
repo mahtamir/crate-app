@@ -130,7 +130,7 @@ export const AdminDashboard: React.FC = () => {
               onChange={(e) => setPasswordInput(e.target.value)}
               placeholder="Admin password"
               autoFocus
-              className="w-full h-[46px] bg-[#041208]/90 border-[1.5px] border-[#47106B] rounded-[4px] px-3.5 text-white text-center text-[14px] focus:outline-none focus:border-[#7424A9]"
+              className="w-full h-[46px] bg-[#041208]/90 border-[1.5px] border-[#47106B] rounded-[4px] px-3.5 text-white text-center text-[16px] focus:outline-none focus:border-[#7424A9]"
             />
             <button
               type="submit"
@@ -181,7 +181,7 @@ export const AdminDashboard: React.FC = () => {
                   value={newLabel}
                   onChange={(e) => setNewLabel(e.target.value)}
                   placeholder="Who is this for? e.g. Hossein"
-                  className="flex-1 h-[38px] bg-[#041208]/90 border-[1.5px] border-[#47106B] rounded-[4px] px-3 text-white text-[12.5px] focus:outline-none focus:border-[#7424A9]"
+                  className="flex-1 h-[38px] bg-[#041208]/90 border-[1.5px] border-[#47106B] rounded-[4px] px-3 text-white text-[16px] focus:outline-none focus:border-[#7424A9]"
                 />
                 <button
                   type="submit"

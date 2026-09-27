@@ -113,6 +113,10 @@ function MainApp({ device }: { device: DeviceInfo }) {
 
     addSearch(query);
 
+    // A search always means "show me results for this" - switch off the Saved tab if it's active,
+    // so the new results are actually visible instead of running invisibly behind Saved.
+    setActiveView('search');
+
     // Reset previous search results immediately to ensure zero DOM lingering
     setTracks([]);
     setSeedTrack(null);
@@ -496,7 +500,6 @@ function MainApp({ device }: { device: DeviceInfo }) {
           saveId={currentTrack?.id === 'seed-track-reference' ? seedTrack?.id : undefined}
           onFindMatches={(track) => {
             const query = `${track.artist} - ${track.title}`;
-            setActiveView('search');
             setIsFullScreenPlayerOpen(false);
             setVibe(query);
             performSearch(query);

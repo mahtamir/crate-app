@@ -78,7 +78,7 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
                   onChange={(e) => setCode(e.target.value.toUpperCase())}
                   placeholder="Invite code"
                   autoFocus
-                  className="w-full h-[46px] bg-[#041208]/90 border-[1.5px] border-[#47106B] rounded-[4px] px-3.5 text-white text-center text-[14px] font-bold tracking-wider placeholder-[#A8A8B8]/60 focus:outline-none focus:border-[#7424A9]"
+                  className="w-full h-[46px] bg-[#041208]/90 border-[1.5px] border-[#47106B] rounded-[4px] px-3.5 text-white text-center text-[16px] font-bold tracking-wider placeholder-[#A8A8B8]/60 focus:outline-none focus:border-[#7424A9]"
                 />
                 <button
                   type="submit"
@@ -107,7 +107,7 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Your first name"
                   autoFocus
-                  className="w-full h-[46px] bg-[#041208]/90 border-[1.5px] border-[#47106B] rounded-[4px] px-3.5 text-white text-center text-[14px] placeholder-[#A8A8B8]/60 focus:outline-none focus:border-[#7424A9]"
+                  className="w-full h-[46px] bg-[#041208]/90 border-[1.5px] border-[#47106B] rounded-[4px] px-3.5 text-white text-center text-[16px] placeholder-[#A8A8B8]/60 focus:outline-none focus:border-[#7424A9]"
                 />
                 <button
                   type="submit"

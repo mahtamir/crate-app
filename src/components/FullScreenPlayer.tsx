@@ -127,6 +127,9 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
   // Some tracks genuinely have no preview clip licensed on the source catalog - shown upfront
   // instead of only failing with a toast after someone taps play.
   const hasPreview = !!track.previewUrl;
+  // The seed/reference track IS the active search - offering to "search for matches" on it would
+  // just re-run the exact same search and look like nothing happened.
+  const isActiveSeed = track.id === 'seed-track-reference';
 
   return (
     <div
@@ -169,7 +172,7 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
           onTouchStart={(e) => e.stopPropagation()}
           onPointerDown={(e) => e.stopPropagation()}
         >
-          {onFindMatches && (
+          {onFindMatches && !isActiveSeed && (
             <button
               type="button"
               onClick={() => onFindMatches(track)}

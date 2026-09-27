@@ -55,7 +55,9 @@ export const TopSearchBar: React.FC<TopSearchBarProps> = ({
             // Delayed so a tap on a dropdown item below still registers before the list disappears
             onBlur={() => setTimeout(() => setIsFocused(false), 150)}
             placeholder="Artist and track title..."
-            className="w-full h-10 min-h-[40px] bg-[#041208]/90 border-[1.5px] border-[#47106B] rounded-[4px] pl-9 pr-9 text-[12.5px] text-white placeholder-[#A8A8B8]/60 focus:outline-none focus:border-[#1F6131] transition-colors font-sans tracking-tight"
+            // 16px+ so iOS/Android don't auto-zoom the page on focus (anything smaller triggers it,
+            // and once zoomed in, pinch-to-zoom-out doesn't reliably work until a full page reload)
+            className="w-full h-10 min-h-[40px] bg-[#041208]/90 border-[1.5px] border-[#47106B] rounded-[4px] pl-9 pr-9 text-[16px] text-white placeholder-[#A8A8B8]/60 focus:outline-none focus:border-[#1F6131] transition-colors font-sans tracking-tight"
           />
 
           {/* Clear / Spinner icon */}
