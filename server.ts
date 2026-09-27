@@ -338,8 +338,21 @@ async function startServer() {
   } else {
     // The build bundles this file itself into dist/server.cjs, so __dirname at runtime is
     // already the dist folder (not the project root) - the built frontend sits right beside it.
-    app.use(express.static(__dirname));
+    // Hashed assets (assets/*.js, *.css) are safe to cache forever - a content change always gets
+    // a new filename. index.html is not hashed, so it must never be cached: a stale cached copy
+    // would keep pointing at an old, since-deleted asset filename forever, showing an old build
+    // that never updates no matter how many times the server is redeployed.
+    app.use(express.static(__dirname, {
+      setHeaders: (res, filePath) => {
+        if (filePath.endsWith("index.html")) {
+          res.setHeader("Cache-Control", "no-store");
+        } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+          res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+        }
+      },
+    }));
     app.get("*", (req, res) => {
+      res.setHeader("Cache-Control", "no-store");
       res.sendFile(path.resolve(__dirname, "index.html"));
     });
   }
