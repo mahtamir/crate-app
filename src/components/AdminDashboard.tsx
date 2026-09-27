@@ -30,9 +30,7 @@ const StatusBadge: React.FC<{ status: CodeRow['status'] }> = ({ status }) => (
     className={`px-2 py-0.5 rounded-[3px] text-[10.5px] font-extrabold uppercase whitespace-nowrap ${
       status === 'active'
         ? 'bg-[#2ebd54]/15 text-[#2ebd54]'
-        : status === 'not_started'
-          ? 'bg-[#47106B]/20 text-[#c99ee8]'
-          : 'bg-[#A8A8B8]/12 text-[#A8A8B8]'
+        : 'bg-[#A8A8B8]/12 text-[#A8A8B8]'
     }`}
   >
     {status === 'not_started' ? 'not started' : status}
@@ -207,55 +205,58 @@ export const AdminDashboard: React.FC = () => {
               </form>
             </div>
 
-            {/* Mobile: one card per code - every field and both action icons are always fully
-                visible, no horizontal scrolling needed on narrow phones. */}
-            <div className="flex flex-col gap-2.5 sm:hidden">
+            {/* Mobile: one compact row per code - name/code, invited-by, last activity and status
+                stay as plain info; copy and share are icon-only to keep rows short. */}
+            <div className="flex flex-col gap-2 sm:hidden">
               {overview.rows.map((r) => (
-                <div key={r.code} className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] p-3.5 flex flex-col gap-2.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className={`font-bold truncate ${r.status === 'not_started' ? 'text-[#A8A8B8]' : 'text-white'}`}>{r.label}</div>
-                      <div className="text-[11px] font-mono text-[#c99ee8] truncate mt-0.5">{r.code}</div>
+                <div key={r.code} className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] p-3 flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0 flex items-center gap-2">
+                      <span className={`font-bold truncate ${r.status === 'not_started' ? 'text-[#A8A8B8]' : 'text-white'}`}>{r.label}</span>
+                      <StatusBadge status={r.status} />
                     </div>
-                    <StatusBadge status={r.status} />
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(r.code)}
+                        className="w-7 h-7 flex items-center justify-center rounded-[4px] border-[1.5px] border-[#47106B]/60 text-[#A8A8B8] hover:text-white"
+                        aria-label="Copy invite link"
+                        title="Copy invite link"
+                      >
+                        {copiedCode === r.code ? <Check className="w-3.5 h-3.5 text-[#2ebd54]" /> : <Copy className="w-3.5 h-3.5" />}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleShare(r.code)}
+                        className="w-7 h-7 flex items-center justify-center rounded-[4px] border-[1.5px] border-[#1F6131]/60 text-[#2ebd54] hover:text-white hover:bg-[#1F6131]"
+                        aria-label="Share invite link"
+                        title="Share invite link"
+                      >
+                        <Share2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-3 text-[11px] text-[#A8A8B8]">
-                    <span>Invited by <span className="text-[#c99ee8]">{r.invitedBy}</span></span>
-                    <span>·</span>
-                    <span>{r.lastActive ? timeAgo(r.lastActive) : 'never active'}</span>
+                  <div className="flex items-center justify-between gap-2 text-[10.5px] text-[#A8A8B8]">
+                    <div className="min-w-0 flex items-center gap-2">
+                      <span className="font-mono text-[#c99ee8] truncate">{r.code}</span>
+                      <span>·</span>
+                      <span className="truncate">by {r.invitedBy}</span>
+                      <span>·</span>
+                      <span className="truncate">{r.lastActive ? timeAgo(r.lastActive) : 'never active'}</span>
+                    </div>
+                    {r.status !== 'not_started' && (
+                      <button
+                        type="button"
+                        onClick={() => handleResetCode(r.code, r.label)}
+                        className="font-bold uppercase tracking-wider text-[#A8A8B8] hover:text-white underline decoration-dotted shrink-0"
+                        title="Let them redeem this code again on a new device"
+                      >
+                        Reset
+                      </button>
+                    )}
                   </div>
-                  <div className="flex items-center gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => handleCopy(r.code)}
-                      className="flex-1 h-9 flex items-center justify-center gap-1.5 rounded-[4px] border-[1.5px] border-[#47106B]/60 text-[#A8A8B8] hover:text-white text-[11px] font-bold uppercase tracking-wider"
-                      aria-label="Copy invite link"
-                    >
-                      {copiedCode === r.code ? <Check className="w-3.5 h-3.5 text-[#2ebd54]" /> : <Copy className="w-3.5 h-3.5" />}
-                      {copiedCode === r.code ? 'Copied' : 'Copy link'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleShare(r.code)}
-                      className="flex-1 h-9 flex items-center justify-center gap-1.5 rounded-[4px] border-[1.5px] border-[#1F6131]/60 text-[#2ebd54] hover:text-white hover:bg-[#1F6131] text-[11px] font-bold uppercase tracking-wider"
-                      aria-label="Share invite link"
-                    >
-                      <Share2 className="w-3.5 h-3.5" />
-                      Share
-                    </button>
-                  </div>
-                  {r.status !== 'not_started' && (
-                    <button
-                      type="button"
-                      onClick={() => handleResetCode(r.code, r.label)}
-                      className="text-[10.5px] font-bold uppercase tracking-wider text-[#A8A8B8] hover:text-white underline decoration-dotted self-start"
-                      title="Let them redeem this code again on a new device"
-                    >
-                      Reset access
-                    </button>
-                  )}
                   {copyFailedCode === r.code && (
-                    <div className="flex flex-col gap-1">
+                    <div className="flex flex-col gap-1 pt-0.5">
                       <span className="text-[10.5px] text-[#C96470]">Couldn't copy automatically - select the link below and copy it by hand.</span>
                       <input
                         type="text"
