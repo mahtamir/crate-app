@@ -70,7 +70,9 @@ export function submitFeedback(
     const [, mime, base64] = match;
     const buffer = Buffer.from(base64, "base64");
     if (buffer.length > MAX_ATTACHMENT_BYTES) return { status: "too_large" };
-    const ext = mime.split("/")[1]?.replace(/[^a-z0-9]/gi, "") || "bin";
+    // mime can carry codec params (e.g. "audio/webm;codecs=opus" from MediaRecorder) - strip those
+    // before deriving the extension, or getAttachmentMime later won't recognize the file at all.
+    const ext = mime.split(";")[0].split("/")[1]?.replace(/[^a-z0-9]/gi, "") || "bin";
     const filename = `${crypto.randomUUID()}.${ext}`;
     fs.writeFileSync(path.join(ATTACHMENTS_DIR, filename), buffer);
     attachmentPath = filename;

@@ -28,7 +28,7 @@ export const FeedbackBubble: React.FC<FeedbackBubbleProps> = ({ deviceId, hasDoc
   const [stage, setStage] = useState<Stage>('closed');
   const [category, setCategory] = useState<FeedbackCategory | null>(null);
   const [message, setMessage] = useState('');
-  const [attachment, setAttachment] = useState<{ kind: 'photo' | 'voice'; dataUrl: string; label: string } | null>(null);
+  const [attachment, setAttachment] = useState<{ kind: 'photo' | 'voice'; dataUrl: string; label: string; previewUrl?: string } | null>(null);
   const [isRecording, setIsRecording] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -37,6 +37,7 @@ export const FeedbackBubble: React.FC<FeedbackBubbleProps> = ({ deviceId, hasDoc
   const chunksRef = useRef<Blob[]>([]);
 
   const reset = () => {
+    if (attachment?.previewUrl) URL.revokeObjectURL(attachment.previewUrl);
     setStage('closed');
     setCategory(null);
     setMessage('');
@@ -63,34 +64,55 @@ export const FeedbackBubble: React.FC<FeedbackBubbleProps> = ({ deviceId, hasDoc
     }
   };
 
+  // Not every browser supports the same recording format - iOS Safari can't record audio/webm at
+  // all (MediaRecorder either throws or silently produces an empty clip), while Chrome/Android
+  // default to webm. Picking one explicitly, in order of preference, avoids that silent failure.
+  const RECORDING_MIME_CANDIDATES = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'];
+
   const handleToggleRecording = async () => {
     if (isRecording) {
       mediaRecorderRef.current?.stop();
       return;
     }
+    if (typeof MediaRecorder === 'undefined') {
+      setError("Voice recording isn't supported in this browser - try a screenshot instead?");
+      return;
+    }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const recorder = new MediaRecorder(stream);
+      const supportedMime = RECORDING_MIME_CANDIDATES.find((m) => MediaRecorder.isTypeSupported(m));
+      const recorder = supportedMime ? new MediaRecorder(stream, { mimeType: supportedMime }) : new MediaRecorder(stream);
       chunksRef.current = [];
       recorder.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data); };
       recorder.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
-        const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' });
-        const dataUrl = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result as string);
-          reader.onerror = () => reject(reader.error);
-          reader.readAsDataURL(blob);
-        });
-        setAttachment({ kind: 'voice', dataUrl, label: 'Voice note recorded' });
-        setIsRecording(false);
+        try {
+          if (chunksRef.current.length === 0) {
+            setError("That recording came out empty - try again?");
+            setIsRecording(false);
+            return;
+          }
+          const blob = new Blob(chunksRef.current, { type: recorder.mimeType || supportedMime || 'audio/webm' });
+          const dataUrl = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result as string);
+            reader.onerror = () => reject(reader.error);
+            reader.readAsDataURL(blob);
+          });
+          setAttachment({ kind: 'voice', dataUrl, label: 'Voice note recorded', previewUrl: URL.createObjectURL(blob) });
+          setError(null);
+        } catch {
+          setError("Couldn't process that recording - try again?");
+        } finally {
+          setIsRecording(false);
+        }
       };
       mediaRecorderRef.current = recorder;
       recorder.start();
       setIsRecording(true);
       setError(null);
     } catch {
-      setError("Couldn't access the microphone.");
+      setError("Couldn't access the microphone - check your browser's mic permission for this site.");
       setIsRecording(false);
     }
   };
@@ -212,11 +234,26 @@ export const FeedbackBubble: React.FC<FeedbackBubbleProps> = ({ deviceId, hasDoc
                 />
 
                 {attachment && (
-                  <div className="mt-2 flex items-center gap-2 text-[11.5px] text-[#2ebd54] font-bold">
-                    <span>✓ {attachment.label}</span>
-                    <button type="button" onClick={() => setAttachment(null)} className="text-[#A8A8B8] hover:text-white underline decoration-dotted">
-                      remove
-                    </button>
+                  <div className="mt-2 flex flex-col gap-1.5">
+                    <div className="flex items-center gap-2 text-[11.5px] text-[#2ebd54] font-bold">
+                      <span>✓ {attachment.label}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (attachment.previewUrl) URL.revokeObjectURL(attachment.previewUrl);
+                          setAttachment(null);
+                        }}
+                        className="text-[#A8A8B8] hover:text-white underline decoration-dotted"
+                      >
+                        remove
+                      </button>
+                    </div>
+                    {attachment.kind === 'voice' && attachment.previewUrl && (
+                      <audio controls src={attachment.previewUrl} className="h-9 w-full" />
+                    )}
+                    {attachment.kind === 'photo' && (
+                      <img src={attachment.dataUrl} alt="Attached screenshot" className="max-h-32 rounded-[4px] border-[1.5px] border-[#47106B] object-contain" />
+                    )}
                   </div>
                 )}
 
