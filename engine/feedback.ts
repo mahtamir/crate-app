@@ -155,6 +155,14 @@ export function setStatus(id: string, status: "new" | "seen" | "done"): ReplyRes
   return result.changes > 0 ? "ok" : "not_found";
 }
 
+/** Undoes a reply - back to no reply, status reverts to 'seen' since the message was read either way. */
+export function clearReply(id: string): ReplyResult {
+  const result = db
+    .prepare("UPDATE feedback_messages SET admin_reply = NULL, replied_at = NULL, status = 'seen' WHERE id = ?")
+    .run(id);
+  return result.changes > 0 ? "ok" : "not_found";
+}
+
 /** A tester's own past messages and any reply left on them - shown when they reopen the feedback sheet. */
 export function myFeedback(deviceId: string): FeedbackMessage[] {
   const rows = db
@@ -177,6 +185,18 @@ export function sendBroadcast(message: string): { status: "ok"; id: string } | {
   const id = crypto.randomUUID();
   db.prepare("INSERT INTO broadcasts (id, message, created_at) VALUES (?, ?, ?)").run(id, trimmed, new Date().toISOString());
   return { status: "ok", id };
+}
+
+export function editBroadcast(id: string, message: string): ReplyResult | "invalid" {
+  const trimmed = message.trim().slice(0, 2000);
+  if (!trimmed) return "invalid";
+  const result = db.prepare("UPDATE broadcasts SET message = ? WHERE id = ?").run(trimmed, id);
+  return result.changes > 0 ? "ok" : "not_found";
+}
+
+export function deleteBroadcast(id: string): ReplyResult {
+  const result = db.prepare("DELETE FROM broadcasts WHERE id = ?").run(id);
+  return result.changes > 0 ? "ok" : "not_found";
 }
 
 /** Most recent broadcasts, newest first - shown to every tester and to Mahta as a sent history. */

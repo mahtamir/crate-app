@@ -35,6 +35,8 @@ const BroadcastPanel: React.FC<{ adminKey: string }> = ({ adminKey }) => {
   const [draft, setDraft] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [sent, setSent] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState('');
 
   const load = () => {
     axios.get('/api/broadcasts').then((res) => setBroadcasts(res.data.broadcasts)).catch(() => {});
@@ -57,6 +59,22 @@ const BroadcastPanel: React.FC<{ adminKey: string }> = ({ adminKey }) => {
         setTimeout(() => setSent(false), 2000);
       })
       .finally(() => setIsSending(false));
+  };
+
+  const handleSaveEdit = (id: string) => {
+    const message = editDraft.trim();
+    if (!message) return;
+    axios
+      .post(`/api/admin/broadcast/${id}/edit`, { message }, { headers: { 'x-admin-key': adminKey } })
+      .then(() => {
+        setEditingId(null);
+        load();
+      });
+  };
+
+  const handleDelete = (id: string) => {
+    if (!window.confirm("Delete this announcement? Testers who haven't seen it yet won't see it at all.")) return;
+    axios.post(`/api/admin/broadcast/${id}/delete`, {}, { headers: { 'x-admin-key': adminKey } }).then(load);
   };
 
   return (
@@ -82,13 +100,53 @@ const BroadcastPanel: React.FC<{ adminKey: string }> = ({ adminKey }) => {
         </button>
       </form>
       {broadcasts.length > 0 && (
-        <div className="flex flex-col gap-1.5 pt-1">
-          {broadcasts.slice(0, 5).map((b) => (
-            <div key={b.id} className="text-[11.5px] text-[#A8A8B8] flex items-start gap-2">
-              <span className="shrink-0 text-[10px] font-mono mt-0.5">{new Date(b.createdAt).toLocaleDateString()}</span>
-              <span className="text-white">{b.message}</span>
-            </div>
-          ))}
+        <div className="flex flex-col gap-2 pt-1">
+          {broadcasts.map((b) =>
+            editingId === b.id ? (
+              <div key={b.id} className="flex gap-2">
+                <input
+                  type="text"
+                  value={editDraft}
+                  onChange={(e) => setEditDraft(e.target.value)}
+                  autoFocus
+                  className="flex-1 h-[34px] bg-[#041208]/90 border-[1.5px] border-[#7424A9] rounded-[4px] px-2.5 text-white text-[13px] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => handleSaveEdit(b.id)}
+                  className="h-[34px] px-3 bg-[#1F6131] border-[1.5px] border-[#2ebd54] rounded-[4px] text-white text-[10.5px] font-extrabold uppercase"
+                >
+                  Save
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditingId(null)}
+                  className="h-[34px] px-3 bg-transparent border-[1.5px] border-[#47106B] rounded-[4px] text-[#A8A8B8] text-[10.5px] font-extrabold uppercase"
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <div key={b.id} className="text-[11.5px] text-[#A8A8B8] flex items-start gap-2 group">
+                <span className="shrink-0 text-[10px] font-mono mt-0.5">{new Date(b.createdAt).toLocaleDateString()}</span>
+                <span className="text-white flex-1">{b.message}</span>
+                <button
+                  type="button"
+                  onClick={() => { setEditingId(b.id); setEditDraft(b.message); }}
+                  className="shrink-0 text-[10px] font-bold uppercase text-[#A8A8B8] hover:text-white underline decoration-dotted"
+                >
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDelete(b.id)}
+                  className="shrink-0 text-[10px] font-bold uppercase text-[#C96470] hover:text-white underline decoration-dotted"
+                >
+                  Delete
+                </button>
+              </div>
+            )
+          )}
         </div>
       )}
     </div>
@@ -99,6 +157,7 @@ const FeedbackInbox: React.FC<{ adminKey: string }> = ({ adminKey }) => {
   const [messages, setMessages] = useState<FeedbackMessage[] | null>(null);
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
   const [sendingId, setSendingId] = useState<string | null>(null);
+  const [editingReplyId, setEditingReplyId] = useState<string | null>(null);
 
   const load = () => {
     axios
@@ -124,9 +183,15 @@ const FeedbackInbox: React.FC<{ adminKey: string }> = ({ adminKey }) => {
       .post(`/api/admin/feedback/${id}/reply`, { reply }, { headers: { 'x-admin-key': adminKey } })
       .then(() => {
         setReplyDrafts((prev) => ({ ...prev, [id]: '' }));
+        setEditingReplyId(null);
         load();
       })
       .finally(() => setSendingId(null));
+  };
+
+  const handleClearReply = (id: string) => {
+    if (!window.confirm("Delete your reply? If they haven't seen it yet, they never will.")) return;
+    axios.post(`/api/admin/feedback/${id}/reply/clear`, {}, { headers: { 'x-admin-key': adminKey } }).then(load);
   };
 
   if (!messages) {
@@ -168,10 +233,26 @@ const FeedbackInbox: React.FC<{ adminKey: string }> = ({ adminKey }) => {
 
           <span className="text-[10.5px] text-[#A8A8B8]">{new Date(m.createdAt).toLocaleString()}</span>
 
-          {m.adminReply ? (
-            <div className="mt-1 pl-3 border-l-[2px] border-[#2ebd54]">
+          {m.adminReply && editingReplyId !== m.id ? (
+            <div className="mt-1 pl-3 border-l-[2px] border-[#2ebd54] flex flex-col gap-1.5">
               <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#2ebd54] mb-0.5">Your reply</div>
               <p className="text-[12.5px] text-[#A8A8B8]">{m.adminReply}</p>
+              <div className="flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => { setEditingReplyId(m.id); setReplyDrafts((prev) => ({ ...prev, [m.id]: m.adminReply || '' })); }}
+                  className="text-[10px] font-bold uppercase text-[#A8A8B8] hover:text-white underline decoration-dotted w-fit"
+                >
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleClearReply(m.id)}
+                  className="text-[10px] font-bold uppercase text-[#C96470] hover:text-white underline decoration-dotted w-fit"
+                >
+                  Delete
+                </button>
+              </div>
             </div>
           ) : (
             <div className="flex gap-2 mt-1">
@@ -180,6 +261,7 @@ const FeedbackInbox: React.FC<{ adminKey: string }> = ({ adminKey }) => {
                 value={replyDrafts[m.id] || ''}
                 onChange={(e) => setReplyDrafts((prev) => ({ ...prev, [m.id]: e.target.value }))}
                 placeholder="Reply..."
+                autoFocus={editingReplyId === m.id}
                 className="flex-1 h-9 bg-[#041208]/90 border-[1.5px] border-[#47106B] rounded-[4px] px-3 text-white text-[13px] focus:outline-none focus:border-[#7424A9]"
               />
               <button
@@ -188,8 +270,17 @@ const FeedbackInbox: React.FC<{ adminKey: string }> = ({ adminKey }) => {
                 disabled={sendingId === m.id || !(replyDrafts[m.id] || '').trim()}
                 className="h-9 px-3.5 bg-[#1F6131] border-[1.5px] border-[#2ebd54] rounded-[4px] text-white text-[11px] font-extrabold uppercase tracking-wider disabled:opacity-50"
               >
-                {sendingId === m.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Send'}
+                {sendingId === m.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : editingReplyId === m.id ? 'Save' : 'Send'}
               </button>
+              {editingReplyId === m.id && (
+                <button
+                  type="button"
+                  onClick={() => setEditingReplyId(null)}
+                  className="h-9 px-3 bg-transparent border-[1.5px] border-[#47106B] rounded-[4px] text-[#A8A8B8] text-[11px] font-extrabold uppercase"
+                >
+                  Cancel
+                </button>
+              )}
             </div>
           )}
         </div>

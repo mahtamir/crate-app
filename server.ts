@@ -336,6 +336,29 @@ async function startServer() {
     res.json({ ok: true });
   });
 
+  app.post("/api/admin/feedback/:id/reply/clear", (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    const result = feedback.clearReply(req.params.id);
+    if (result === "not_found") return res.status(404).json({ error: "That message doesn't exist." });
+    res.json({ ok: true });
+  });
+
+  app.post("/api/admin/broadcast/:id/edit", (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    const message = typeof req.body?.message === "string" ? req.body.message : "";
+    const result = feedback.editBroadcast(req.params.id, message);
+    if (result === "invalid") return res.status(400).json({ error: "Write something first." });
+    if (result === "not_found") return res.status(404).json({ error: "That announcement doesn't exist." });
+    res.json({ ok: true });
+  });
+
+  app.post("/api/admin/broadcast/:id/delete", (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    const result = feedback.deleteBroadcast(req.params.id);
+    if (result === "not_found") return res.status(404).json({ error: "That announcement doesn't exist." });
+    res.json({ ok: true });
+  });
+
   app.get("/api/admin/feedback/:id/attachment", (req, res) => {
     // <a>/<audio> tags can't send a custom header, so this route also accepts the admin key as a
     // query param - still gated by the same secret, just carried a different way.
