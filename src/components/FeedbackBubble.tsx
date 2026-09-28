@@ -34,6 +34,40 @@ function readFileAsDataUrl(file: File): Promise<string> {
   });
 }
 
+const MAX_ATTACHMENT_DIMENSION = 1600;
+
+/**
+ * A phone-camera photo can be several megabytes straight off the library, and this app sends
+ * attachments as base64 JSON - full resolution meant a slow send for what's usually just a
+ * screenshot someone needs to glance at. Downscaling and re-encoding as JPEG on-device keeps the
+ * screenshot perfectly legible while cutting typical uploads down to a few hundred KB.
+ */
+function compressImage(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const scale = Math.min(1, MAX_ATTACHMENT_DIMENSION / Math.max(img.width, img.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        reject(new Error('No canvas context'));
+        return;
+      }
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      resolve(canvas.toDataURL('image/jpeg', 0.8));
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('Could not load image'));
+    };
+    img.src = objectUrl;
+  });
+}
+
 export const FeedbackBubble: React.FC<FeedbackBubbleProps> = ({ deviceId, hasDockedPlayer }) => {
   const [stage, setStage] = useState<Stage>('closed');
   const [category, setCategory] = useState<FeedbackCategory | null>(null);
@@ -103,7 +137,7 @@ export const FeedbackBubble: React.FC<FeedbackBubbleProps> = ({ deviceId, hasDoc
     e.target.value = '';
     if (!file) return;
     try {
-      const dataUrl = await readFileAsDataUrl(file);
+      const dataUrl = await compressImage(file).catch(() => readFileAsDataUrl(file));
       setAttachment({ dataUrl });
       setError(null);
     } catch {
