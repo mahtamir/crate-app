@@ -11,12 +11,15 @@ const MAX_PER_ARTIST = 3;
 export type MatchPriority = "balanced" | "bpm" | "energy" | "vibe" | "danceability";
 
 // Same measured dimensions every time - only how much each one counts toward the score changes.
-const WEIGHT_PRESETS: Record<MatchPriority, { bpm: number; key: number; energy: number; danceability: number }> = {
-  balanced: { bpm: 0.4, key: 0.3, energy: 0.2, danceability: 0.1 },
-  bpm: { bpm: 0.7, key: 0.15, energy: 0.1, danceability: 0.05 },
-  energy: { bpm: 0.2, key: 0.15, energy: 0.5, danceability: 0.15 },
-  vibe: { bpm: 0.15, key: 0.15, energy: 0.35, danceability: 0.35 },
-  danceability: { bpm: 0.15, key: 0.15, energy: 0.2, danceability: 0.5 },
+// instrumentalness is what keeps an instrumental seed from surfacing vocal-heavy matches (and vice
+// versa): without it, a track can be BPM/key/energy-perfect and still feel completely wrong because
+// one has a vocal on top and the other doesn't - that mismatch is exactly what "vibe" means here.
+const WEIGHT_PRESETS: Record<MatchPriority, { bpm: number; key: number; energy: number; danceability: number; instrumentalness: number }> = {
+  balanced: { bpm: 0.35, key: 0.25, energy: 0.15, danceability: 0.1, instrumentalness: 0.15 },
+  bpm: { bpm: 0.6, key: 0.15, energy: 0.1, danceability: 0.05, instrumentalness: 0.1 },
+  energy: { bpm: 0.15, key: 0.15, energy: 0.45, danceability: 0.1, instrumentalness: 0.15 },
+  vibe: { bpm: 0.1, key: 0.15, energy: 0.25, danceability: 0.25, instrumentalness: 0.25 },
+  danceability: { bpm: 0.1, key: 0.15, energy: 0.15, danceability: 0.45, instrumentalness: 0.15 },
 };
 
 const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
@@ -73,6 +76,7 @@ export function trackConfidence(t: AnalyzedTrack, priority: MatchPriority = "bal
   if (t.pitch !== null && t.mode !== null) weight += w.key;
   if (t.energy !== null) weight += w.energy;
   if (t.danceability !== null) weight += w.danceability;
+  if (t.instrumentalness !== null) weight += w.instrumentalness;
   return confidenceScore(weight, [t.source]);
 }
 
@@ -101,6 +105,8 @@ export function scoreCandidate(seed: AnalyzedTrack, cand: AnalyzedTrack, priorit
     parts.push({ name: "energy", weight: w.energy, similarity: 1 - Math.abs(seed.energy - cand.energy) });
   if (seed.danceability !== null && cand.danceability !== null)
     parts.push({ name: "danceability", weight: w.danceability, similarity: 1 - Math.abs(seed.danceability - cand.danceability) });
+  if (seed.instrumentalness !== null && cand.instrumentalness !== null)
+    parts.push({ name: "instrumentalness", weight: w.instrumentalness, similarity: 1 - Math.abs(seed.instrumentalness - cand.instrumentalness) });
 
   const totalWeight = parts.reduce((s, p) => s + p.weight, 0);
   const similarity = parts.reduce((s, p) => s + p.weight * p.similarity, 0) / totalWeight;
