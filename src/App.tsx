@@ -17,6 +17,9 @@ import { SetPassScreen } from './components/SetPassScreen';
 import { Onboarding, hasSeenOnboarding } from './components/Onboarding';
 import { InvitePanel } from './components/InvitePanel';
 import { AdminDashboard } from './components/AdminDashboard';
+import { FeedbackBubble } from './components/FeedbackBubble';
+import { WhatsNewSheet } from './components/WhatsNewSheet';
+import { hasUnreadNews, markNewsSeen } from './lib/whatsNew';
 import { getStoredDevice, pingDevice, fetchMyPass, DeviceInfo } from './lib/access';
 import { seedTrackToTrack } from './lib/trackDisplay';
 
@@ -76,9 +79,12 @@ function AccessGatedApp() {
 
 function MainApp({ device }: { device: DeviceInfo }) {
   const [isInvitePanelOpen, setIsInvitePanelOpen] = useState(false);
+  const [isWhatsNewOpen, setIsWhatsNewOpen] = useState(false);
+  const [hasUnread, setHasUnread] = useState(false);
 
   useEffect(() => {
     pingDevice(device.deviceId);
+    setHasUnread(hasUnreadNews());
   }, [device.deviceId]);
 
   // Core Search & Match State - starts empty to show curated genre starting points
@@ -412,7 +418,17 @@ function MainApp({ device }: { device: DeviceInfo }) {
         </header>
 
         {/* SEARCH RESULTS / SAVED TRACKS TAB SWITCH */}
-        <ViewTabs active={activeView} onChange={setActiveView} onInvite={() => setIsInvitePanelOpen(true)} />
+        <ViewTabs
+          active={activeView}
+          onChange={setActiveView}
+          onInvite={() => setIsInvitePanelOpen(true)}
+          onWhatsNew={() => {
+            setIsWhatsNewOpen(true);
+            markNewsSeen();
+            setHasUnread(false);
+          }}
+          hasUnreadNews={hasUnread}
+        />
 
         {/* Filters only appear once there's something to filter - kept off the empty start screen */}
         {/* Hidden during the disambiguation picker - nothing there is analyzed yet, so filters have nothing to act on */}
@@ -517,6 +533,10 @@ function MainApp({ device }: { device: DeviceInfo }) {
         {isInvitePanelOpen && (
           <InvitePanel deviceId={device.deviceId} onClose={() => setIsInvitePanelOpen(false)} />
         )}
+
+        {isWhatsNewOpen && <WhatsNewSheet onClose={() => setIsWhatsNewOpen(false)} />}
+
+        <FeedbackBubble deviceId={device.deviceId} hasDockedPlayer={!!currentTrack} />
       </div>
     </div>
   );

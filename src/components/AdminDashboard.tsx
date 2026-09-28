@@ -1,8 +1,131 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
-import { Loader2, Lock, Copy, Check, Share2, Trash2 } from 'lucide-react';
+import { Loader2, Lock, Copy, Check, Share2, Trash2, Image as ImageIcon, Mic } from 'lucide-react';
 import { copyToClipboard } from '../lib/clipboard';
 import { buildInviteUrl } from '../lib/access';
+
+interface FeedbackMessage {
+  id: string;
+  deviceId: string;
+  testerName: string;
+  category: 'bug' | 'idea' | 'hello';
+  message: string;
+  attachmentKind: 'photo' | 'voice' | null;
+  attachmentUrl: string | null;
+  status: 'new' | 'seen' | 'done';
+  adminReply: string | null;
+  repliedAt: string | null;
+  createdAt: string;
+}
+
+const CATEGORY_LABEL: Record<FeedbackMessage['category'], string> = {
+  bug: '🐛 Bug',
+  idea: '💡 Idea',
+  hello: '💬 Hello',
+};
+
+const FeedbackInbox: React.FC<{ adminKey: string }> = ({ adminKey }) => {
+  const [messages, setMessages] = useState<FeedbackMessage[] | null>(null);
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+  const [sendingId, setSendingId] = useState<string | null>(null);
+
+  const load = () => {
+    axios
+      .get('/api/admin/feedback', { headers: { 'x-admin-key': adminKey } })
+      .then((res) => setMessages(res.data.messages))
+      .catch(() => setMessages([]));
+  };
+
+  useEffect(load, [adminKey]);
+
+  useEffect(() => {
+    if (!messages) return;
+    for (const m of messages) {
+      if (m.status === 'new') axios.post(`/api/admin/feedback/${m.id}/seen`, {}, { headers: { 'x-admin-key': adminKey } }).catch(() => {});
+    }
+  }, [messages, adminKey]);
+
+  const handleReply = (id: string) => {
+    const reply = (replyDrafts[id] || '').trim();
+    if (!reply) return;
+    setSendingId(id);
+    axios
+      .post(`/api/admin/feedback/${id}/reply`, { reply }, { headers: { 'x-admin-key': adminKey } })
+      .then(() => {
+        setReplyDrafts((prev) => ({ ...prev, [id]: '' }));
+        load();
+      })
+      .finally(() => setSendingId(null));
+  };
+
+  if (!messages) {
+    return <div className="flex items-center justify-center py-16 text-[#A8A8B8]"><Loader2 className="w-5 h-5 animate-spin" /></div>;
+  }
+
+  if (messages.length === 0) {
+    return <div className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] px-4 py-6 text-center text-[#A8A8B8] text-[12.5px]">No feedback yet.</div>;
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      {messages.map((m) => (
+        <div key={m.id} className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] p-4 flex flex-col gap-2.5">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-2">
+              <span className="text-[12px] font-extrabold uppercase tracking-wider">{CATEGORY_LABEL[m.category]}</span>
+              <span className="text-[11.5px] text-[#c99ee8] font-bold">{m.testerName}</span>
+            </div>
+            <span
+              className={`px-2 py-0.5 rounded-[3px] text-[10px] font-extrabold uppercase ${
+                m.status === 'done' ? 'bg-[#2ebd54]/15 text-[#2ebd54]' : m.status === 'seen' ? 'bg-[#A8A8B8]/12 text-[#A8A8B8]' : 'bg-[#7424A9]/20 text-[#c99ee8]'
+              }`}
+            >
+              {m.status}
+            </span>
+          </div>
+
+          {m.message && <p className="text-[13px] text-white leading-relaxed whitespace-pre-wrap">{m.message}</p>}
+
+          {m.attachmentUrl && m.attachmentKind === 'photo' && (
+            <a href={`${m.attachmentUrl}?key=${encodeURIComponent(adminKey)}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-[11.5px] text-[#A8A8B8] hover:text-white underline decoration-dotted w-fit">
+              <ImageIcon className="w-3.5 h-3.5" /> View photo
+            </a>
+          )}
+          {m.attachmentUrl && m.attachmentKind === 'voice' && (
+            <audio controls src={`${m.attachmentUrl}?key=${encodeURIComponent(adminKey)}`} className="h-9 max-w-full" />
+          )}
+
+          <span className="text-[10.5px] text-[#A8A8B8]">{new Date(m.createdAt).toLocaleString()}</span>
+
+          {m.adminReply ? (
+            <div className="mt-1 pl-3 border-l-[2px] border-[#2ebd54]">
+              <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#2ebd54] mb-0.5">Your reply</div>
+              <p className="text-[12.5px] text-[#A8A8B8]">{m.adminReply}</p>
+            </div>
+          ) : (
+            <div className="flex gap-2 mt-1">
+              <input
+                type="text"
+                value={replyDrafts[m.id] || ''}
+                onChange={(e) => setReplyDrafts((prev) => ({ ...prev, [m.id]: e.target.value }))}
+                placeholder="Reply..."
+                className="flex-1 h-9 bg-[#041208]/90 border-[1.5px] border-[#47106B] rounded-[4px] px-3 text-white text-[13px] focus:outline-none focus:border-[#7424A9]"
+              />
+              <button
+                type="button"
+                onClick={() => handleReply(m.id)}
+                disabled={sendingId === m.id || !(replyDrafts[m.id] || '').trim()}
+                className="h-9 px-3.5 bg-[#1F6131] border-[1.5px] border-[#2ebd54] rounded-[4px] text-white text-[11px] font-extrabold uppercase tracking-wider disabled:opacity-50"
+              >
+                {sendingId === m.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Send'}
+              </button>
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+};
 
 const KEY_STORAGE = 'crate.admin.key.v1';
 
@@ -60,6 +183,7 @@ export const AdminDashboard: React.FC = () => {
   const [isCreating, setIsCreating] = useState(false);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [copyFailedCode, setCopyFailedCode] = useState<string | null>(null);
+  const [tab, setTab] = useState<'testers' | 'feedback'>('testers');
 
   const load = (adminKey: string) => {
     setIsLoading(true);
@@ -176,7 +300,30 @@ export const AdminDashboard: React.FC = () => {
           <p className="text-[11.5px] text-[#A8A8B8] mt-0.5">Only visible to you.</p>
         </div>
 
-        {!overview ? (
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => setTab('testers')}
+            className={`px-3.5 h-8 rounded-[4px] text-[11px] font-extrabold uppercase tracking-wider border-[1.5px] ${
+              tab === 'testers' ? 'bg-[#7424A9]/20 border-[#7424A9] text-white' : 'border-transparent text-[#A8A8B8] hover:text-white'
+            }`}
+          >
+            Testers
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('feedback')}
+            className={`px-3.5 h-8 rounded-[4px] text-[11px] font-extrabold uppercase tracking-wider border-[1.5px] ${
+              tab === 'feedback' ? 'bg-[#7424A9]/20 border-[#7424A9] text-white' : 'border-transparent text-[#A8A8B8] hover:text-white'
+            }`}
+          >
+            Feedback
+          </button>
+        </div>
+
+        {tab === 'feedback' ? (
+          <FeedbackInbox adminKey={key} />
+        ) : !overview ? (
           <div className="flex items-center justify-center py-16 text-[#A8A8B8]"><Loader2 className="w-5 h-5 animate-spin" /></div>
         ) : (
           <>

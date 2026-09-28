@@ -1,5 +1,5 @@
 import React from 'react';
-import { Compass, Bookmark, UserPlus } from 'lucide-react';
+import { Compass, Bookmark, UserPlus, Star } from 'lucide-react';
 import { useSavedCount } from '../lib/collections';
 import { cn } from '../lib/utils';
 
@@ -9,9 +9,11 @@ interface ViewTabsProps {
   active: MainView;
   onChange: (view: MainView) => void;
   onInvite?: () => void;
+  onWhatsNew?: () => void;
+  hasUnreadNews?: boolean;
 }
 
-export const ViewTabs: React.FC<ViewTabsProps> = ({ active, onChange, onInvite }) => {
+export const ViewTabs: React.FC<ViewTabsProps> = ({ active, onChange, onInvite, onWhatsNew, hasUnreadNews }) => {
   const savedCount = useSavedCount();
 
   const tabClass = (isActive: boolean) =>
@@ -30,11 +32,34 @@ export const ViewTabs: React.FC<ViewTabsProps> = ({ active, onChange, onInvite }
         <Bookmark className="w-3.5 h-3.5" />
         Saved{savedCount > 0 ? ` (${savedCount})` : ''}
       </button>
+      {onWhatsNew && (
+        <button
+          type="button"
+          onClick={onWhatsNew}
+          className={cn(
+            'relative ml-auto w-7 h-7 flex items-center justify-center rounded-[4px] border-[1.5px] border-transparent cursor-pointer',
+            hasUnreadNews ? 'text-[#2ebd54] hover:text-white hover:border-[#47106B]' : 'text-[#A8A8B8] hover:text-white hover:border-[#47106B]'
+          )}
+          aria-label="What's new"
+          title="What's new"
+        >
+          <Star className="w-3.5 h-3.5" fill={hasUnreadNews ? 'currentColor' : 'none'} />
+          {hasUnreadNews && (
+            <span className="absolute -top-0.5 -right-0.5 flex h-2.5 w-2.5">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#2ebd54] opacity-75" />
+              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#2ebd54] border border-[#041208]" />
+            </span>
+          )}
+        </button>
+      )}
       {onInvite && (
         <button
           type="button"
           onClick={onInvite}
-          className="ml-auto w-7 h-7 flex items-center justify-center rounded-[4px] border-[1.5px] border-transparent text-[#A8A8B8] hover:text-white hover:border-[#47106B] cursor-pointer"
+          className={cn(
+            'w-7 h-7 flex items-center justify-center rounded-[4px] border-[1.5px] border-transparent text-[#A8A8B8] hover:text-white hover:border-[#47106B] cursor-pointer',
+            !onWhatsNew && 'ml-auto'
+          )}
           aria-label="Invite a friend"
           title="Invite a friend"
         >

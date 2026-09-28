@@ -1,0 +1,35 @@
+// Client side of the in-app feedback system: send a bug/idea/note (with an optional photo or
+// voice-note attachment) straight from the app, and check for Mahta's replies on it later.
+import axios from 'axios';
+
+export type FeedbackCategory = 'bug' | 'idea' | 'hello';
+
+export interface FeedbackAttachment {
+  kind: 'photo' | 'voice';
+  dataUrl: string;
+}
+
+export async function submitFeedback(
+  deviceId: string,
+  category: FeedbackCategory,
+  message: string,
+  attachment?: FeedbackAttachment | null
+): Promise<{ ok: true; id: string }> {
+  const res = await axios.post('/api/feedback', { deviceId, category, message, attachment: attachment ?? undefined });
+  return res.data;
+}
+
+export interface MyFeedbackMessage {
+  id: string;
+  category: FeedbackCategory;
+  message: string;
+  status: 'new' | 'seen' | 'done';
+  adminReply: string | null;
+  repliedAt: string | null;
+  createdAt: string;
+}
+
+export async function fetchMyFeedback(deviceId: string): Promise<MyFeedbackMessage[]> {
+  const res = await axios.get('/api/feedback/mine', { params: { deviceId } });
+  return res.data.messages;
+}

@@ -9,6 +9,7 @@ import { describeSource, findMatches, toCamelot, toKeyName, trackConfidence, typ
 import * as db from "./engine/db";
 import * as deezer from "./engine/deezer";
 import * as access from "./engine/access";
+import * as feedback from "./engine/feedback";
 import { artistsOverlap } from "./engine/normalize";
 import type { AnalyzedTrack } from "./engine/types";
 
@@ -54,7 +55,7 @@ async function startServer() {
   // a hardcoded port would mean the deployed app never receives any requests.
   const PORT = Number(process.env.PORT) || 3000;
 
-  app.use(express.json());
+  app.use(express.json({ limit: "10mb" })); // feedback attachments (photo/voice) ride in as base64 JSON
 
   // Audio streaming proxy
   app.get("/api/audio-proxy", async (req, res) => {
@@ -270,6 +271,74 @@ async function startServer() {
     const result = access.deleteCode(code);
     if (result === "not_found") return res.status(404).json({ error: "That code doesn't exist." });
     res.json({ ok: true });
+  });
+
+  // FEEDBACK: in-app bug/idea/hello messages from testers, plus Mahta's replies to them
+  app.post("/api/feedback", (req, res) => {
+    const deviceId = typeof req.body?.deviceId === "string" ? req.body.deviceId : "";
+    const category = typeof req.body?.category === "string" ? req.body.category : "";
+    const message = typeof req.body?.message === "string" ? req.body.message : "";
+    const attachment =
+      req.body?.attachment && typeof req.body.attachment.dataUrl === "string"
+        ? { kind: req.body.attachment.kind === "voice" ? ("voice" as const) : ("photo" as const), dataUrl: req.body.attachment.dataUrl }
+        : null;
+    const result = feedback.submitFeedback(deviceId, category, message, attachment);
+    if (result.status === "invalid") return res.status(400).json({ error: "Say a bit more, or attach something." });
+    if (result.status === "too_large") return res.status(413).json({ error: "That attachment is too big." });
+    res.json({ ok: true, id: result.id });
+  });
+
+  app.get("/api/feedback/mine", (req, res) => {
+    const deviceId = typeof req.query.deviceId === "string" ? req.query.deviceId : "";
+    if (!deviceId) return res.status(400).json({ error: "Missing deviceId" });
+    res.json({ messages: feedback.myFeedback(deviceId) });
+  });
+
+  app.get("/api/admin/feedback", (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    res.json({ messages: feedback.listFeedback() });
+  });
+
+  app.post("/api/admin/feedback/:id/seen", (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    feedback.markSeen(req.params.id);
+    res.json({ ok: true });
+  });
+
+  app.post("/api/admin/feedback/:id/reply", (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    const reply = typeof req.body?.reply === "string" ? req.body.reply : "";
+    if (!reply.trim()) return res.status(400).json({ error: "Write a reply first." });
+    const result = feedback.replyToFeedback(req.params.id, reply);
+    if (result === "not_found") return res.status(404).json({ error: "That message doesn't exist." });
+    res.json({ ok: true });
+  });
+
+  app.post("/api/admin/feedback/:id/status", (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    const status = req.body?.status;
+    if (!["new", "seen", "done"].includes(status)) return res.status(400).json({ error: "Invalid status." });
+    const result = feedback.setStatus(req.params.id, status);
+    if (result === "not_found") return res.status(404).json({ error: "That message doesn't exist." });
+    res.json({ ok: true });
+  });
+
+  app.get("/api/admin/feedback/:id/attachment", (req, res) => {
+    // <a>/<audio> tags can't send a custom header, so this route also accepts the admin key as a
+    // query param - still gated by the same secret, just carried a different way.
+    const provided = req.header("x-admin-key") || (typeof req.query.key === "string" ? req.query.key : "");
+    if (!process.env.ADMIN_PASSWORD || provided !== process.env.ADMIN_PASSWORD) return res.status(401).end();
+    const messages = feedback.listFeedback();
+    const msg = messages.find((m) => m.id === req.params.id);
+    if (!msg?.attachmentUrl) return res.status(404).end();
+    try {
+      const filename = feedback.attachmentPathFor(req.params.id);
+      if (!filename) return res.status(404).end();
+      res.setHeader("Content-Type", feedback.getAttachmentMime(filename));
+      res.sendFile(feedback.attachmentFilePath(filename));
+    } catch {
+      res.status(400).end();
+    }
   });
 
   // SEARCH: analyze the seed (database first), grow the library around it, match against the library

@@ -1,0 +1,279 @@
+import React, { useRef, useState } from 'react';
+import { X, Camera, Mic, Square } from 'lucide-react';
+import { submitFeedback, FeedbackCategory } from '../lib/feedback';
+
+interface FeedbackBubbleProps {
+  deviceId: string;
+  hasDockedPlayer: boolean;
+}
+
+type Stage = 'closed' | 'choose' | 'compose' | 'sending' | 'sent';
+
+const CATEGORIES: { value: FeedbackCategory; emoji: string; label: string }[] = [
+  { value: 'bug', emoji: '🐛', label: 'Found something broken' },
+  { value: 'idea', emoji: '💡', label: 'Have an idea' },
+  { value: 'hello', emoji: '💬', label: 'Just want to say something' },
+];
+
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+
+export const FeedbackBubble: React.FC<FeedbackBubbleProps> = ({ deviceId, hasDockedPlayer }) => {
+  const [stage, setStage] = useState<Stage>('closed');
+  const [category, setCategory] = useState<FeedbackCategory | null>(null);
+  const [message, setMessage] = useState('');
+  const [attachment, setAttachment] = useState<{ kind: 'photo' | 'voice'; dataUrl: string; label: string } | null>(null);
+  const [isRecording, setIsRecording] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+
+  const reset = () => {
+    setStage('closed');
+    setCategory(null);
+    setMessage('');
+    setAttachment(null);
+    setError(null);
+    setIsRecording(false);
+  };
+
+  const handlePickCategory = (value: FeedbackCategory) => {
+    setCategory(value);
+    setStage('compose');
+  };
+
+  const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const dataUrl = await readFileAsDataUrl(file);
+      setAttachment({ kind: 'photo', dataUrl, label: 'Photo attached' });
+      setError(null);
+    } catch {
+      setError("Couldn't read that photo - try another one.");
+    }
+  };
+
+  const handleToggleRecording = async () => {
+    if (isRecording) {
+      mediaRecorderRef.current?.stop();
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      chunksRef.current = [];
+      recorder.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data); };
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' });
+        const dataUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result as string);
+          reader.onerror = () => reject(reader.error);
+          reader.readAsDataURL(blob);
+        });
+        setAttachment({ kind: 'voice', dataUrl, label: 'Voice note recorded' });
+        setIsRecording(false);
+      };
+      mediaRecorderRef.current = recorder;
+      recorder.start();
+      setIsRecording(true);
+      setError(null);
+    } catch {
+      setError("Couldn't access the microphone.");
+      setIsRecording(false);
+    }
+  };
+
+  const handleSend = async () => {
+    if (!category) return;
+    if (!message.trim() && !attachment) {
+      setError('Type something, or attach a screenshot or voice note.');
+      return;
+    }
+    setStage('sending');
+    setError(null);
+    try {
+      await submitFeedback(deviceId, category, message, attachment ? { kind: attachment.kind, dataUrl: attachment.dataUrl } : null);
+      setStage('sent');
+      setTimeout(reset, 2200);
+    } catch (err: any) {
+      setError(err.response?.data?.error || "Couldn't send that - try again?");
+      setStage('compose');
+    }
+  };
+
+  const bubbleBottom = hasDockedPlayer ? 'calc(76px + env(safe-area-inset-bottom, 12px) + 14px)' : 'calc(env(safe-area-inset-bottom, 12px) + 16px)';
+  const fadeHeight = hasDockedPlayer ? 150 : 110;
+
+  return (
+    <>
+      {/* Bottom fade: sits behind the mini-player/bubble so the scrolling list fades out smoothly
+          instead of being hard-clipped by the floating elements sitting on top of it. */}
+      <div
+        className="absolute left-0 right-0 bottom-0 pointer-events-none z-40"
+        style={{
+          height: fadeHeight,
+          background: 'linear-gradient(to bottom, rgba(4,18,8,0) 0%, rgba(4,18,8,0.75) 55%, rgba(4,18,8,0.96) 100%)',
+        }}
+      />
+
+      <button
+        type="button"
+        onClick={() => setStage('choose')}
+        className="absolute right-4 z-50 w-[54px] h-[54px] rounded-full flex items-center justify-center gap-1 cursor-pointer"
+        style={{
+          bottom: bubbleBottom,
+          background: 'rgba(0,0,0,0.2)',
+          backdropFilter: 'blur(14px)',
+          WebkitBackdropFilter: 'blur(14px)',
+          border: '1px solid #333333',
+          boxShadow: '0 8px 24px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.06)',
+        }}
+        aria-label="Send feedback"
+        title="Found a bug or have an idea?"
+      >
+        <span className="w-[5px] h-[5px] rounded-full bg-[#d8d8d8] opacity-50 translate-y-[1px]" />
+        <span className="w-[5px] h-[5px] rounded-full bg-[#d8d8d8] opacity-95 -translate-y-[2px]" />
+        <span className="w-[5px] h-[5px] rounded-full bg-[#d8d8d8] opacity-70" />
+      </button>
+
+      {stage !== 'closed' && (
+        <div className="fixed inset-0 z-[60] flex justify-center bg-black/70" onClick={stage === 'sending' ? undefined : reset}>
+          <div
+            className="w-full max-w-[390px] bg-[#041208] border-[1.5px] border-[#47106B] border-b-0 mt-auto px-5 pt-2.5 pb-[30px]"
+            onClick={(e) => e.stopPropagation()}
+            style={{ marginTop: 'auto', borderTopLeftRadius: 4, borderTopRightRadius: 4 }}
+          >
+            <div className="relative flex justify-center mb-4">
+              <div className="w-12 h-1.5 rounded-full bg-[#47106B]" />
+              {stage !== 'sending' && (
+                <button
+                  type="button"
+                  onClick={reset}
+                  className="absolute right-0 -top-1.5 w-[26px] h-[26px] rounded-full bg-[#1a1a2e] border-[1.5px] border-[#47106B] flex items-center justify-center text-[#A8A8B8] hover:text-white"
+                  aria-label="Close"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+
+            {stage === 'choose' && (
+              <>
+                <div className="text-[21px] font-black uppercase tracking-tight mb-1.5">Hey yo 👋</div>
+                <p className="text-[13px] text-[#A8A8B8] mb-5 leading-relaxed">Found a bug or have an idea? Let me know.</p>
+                <div className="flex flex-col gap-2">
+                  {CATEGORIES.map((c) => (
+                    <button
+                      key={c.value}
+                      type="button"
+                      onClick={() => handlePickCategory(c.value)}
+                      className="flex items-center gap-3 px-3.5 py-3.5 rounded-[4px] bg-[#1a1a2e] border-[1.5px] border-[#47106B] text-left hover:border-[#7424A9]"
+                    >
+                      <span className="text-[19px]">{c.emoji}</span>
+                      <span className="text-[14px] font-bold text-white">{c.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+
+            {(stage === 'compose' || stage === 'sending') && category && (
+              <>
+                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-[4px] bg-[#1a1a2e] border-[1.5px] border-[#A8A8B8] mb-3.5">
+                  <span className="text-[14px]">{CATEGORIES.find((c) => c.value === category)?.emoji}</span>
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-white">
+                    {CATEGORIES.find((c) => c.value === category)?.label}
+                  </span>
+                </div>
+
+                <p className="text-[12.5px] text-[#A8A8B8] mb-3 leading-relaxed">
+                  Send me a screenshot, record a voice note, or whatever's easiest — I'll work on it and let you know.
+                </p>
+
+                <textarea
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
+                  disabled={stage === 'sending'}
+                  placeholder="What's up?"
+                  rows={4}
+                  className="w-full bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] p-3 text-white text-[14px] placeholder:text-[#A8A8B8]/50 focus:outline-none focus:border-[#7424A9] resize-none"
+                />
+
+                {attachment && (
+                  <div className="mt-2 flex items-center gap-2 text-[11.5px] text-[#2ebd54] font-bold">
+                    <span>✓ {attachment.label}</span>
+                    <button type="button" onClick={() => setAttachment(null)} className="text-[#A8A8B8] hover:text-white underline decoration-dotted">
+                      remove
+                    </button>
+                  </div>
+                )}
+
+                <div className="flex items-center gap-2 mt-3">
+                  <input ref={fileInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={handlePhotoChange} />
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={stage === 'sending'}
+                    className="w-[38px] h-[38px] rounded-[4px] bg-[#1a1a2e] border-[1.5px] border-[#47106B] flex items-center justify-center text-[#A8A8B8] hover:text-white shrink-0"
+                    aria-label="Attach a photo"
+                    title="Attach a photo"
+                  >
+                    <Camera className="w-[17px] h-[17px]" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleToggleRecording}
+                    disabled={stage === 'sending'}
+                    className={`w-[38px] h-[38px] rounded-[4px] border-[1.5px] flex items-center justify-center shrink-0 ${
+                      isRecording ? 'bg-[#C96470]/15 border-[#C96470] text-[#C96470] animate-pulse' : 'bg-[#1a1a2e] border-[#47106B] text-[#A8A8B8] hover:text-white'
+                    }`}
+                    aria-label={isRecording ? 'Stop recording' : 'Record a voice note'}
+                    title={isRecording ? 'Stop recording' : 'Record a voice note'}
+                  >
+                    {isRecording ? <Square className="w-[15px] h-[15px]" /> : <Mic className="w-[17px] h-[17px]" />}
+                  </button>
+                  {isRecording && <span className="text-[11.5px] text-[#C96470] font-bold">Recording…</span>}
+                </div>
+
+                {error && <p className="text-[12px] text-[#C96470] mt-3">{error}</p>}
+
+                <button
+                  type="button"
+                  onClick={handleSend}
+                  disabled={stage === 'sending'}
+                  className="w-full h-12 mt-4 bg-[#1a1a2e] border-[1.5px] border-[#A8A8B8] rounded-[4px] text-white text-[13px] font-extrabold uppercase tracking-[1.5px] disabled:opacity-50"
+                >
+                  {stage === 'sending' ? 'Sending…' : 'Send'}
+                </button>
+              </>
+            )}
+
+            {stage === 'sent' && (
+              <div className="flex flex-col items-center text-center py-2">
+                <div className="w-[52px] h-[52px] rounded-full bg-[#1a1a2e] border-[1.5px] border-[#A8A8B8] flex items-center justify-center mb-4">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2">
+                    <path d="M20 6L9 17l-5-5" />
+                  </svg>
+                </div>
+                <div className="text-[16px] font-black uppercase tracking-tight text-white mb-2">You're in Mahta's inbox now.</div>
+                <div className="text-[13px] text-[#A8A8B8] leading-relaxed">Keep sending stuff — don't let her rest 😃</div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  );
+};
