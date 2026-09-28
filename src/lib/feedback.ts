@@ -1,5 +1,5 @@
-// Client side of the in-app feedback system: send a bug/idea/note (with an optional photo or
-// voice-note attachment) straight from the app, and check for Mahta's replies on it later.
+// Client side of the in-app feedback system: send a bug/idea/note (with an optional photo
+// attachment) straight from the app, and check for Mahta's replies and announcements on it later.
 import axios from 'axios';
 
 export type FeedbackCategory = 'bug' | 'idea' | 'hello';
@@ -34,29 +34,53 @@ export async function fetchMyFeedback(deviceId: string): Promise<MyFeedbackMessa
   return res.data.messages;
 }
 
-// Tracks the newest reply timestamp a tester has actually seen, so the feedback bubble can show an
-// unread badge when Mahta replies - same idea as the What's New "seen" tracking, just per-reply.
-const SEEN_REPLY_KEY = 'crate.feedback.lastSeenReplyAt.v1';
+export interface Broadcast {
+  id: string;
+  message: string;
+  createdAt: string;
+}
 
-function getLastSeenReplyAt(): string {
+export async function fetchBroadcasts(): Promise<Broadcast[]> {
+  const res = await axios.get('/api/broadcasts');
+  return res.data.broadcasts;
+}
+
+// Once a tester has actually seen a reply or an announcement, it disappears from their inbox for
+// good instead of piling up - so this tracks "already shown" ids rather than a single timestamp.
+// Pending messages (no reply yet) are never dismissed this way; they stay until they get a reply.
+const DISMISSED_KEY = 'crate.feedback.dismissed.v1';
+
+function getDismissedIds(): Set<string> {
   try {
-    return localStorage.getItem(SEEN_REPLY_KEY) || '';
+    const raw = localStorage.getItem(DISMISSED_KEY);
+    return new Set(raw ? JSON.parse(raw) : []);
   } catch {
-    return '';
+    return new Set();
   }
 }
 
-export function markRepliesSeen(messages: MyFeedbackMessage[]): void {
-  const latest = messages.reduce((max, m) => (m.repliedAt && m.repliedAt > max ? m.repliedAt : max), '');
-  if (!latest) return;
+function saveDismissedIds(ids: Set<string>): void {
   try {
-    localStorage.setItem(SEEN_REPLY_KEY, latest);
+    localStorage.setItem(DISMISSED_KEY, JSON.stringify([...ids]));
   } catch {
-    // Storage unavailable - the badge will just keep showing, harmless
+    // Storage unavailable - items just won't disappear, harmless
   }
 }
 
-export function hasUnreadReply(messages: MyFeedbackMessage[]): boolean {
-  const lastSeen = getLastSeenReplyAt();
-  return messages.some((m) => m.repliedAt && m.repliedAt > lastSeen);
+export function isDismissed(id: string): boolean {
+  return getDismissedIds().has(id);
+}
+
+export function dismiss(ids: string[]): void {
+  if (ids.length === 0) return;
+  const current = getDismissedIds();
+  ids.forEach((id) => current.add(id));
+  saveDismissedIds(current);
+}
+
+export function hasUnseenInbox(messages: MyFeedbackMessage[], broadcasts: Broadcast[]): boolean {
+  const dismissed = getDismissedIds();
+  const unreadReply = messages.some((m) => m.adminReply && !dismissed.has(m.id));
+  const unreadBroadcast = broadcasts.some((b) => !dismissed.has(b.id));
+  return unreadReply || unreadBroadcast;
 }

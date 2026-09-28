@@ -299,6 +299,19 @@ async function startServer() {
     res.json({ messages: feedback.listFeedback() });
   });
 
+  // BROADCASTS: one message from Mahta to every tester at once, shown on their feedback bubble
+  app.get("/api/broadcasts", (req, res) => {
+    res.json({ broadcasts: feedback.listBroadcasts() });
+  });
+
+  app.post("/api/admin/broadcast", (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    const message = typeof req.body?.message === "string" ? req.body.message : "";
+    const result = feedback.sendBroadcast(message);
+    if (result.status === "invalid") return res.status(400).json({ error: "Write something first." });
+    res.json({ ok: true, id: result.id });
+  });
+
   app.post("/api/admin/feedback/:id/seen", (req, res) => {
     if (!requireAdmin(req, res)) return;
     feedback.markSeen(req.params.id);

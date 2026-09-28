@@ -1,6 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { X, Camera } from 'lucide-react';
-import { submitFeedback, fetchMyFeedback, markRepliesSeen, hasUnreadReply, FeedbackCategory, MyFeedbackMessage } from '../lib/feedback';
+import {
+  submitFeedback,
+  fetchMyFeedback,
+  fetchBroadcasts,
+  isDismissed,
+  dismiss,
+  hasUnseenInbox,
+  FeedbackCategory,
+  MyFeedbackMessage,
+  Broadcast,
+} from '../lib/feedback';
 
 interface FeedbackBubbleProps {
   deviceId: string;
@@ -30,18 +40,18 @@ export const FeedbackBubble: React.FC<FeedbackBubbleProps> = ({ deviceId, hasDoc
   const [message, setMessage] = useState('');
   const [attachment, setAttachment] = useState<{ dataUrl: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [myMessages, setMyMessages] = useState<MyFeedbackMessage[] | null>(null);
+  const [myMessages, setMyMessages] = useState<MyFeedbackMessage[]>([]);
+  const [broadcasts, setBroadcasts] = useState<Broadcast[]>([]);
   const [hasUnread, setHasUnread] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const loadMine = () => {
-    fetchMyFeedback(deviceId)
-      .then((messages) => {
-        setMyMessages(messages);
-        setHasUnread(hasUnreadReply(messages));
-      })
-      .catch(() => {});
+    Promise.all([fetchMyFeedback(deviceId).catch(() => []), fetchBroadcasts().catch(() => [])]).then(([messages, bc]) => {
+      setMyMessages(messages);
+      setBroadcasts(bc);
+      setHasUnread(hasUnseenInbox(messages, bc));
+    });
   };
 
   useEffect(() => {
@@ -49,7 +59,21 @@ export const FeedbackBubble: React.FC<FeedbackBubbleProps> = ({ deviceId, hasDoc
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deviceId]);
 
+  // A reply/announcement only needs to be seen once - after that it's dismissed for good so the
+  // inbox doesn't pile up. Pending messages (no reply yet) are never dismissed; they stay until
+  // replied so a tester always knows something's still in queue.
+  const visibleReplies = myMessages.filter((m) => !m.adminReply || !isDismissed(m.id));
+  const visibleBroadcasts = broadcasts.filter((b) => !isDismissed(b.id));
+
+  // Leaving the inbox (closing it, or moving on to send something new) is what "having seen it"
+  // means - dismissing right when it opens would make the item vanish before it ever rendered.
+  const dismissInboxIfShown = () => {
+    if (stage !== 'inbox') return;
+    dismiss([...myMessages.filter((m) => m.adminReply).map((m) => m.id), ...broadcasts.map((b) => b.id)]);
+  };
+
   const reset = () => {
+    dismissInboxIfShown();
     setStage('closed');
     setCategory(null);
     setMessage('');
@@ -57,16 +81,16 @@ export const FeedbackBubble: React.FC<FeedbackBubbleProps> = ({ deviceId, hasDoc
     setError(null);
   };
 
+  const goToCompose = () => {
+    dismissInboxIfShown();
+    setStage('choose');
+  };
+
   const openBubble = () => {
-    // Testers with a reply waiting land on the inbox so they actually see it, instead of it sitting
-    // unseen behind the "found a bug?" picker every time they open this.
-    if (myMessages && myMessages.length > 0) {
-      setStage('inbox');
-      markRepliesSeen(myMessages);
-      setHasUnread(false);
-    } else {
-      setStage('choose');
-    }
+    // Anything waiting (a reply, an announcement, or a message still pending one) lands on the
+    // inbox first, instead of it sitting unseen behind the "found a bug?" picker.
+    setStage(visibleReplies.length > 0 || visibleBroadcasts.length > 0 ? 'inbox' : 'choose');
+    setHasUnread(false);
   };
 
   const handlePickCategory = (value: FeedbackCategory) => {
@@ -171,9 +195,15 @@ export const FeedbackBubble: React.FC<FeedbackBubbleProps> = ({ deviceId, hasDoc
             {stage === 'inbox' && (
               <>
                 <div className="text-[21px] font-black uppercase tracking-tight mb-1.5">Your messages</div>
-                <p className="text-[13px] text-[#A8A8B8] mb-4 leading-relaxed">Everything you've sent, and any replies.</p>
+                <p className="text-[13px] text-[#A8A8B8] mb-4 leading-relaxed">New replies and updates - this clears once you've seen it.</p>
                 <div className="flex flex-col gap-2.5 max-h-[45vh] overflow-y-auto mb-3.5">
-                  {(myMessages ?? []).map((m) => (
+                  {visibleBroadcasts.map((b) => (
+                    <div key={b.id} className="bg-[#1a1a2e] border-[1.5px] border-[#2ebd54]/60 rounded-[4px] p-3.5">
+                      <div className="text-[9.5px] font-extrabold uppercase tracking-wider text-[#2ebd54] mb-1.5">📣 From Mahta, to everyone</div>
+                      <p className="text-[13px] text-white leading-relaxed">{b.message}</p>
+                    </div>
+                  ))}
+                  {visibleReplies.map((m) => (
                     <div key={m.id} className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] p-3.5">
                       <div className="flex items-center gap-2 mb-1.5">
                         <span className="text-[14px]">{CATEGORIES.find((c) => c.value === m.category)?.emoji}</span>
@@ -195,7 +225,7 @@ export const FeedbackBubble: React.FC<FeedbackBubbleProps> = ({ deviceId, hasDoc
                 </div>
                 <button
                   type="button"
-                  onClick={() => setStage('choose')}
+                  onClick={goToCompose}
                   className="w-full h-12 bg-[#1a1a2e] border-[1.5px] border-[#A8A8B8] rounded-[4px] text-white text-[13px] font-extrabold uppercase tracking-[1.5px]"
                 >
                   + Send something new

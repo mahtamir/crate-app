@@ -22,6 +22,12 @@ db.exec(`
     replied_at    TEXT,
     created_at    TEXT NOT NULL
   );
+
+  CREATE TABLE IF NOT EXISTS broadcasts (
+    id          TEXT PRIMARY KEY,
+    message     TEXT NOT NULL,
+    created_at  TEXT NOT NULL
+  );
 `);
 
 // Attachments are small (a phone screenshot or a short voice note), so they're kept as plain files
@@ -155,6 +161,28 @@ export function myFeedback(deviceId: string): FeedbackMessage[] {
     .prepare("SELECT * FROM feedback_messages WHERE device_id = ? ORDER BY created_at DESC LIMIT 20")
     .all(deviceId) as any[];
   return rows.map((r) => toMessage(r, ""));
+}
+
+export interface Broadcast {
+  id: string;
+  message: string;
+  createdAt: string;
+}
+
+/** A message sent to every tester at once (e.g. "shipped a fix for X"), separate from replies to a
+ *  specific person's feedback thread. */
+export function sendBroadcast(message: string): { status: "ok"; id: string } | { status: "invalid" } {
+  const trimmed = message.trim().slice(0, 2000);
+  if (!trimmed) return { status: "invalid" };
+  const id = crypto.randomUUID();
+  db.prepare("INSERT INTO broadcasts (id, message, created_at) VALUES (?, ?, ?)").run(id, trimmed, new Date().toISOString());
+  return { status: "ok", id };
+}
+
+/** Most recent broadcasts, newest first - shown to every tester and to Mahta as a sent history. */
+export function listBroadcasts(limit = 20): Broadcast[] {
+  const rows = db.prepare("SELECT * FROM broadcasts ORDER BY created_at DESC LIMIT ?").all(limit) as any[];
+  return rows.map((r) => ({ id: r.id, message: r.message, createdAt: r.created_at }));
 }
 
 export function getAttachmentMime(filename: string): string {

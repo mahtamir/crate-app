@@ -24,6 +24,77 @@ const CATEGORY_LABEL: Record<FeedbackMessage['category'], string> = {
   hello: '💬 Hello',
 };
 
+interface BroadcastRow {
+  id: string;
+  message: string;
+  createdAt: string;
+}
+
+const BroadcastPanel: React.FC<{ adminKey: string }> = ({ adminKey }) => {
+  const [broadcasts, setBroadcasts] = useState<BroadcastRow[]>([]);
+  const [draft, setDraft] = useState('');
+  const [isSending, setIsSending] = useState(false);
+  const [sent, setSent] = useState(false);
+
+  const load = () => {
+    axios.get('/api/broadcasts').then((res) => setBroadcasts(res.data.broadcasts)).catch(() => {});
+  };
+
+  useEffect(load, []);
+
+  const handleSend = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    const message = draft.trim();
+    if (!message) return;
+    setIsSending(true);
+    setSent(false);
+    axios
+      .post('/api/admin/broadcast', { message }, { headers: { 'x-admin-key': adminKey } })
+      .then(() => {
+        setDraft('');
+        setSent(true);
+        load();
+        setTimeout(() => setSent(false), 2000);
+      })
+      .finally(() => setIsSending(false));
+  };
+
+  return (
+    <div className="bg-[#1a1a2e] border-[1.5px] border-[#2ebd54]/60 rounded-[4px] p-4 flex flex-col gap-3">
+      <div>
+        <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#2ebd54]">📣 Message everyone</span>
+        <p className="text-[11px] text-[#A8A8B8] mt-0.5">Shows up in every tester's feedback bubble - good for "shipped a fix" updates.</p>
+      </div>
+      <form onSubmit={handleSend} className="flex gap-2">
+        <input
+          type="text"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          placeholder="e.g. Fixed the search bug from earlier - try it now!"
+          className="flex-1 h-[38px] bg-[#041208]/90 border-[1.5px] border-[#47106B] rounded-[4px] px-3 text-white text-[16px] focus:outline-none focus:border-[#7424A9]"
+        />
+        <button
+          type="submit"
+          disabled={isSending || !draft.trim()}
+          className="h-[38px] px-4 bg-[#1F6131] border-[1.5px] border-[#2ebd54] rounded-[4px] text-white text-[11.5px] font-extrabold uppercase tracking-wider disabled:opacity-50 flex items-center gap-1.5"
+        >
+          {isSending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : sent ? 'Sent!' : 'Send to all'}
+        </button>
+      </form>
+      {broadcasts.length > 0 && (
+        <div className="flex flex-col gap-1.5 pt-1">
+          {broadcasts.slice(0, 5).map((b) => (
+            <div key={b.id} className="text-[11.5px] text-[#A8A8B8] flex items-start gap-2">
+              <span className="shrink-0 text-[10px] font-mono mt-0.5">{new Date(b.createdAt).toLocaleDateString()}</span>
+              <span className="text-white">{b.message}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
 const FeedbackInbox: React.FC<{ adminKey: string }> = ({ adminKey }) => {
   const [messages, setMessages] = useState<FeedbackMessage[] | null>(null);
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
@@ -322,7 +393,10 @@ export const AdminDashboard: React.FC = () => {
         </div>
 
         {tab === 'feedback' ? (
-          <FeedbackInbox adminKey={key} />
+          <div className="flex flex-col gap-4">
+            <BroadcastPanel adminKey={key} />
+            <FeedbackInbox adminKey={key} />
+          </div>
         ) : !overview ? (
           <div className="flex items-center justify-center py-16 text-[#A8A8B8]"><Loader2 className="w-5 h-5 animate-spin" /></div>
         ) : (
