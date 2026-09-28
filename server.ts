@@ -569,6 +569,11 @@ async function startServer() {
       setHeaders: (res, filePath) => {
         if (filePath.endsWith("index.html")) {
           res.setHeader("Cache-Control", "no-store");
+        } else if (filePath.endsWith(`${path.sep}sw.js`)) {
+          // Home-screen (PWA) installs only ever learn about a new build through this file - if a
+          // browser or iOS's own cache serves a stale copy of it, the update check never even sees
+          // the new bytes and silently skips the update, sometimes for up to a day.
+          res.setHeader("Cache-Control", "no-store");
         } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
           res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
         }
