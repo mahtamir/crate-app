@@ -125,6 +125,10 @@ export function findMatches(seed: AnalyzedTrack, sort: string, priority: MatchPr
 
   const scored = db.findByBpmWindow(seed.bpm, BPM_WINDOW)
     .filter((t) => t.id !== seed.id && !(normalize(t.artist) === seedArtist && normalizeTitle(t.title) === seedTitle))
+    // A track with no preview clip can't be auditioned in the app at all - showing it high in the
+    // list (or at all) next to ones that play reads as broken, not as "a real match with no audio."
+    // Filtered here, before the per-artist cap and limit, so "16 matches" means 16 playable ones.
+    .filter((t) => !!t.previewUrl)
     .map((t) => scoreCandidate(seed, t, priority))
     .filter((m): m is ScoredMatch => m !== null)
     .sort((a, b) => b.score - a.score || a.bpmDelta - b.bpmDelta);
