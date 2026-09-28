@@ -127,21 +127,33 @@ async function startServer() {
     res.json({ deviceId: result.deviceId, name: result.name, returning: result.returning });
   });
 
-  // A 4-6 digit pass is short enough to guess by hand if given unlimited tries, so entering one is
-  // capped per address. In-memory is enough here: a restart clearing it is not worth a table.
-  const passAttempts = new Map<string, { count: number; firstAt: number }>();
+  // A 4-6 digit pass is short enough to guess by hand given unlimited tries, so wrong guesses are
+  // capped per address. Only wrong ones count - a correct pass always gets in and also clears the
+  // counter, so someone entering their own real pass a bunch of times across a few devices (which
+  // is exactly what testing on a phone, a home-screen install, and a browser looks like) is never
+  // the thing that trips this. In-memory is enough here: a restart clearing it is not worth a table.
+  const failedPassAttempts = new Map<string, { count: number; firstAt: number }>();
   const ATTEMPT_WINDOW_MS = 10 * 60 * 1000;
-  const MAX_ATTEMPTS = 12;
+  const MAX_FAILED_ATTEMPTS = 12;
 
-  const tooManyAttempts = (ip: string): boolean => {
-    const now = Date.now();
-    const seen = passAttempts.get(ip);
-    if (!seen || now - seen.firstAt > ATTEMPT_WINDOW_MS) {
-      passAttempts.set(ip, { count: 1, firstAt: now });
+  const isBlocked = (ip: string): boolean => {
+    const seen = failedPassAttempts.get(ip);
+    if (!seen) return false;
+    if (Date.now() - seen.firstAt > ATTEMPT_WINDOW_MS) {
+      failedPassAttempts.delete(ip);
       return false;
     }
-    seen.count += 1;
-    return seen.count > MAX_ATTEMPTS;
+    return seen.count >= MAX_FAILED_ATTEMPTS;
+  };
+
+  const recordFailedAttempt = (ip: string): void => {
+    const now = Date.now();
+    const seen = failedPassAttempts.get(ip);
+    if (!seen || now - seen.firstAt > ATTEMPT_WINDOW_MS) {
+      failedPassAttempts.set(ip, { count: 1, firstAt: now });
+    } else {
+      seen.count += 1;
+    }
   };
 
   app.post("/api/access/set-pass", (req, res) => {
@@ -158,11 +170,16 @@ async function startServer() {
 
   app.post("/api/access/login-pass", (req, res) => {
     const pass = typeof req.body?.pass === "string" ? req.body.pass : "";
-    if (tooManyAttempts(req.ip || "unknown")) {
-      return res.status(429).json({ error: "Too many tries. Wait a few minutes and try again." });
+    const ip = req.ip || "unknown";
+    if (isBlocked(ip)) {
+      return res.status(429).json({ error: "Too many wrong tries. Wait a few minutes and try again." });
     }
     const device = access.findDeviceByPass(pass);
-    if (!device) return res.status(404).json({ error: "That pass doesn't match anyone. Check it, or use your invite link." });
+    if (!device) {
+      recordFailedAttempt(ip);
+      return res.status(404).json({ error: "That pass doesn't match anyone. Check it, or use your invite link." });
+    }
+    failedPassAttempts.delete(ip);
     access.touchDevice(device.device_id);
     res.json({ deviceId: device.device_id, name: device.name });
   });

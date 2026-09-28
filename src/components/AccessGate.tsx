@@ -9,14 +9,15 @@ interface AccessGateProps {
   onDone: (device: DeviceInfo) => void;
 }
 
-type Step = 'checking' | 'code' | 'confirm' | 'name' | 'pass';
+type Step = 'checking' | 'welcome' | 'code' | 'confirm' | 'name' | 'pass';
 
 export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
   // A link with a code in it is checked automatically on load - nobody should have to type or even
-  // see a code they just tapped a link to get here with. Typing one in by hand is the fallback for
-  // landing on the bare site with no link at all.
+  // see a code they just tapped a link to get here with. Landing on the bare site with no link
+  // asks first whether this is a returning tester (straight to their pass) or someone brand new
+  // (the invite-code box), rather than assuming everyone here needs to type a code.
   const urlCode = inviteCodeFromUrl();
-  const [step, setStep] = useState<Step>(urlCode ? 'checking' : 'code');
+  const [step, setStep] = useState<Step>(urlCode ? 'checking' : 'welcome');
   const [pass, setPass] = useState('');
   const [code, setCode] = useState(urlCode ?? '');
   const [knownName, setKnownName] = useState<string | null>(null);
@@ -156,7 +157,7 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
             <div className="flex items-center justify-center py-16">
               <Loader2 className="w-5 h-5 animate-spin text-[#A8A8B8]" />
             </div>
-          ) : step === 'code' ? (
+          ) : step === 'welcome' ? (
             <>
               <div className="self-center px-3 py-1.5 rounded-[3px] bg-[#7424A9] border border-[#9b39df] text-white text-[10px] font-black uppercase tracking-[3px]">
                 You're Invited
@@ -167,6 +168,44 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
               <p className="text-center text-[13px] leading-relaxed text-[#A8A8B8] max-w-[300px] mx-auto">
                 No algorithm pushing the same overplayed tracks. Real sound matching — tempo, key, energy — so the deep cuts find <span className="text-white font-semibold">you</span> first.
               </p>
+
+              <AccessWaveform />
+
+              <div className="h-px bg-[#47106B]/40 max-w-[300px] w-full mx-auto" />
+
+              <div className="flex flex-col gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => { setPitchAlreadyShown(true); setStep('pass'); }}
+                  className="w-full h-[52px] bg-[#1F6131] border-[1.5px] border-[#2ebd54] rounded-[4px] text-white text-[13px] font-extrabold uppercase tracking-[2px] flex items-center justify-center gap-2"
+                >
+                  <span>I'm Already In The Beta</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setPitchAlreadyShown(true); setStep('code'); }}
+                  className="w-full h-[46px] border-[1.5px] border-[#47106B] rounded-[4px] text-[#A8A8B8] hover:text-white text-[12px] font-extrabold uppercase tracking-[2px]"
+                >
+                  I Have An Invite Code
+                </button>
+              </div>
+            </>
+          ) : step === 'code' ? (
+            <>
+              <div className="self-center px-3 py-1.5 rounded-[3px] bg-[#7424A9] border border-[#9b39df] text-white text-[10px] font-black uppercase tracking-[3px]">
+                You're Invited
+              </div>
+              {!pitchAlreadyShown && (
+                <>
+                  <h1 className="text-center text-[26px] font-black uppercase tracking-tight leading-[1.15]">
+                    A Private AI Beta<br />For DJs Who Dig Deeper
+                  </h1>
+                  <p className="text-center text-[13px] leading-relaxed text-[#A8A8B8] max-w-[300px] mx-auto">
+                    No algorithm pushing the same overplayed tracks. Real sound matching — tempo, key, energy — so the deep cuts find <span className="text-white font-semibold">you</span> first.
+                  </p>
+                </>
+              )}
 
               <AccessWaveform />
 
@@ -198,7 +237,7 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
 
               <button
                 type="button"
-                onClick={() => { setStep('pass'); setError(null); }}
+                onClick={() => { setPitchAlreadyShown(true); setStep('pass'); setError(null); }}
                 className="text-[11.5px] text-[#A8A8B8] hover:text-white underline decoration-dotted self-center"
               >
                 Already in the beta? Use your pass
@@ -336,7 +375,7 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
         </div>
 
         <p className="relative z-10 text-[11px] text-center text-[#A8A8B8]/70 leading-relaxed mt-4">
-          {step === 'code' || step === 'confirm'
+          {step === 'welcome' || step === 'code' || step === 'confirm'
             ? "Private beta · invite-only · one tester per code"
             : step === 'pass'
               ? "Forgot it? Ask whoever invited you to look it up."
