@@ -33,3 +33,30 @@ export async function fetchMyFeedback(deviceId: string): Promise<MyFeedbackMessa
   const res = await axios.get('/api/feedback/mine', { params: { deviceId } });
   return res.data.messages;
 }
+
+// Tracks the newest reply timestamp a tester has actually seen, so the feedback bubble can show an
+// unread badge when Mahta replies - same idea as the What's New "seen" tracking, just per-reply.
+const SEEN_REPLY_KEY = 'crate.feedback.lastSeenReplyAt.v1';
+
+function getLastSeenReplyAt(): string {
+  try {
+    return localStorage.getItem(SEEN_REPLY_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function markRepliesSeen(messages: MyFeedbackMessage[]): void {
+  const latest = messages.reduce((max, m) => (m.repliedAt && m.repliedAt > max ? m.repliedAt : max), '');
+  if (!latest) return;
+  try {
+    localStorage.setItem(SEEN_REPLY_KEY, latest);
+  } catch {
+    // Storage unavailable - the badge will just keep showing, harmless
+  }
+}
+
+export function hasUnreadReply(messages: MyFeedbackMessage[]): boolean {
+  const lastSeen = getLastSeenReplyAt();
+  return messages.some((m) => m.repliedAt && m.repliedAt > lastSeen);
+}

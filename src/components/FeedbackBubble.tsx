@@ -1,13 +1,13 @@
-import React, { useRef, useState } from 'react';
-import { X, Camera, Mic, Square } from 'lucide-react';
-import { submitFeedback, FeedbackCategory } from '../lib/feedback';
+import React, { useEffect, useRef, useState } from 'react';
+import { X, Camera } from 'lucide-react';
+import { submitFeedback, fetchMyFeedback, markRepliesSeen, hasUnreadReply, FeedbackCategory, MyFeedbackMessage } from '../lib/feedback';
 
 interface FeedbackBubbleProps {
   deviceId: string;
   hasDockedPlayer: boolean;
 }
 
-type Stage = 'closed' | 'choose' | 'compose' | 'sending' | 'sent';
+type Stage = 'closed' | 'inbox' | 'choose' | 'compose' | 'sending' | 'sent';
 
 const CATEGORIES: { value: FeedbackCategory; emoji: string; label: string }[] = [
   { value: 'bug', emoji: '🐛', label: 'Found something broken' },
@@ -28,22 +28,45 @@ export const FeedbackBubble: React.FC<FeedbackBubbleProps> = ({ deviceId, hasDoc
   const [stage, setStage] = useState<Stage>('closed');
   const [category, setCategory] = useState<FeedbackCategory | null>(null);
   const [message, setMessage] = useState('');
-  const [attachment, setAttachment] = useState<{ kind: 'photo' | 'voice'; dataUrl: string; label: string; previewUrl?: string } | null>(null);
-  const [isRecording, setIsRecording] = useState(false);
+  const [attachment, setAttachment] = useState<{ dataUrl: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [myMessages, setMyMessages] = useState<MyFeedbackMessage[] | null>(null);
+  const [hasUnread, setHasUnread] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const chunksRef = useRef<Blob[]>([]);
+
+  const loadMine = () => {
+    fetchMyFeedback(deviceId)
+      .then((messages) => {
+        setMyMessages(messages);
+        setHasUnread(hasUnreadReply(messages));
+      })
+      .catch(() => {});
+  };
+
+  useEffect(() => {
+    loadMine();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deviceId]);
 
   const reset = () => {
-    if (attachment?.previewUrl) URL.revokeObjectURL(attachment.previewUrl);
     setStage('closed');
     setCategory(null);
     setMessage('');
     setAttachment(null);
     setError(null);
-    setIsRecording(false);
+  };
+
+  const openBubble = () => {
+    // Testers with a reply waiting land on the inbox so they actually see it, instead of it sitting
+    // unseen behind the "found a bug?" picker every time they open this.
+    if (myMessages && myMessages.length > 0) {
+      setStage('inbox');
+      markRepliesSeen(myMessages);
+      setHasUnread(false);
+    } else {
+      setStage('choose');
+    }
   };
 
   const handlePickCategory = (value: FeedbackCategory) => {
@@ -57,77 +80,25 @@ export const FeedbackBubble: React.FC<FeedbackBubbleProps> = ({ deviceId, hasDoc
     if (!file) return;
     try {
       const dataUrl = await readFileAsDataUrl(file);
-      setAttachment({ kind: 'photo', dataUrl, label: 'Photo attached' });
+      setAttachment({ dataUrl });
       setError(null);
     } catch {
       setError("Couldn't read that photo - try another one.");
     }
   };
 
-  // Not every browser supports the same recording format - iOS Safari can't record audio/webm at
-  // all (MediaRecorder either throws or silently produces an empty clip), while Chrome/Android
-  // default to webm. Picking one explicitly, in order of preference, avoids that silent failure.
-  const RECORDING_MIME_CANDIDATES = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'];
-
-  const handleToggleRecording = async () => {
-    if (isRecording) {
-      mediaRecorderRef.current?.stop();
-      return;
-    }
-    if (typeof MediaRecorder === 'undefined') {
-      setError("Voice recording isn't supported in this browser - try a screenshot instead?");
-      return;
-    }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const supportedMime = RECORDING_MIME_CANDIDATES.find((m) => MediaRecorder.isTypeSupported(m));
-      const recorder = supportedMime ? new MediaRecorder(stream, { mimeType: supportedMime }) : new MediaRecorder(stream);
-      chunksRef.current = [];
-      recorder.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data); };
-      recorder.onstop = async () => {
-        stream.getTracks().forEach((t) => t.stop());
-        try {
-          if (chunksRef.current.length === 0) {
-            setError("That recording came out empty - try again?");
-            setIsRecording(false);
-            return;
-          }
-          const blob = new Blob(chunksRef.current, { type: recorder.mimeType || supportedMime || 'audio/webm' });
-          const dataUrl = await new Promise<string>((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = () => resolve(reader.result as string);
-            reader.onerror = () => reject(reader.error);
-            reader.readAsDataURL(blob);
-          });
-          setAttachment({ kind: 'voice', dataUrl, label: 'Voice note recorded', previewUrl: URL.createObjectURL(blob) });
-          setError(null);
-        } catch {
-          setError("Couldn't process that recording - try again?");
-        } finally {
-          setIsRecording(false);
-        }
-      };
-      mediaRecorderRef.current = recorder;
-      recorder.start();
-      setIsRecording(true);
-      setError(null);
-    } catch {
-      setError("Couldn't access the microphone - check your browser's mic permission for this site.");
-      setIsRecording(false);
-    }
-  };
-
   const handleSend = async () => {
     if (!category) return;
     if (!message.trim() && !attachment) {
-      setError('Type something, or attach a screenshot or voice note.');
+      setError('Type something, or attach a screenshot.');
       return;
     }
     setStage('sending');
     setError(null);
     try {
-      await submitFeedback(deviceId, category, message, attachment ? { kind: attachment.kind, dataUrl: attachment.dataUrl } : null);
+      await submitFeedback(deviceId, category, message, attachment ? { kind: 'photo', dataUrl: attachment.dataUrl } : null);
       setStage('sent');
+      loadMine();
       setTimeout(reset, 2200);
     } catch (err: any) {
       setError(err.response?.data?.error || "Couldn't send that - try again?");
@@ -152,7 +123,7 @@ export const FeedbackBubble: React.FC<FeedbackBubbleProps> = ({ deviceId, hasDoc
 
       <button
         type="button"
-        onClick={() => setStage('choose')}
+        onClick={openBubble}
         className="absolute right-4 z-50 w-[54px] h-[54px] rounded-full flex items-center justify-center gap-1 cursor-pointer"
         style={{
           bottom: bubbleBottom,
@@ -163,11 +134,17 @@ export const FeedbackBubble: React.FC<FeedbackBubbleProps> = ({ deviceId, hasDoc
           boxShadow: '0 8px 24px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.06)',
         }}
         aria-label="Send feedback"
-        title="Found a bug or have an idea?"
+        title={hasUnread ? 'Mahta replied to your message' : 'Found a bug or have an idea?'}
       >
         <span className="w-[5px] h-[5px] rounded-full bg-[#d8d8d8] opacity-50 translate-y-[1px]" />
         <span className="w-[5px] h-[5px] rounded-full bg-[#d8d8d8] opacity-95 -translate-y-[2px]" />
         <span className="w-[5px] h-[5px] rounded-full bg-[#d8d8d8] opacity-70" />
+        {hasUnread && (
+          <span className="absolute -top-0.5 -right-0.5 flex h-3 w-3">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#2ebd54] opacity-75" />
+            <span className="relative inline-flex rounded-full h-3 w-3 bg-[#2ebd54] border-[1.5px] border-[#020904]" />
+          </span>
+        )}
       </button>
 
       {stage !== 'closed' && (
@@ -190,6 +167,41 @@ export const FeedbackBubble: React.FC<FeedbackBubbleProps> = ({ deviceId, hasDoc
                 </button>
               )}
             </div>
+
+            {stage === 'inbox' && (
+              <>
+                <div className="text-[21px] font-black uppercase tracking-tight mb-1.5">Your messages</div>
+                <p className="text-[13px] text-[#A8A8B8] mb-4 leading-relaxed">Everything you've sent, and any replies.</p>
+                <div className="flex flex-col gap-2.5 max-h-[45vh] overflow-y-auto mb-3.5">
+                  {(myMessages ?? []).map((m) => (
+                    <div key={m.id} className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] p-3.5">
+                      <div className="flex items-center gap-2 mb-1.5">
+                        <span className="text-[14px]">{CATEGORIES.find((c) => c.value === m.category)?.emoji}</span>
+                        <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#A8A8B8]">
+                          {new Date(m.createdAt).toLocaleDateString()}
+                        </span>
+                      </div>
+                      {m.message && <p className="text-[13px] text-white leading-relaxed">{m.message}</p>}
+                      {m.adminReply ? (
+                        <div className="mt-2.5 pl-3 border-l-[2px] border-[#2ebd54]">
+                          <div className="text-[9.5px] font-extrabold uppercase tracking-wider text-[#2ebd54] mb-0.5">Mahta replied</div>
+                          <p className="text-[12.5px] text-[#A8A8B8] leading-relaxed">{m.adminReply}</p>
+                        </div>
+                      ) : (
+                        <p className="text-[11px] text-[#A8A8B8]/60 italic mt-1.5">No reply yet</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setStage('choose')}
+                  className="w-full h-12 bg-[#1a1a2e] border-[1.5px] border-[#A8A8B8] rounded-[4px] text-white text-[13px] font-extrabold uppercase tracking-[1.5px]"
+                >
+                  + Send something new
+                </button>
+              </>
+            )}
 
             {stage === 'choose' && (
               <>
@@ -221,12 +233,15 @@ export const FeedbackBubble: React.FC<FeedbackBubbleProps> = ({ deviceId, hasDoc
                 </div>
 
                 <p className="text-[12.5px] text-[#A8A8B8] mb-3 leading-relaxed">
-                  Send me a screenshot, record a voice note, or whatever's easiest — I'll work on it and let you know.
+                  Send me a screenshot or just type it out — I'll work on it and let you know.
                 </p>
 
                 <textarea
                   value={message}
-                  onChange={(e) => setMessage(e.target.value)}
+                  onChange={(e) => {
+                    setMessage(e.target.value);
+                    setError(null);
+                  }}
                   disabled={stage === 'sending'}
                   placeholder="What's up?"
                   rows={4}
@@ -236,24 +251,12 @@ export const FeedbackBubble: React.FC<FeedbackBubbleProps> = ({ deviceId, hasDoc
                 {attachment && (
                   <div className="mt-2 flex flex-col gap-1.5">
                     <div className="flex items-center gap-2 text-[11.5px] text-[#2ebd54] font-bold">
-                      <span>✓ {attachment.label}</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (attachment.previewUrl) URL.revokeObjectURL(attachment.previewUrl);
-                          setAttachment(null);
-                        }}
-                        className="text-[#A8A8B8] hover:text-white underline decoration-dotted"
-                      >
+                      <span>✓ Photo attached</span>
+                      <button type="button" onClick={() => setAttachment(null)} className="text-[#A8A8B8] hover:text-white underline decoration-dotted">
                         remove
                       </button>
                     </div>
-                    {attachment.kind === 'voice' && attachment.previewUrl && (
-                      <audio controls src={attachment.previewUrl} className="h-9 w-full" />
-                    )}
-                    {attachment.kind === 'photo' && (
-                      <img src={attachment.dataUrl} alt="Attached screenshot" className="max-h-32 rounded-[4px] border-[1.5px] border-[#47106B] object-contain" />
-                    )}
+                    <img src={attachment.dataUrl} alt="Attached screenshot" className="max-h-32 rounded-[4px] border-[1.5px] border-[#47106B] object-contain" />
                   </div>
                 )}
 
@@ -269,19 +272,6 @@ export const FeedbackBubble: React.FC<FeedbackBubbleProps> = ({ deviceId, hasDoc
                   >
                     <Camera className="w-[17px] h-[17px]" />
                   </button>
-                  <button
-                    type="button"
-                    onClick={handleToggleRecording}
-                    disabled={stage === 'sending'}
-                    className={`w-[38px] h-[38px] rounded-[4px] border-[1.5px] flex items-center justify-center shrink-0 ${
-                      isRecording ? 'bg-[#C96470]/15 border-[#C96470] text-[#C96470] animate-pulse' : 'bg-[#1a1a2e] border-[#47106B] text-[#A8A8B8] hover:text-white'
-                    }`}
-                    aria-label={isRecording ? 'Stop recording' : 'Record a voice note'}
-                    title={isRecording ? 'Stop recording' : 'Record a voice note'}
-                  >
-                    {isRecording ? <Square className="w-[15px] h-[15px]" /> : <Mic className="w-[17px] h-[17px]" />}
-                  </button>
-                  {isRecording && <span className="text-[11.5px] text-[#C96470] font-bold">Recording…</span>}
                 </div>
 
                 {error && <p className="text-[12px] text-[#C96470] mt-3">{error}</p>}
