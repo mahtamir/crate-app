@@ -291,7 +291,10 @@ export const FeedbackBubble: React.FC<FeedbackBubbleProps> = ({ deviceId, hasDoc
                 )}
 
                 <div className="flex items-center gap-2 mt-3">
-                  <input ref={fileInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={handlePhotoChange} />
+                  {/* No `capture` attribute here on purpose - that forces straight to the camera on
+                      most mobile browsers and skips the photo library, which is exactly where a
+                      screenshot of a bug lives. This gives the normal library/camera/files picker. */}
+                  <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoChange} />
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
