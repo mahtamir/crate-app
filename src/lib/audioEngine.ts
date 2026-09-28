@@ -459,10 +459,12 @@ class AudioEngine {
     }
 
     this.stop();
+    // Unlock iOS Safari's audio output synchronously within this tap, before the async fetch/decode
+    // below - resuming the context after that delay can leave playback silent with no error.
+    const ctx = this.getContext();
 
     try {
       const buffer = await this.fetchAndDecodeAudio(url);
-      const ctx = this.getContext();
       this.isPlayingAudition = true;
 
       const rate = 1 + (pitch / 100);
@@ -501,6 +503,23 @@ class AudioEngine {
     }
   }
 
+  /**
+   * A plain <audio> element plays through iOS's "ambient" sound category, which the physical
+   * silent switch mutes - unlike Web Audio API output, which iOS treats as real "playback" and
+   * never mutes. Routing the element's output through the (already-unlocked) AudioContext instead
+   * of letting it play directly makes it behave like Web Audio for that purpose, so the HTML5
+   * fallback path doesn't go silent on a muted iPhone even though the primary path never hits it.
+   */
+  private routeThroughAudioContext(audio: HTMLAudioElement): void {
+    try {
+      const ctx = this.getContext();
+      const source = ctx.createMediaElementSource(audio);
+      source.connect(ctx.destination);
+    } catch {
+      // Falls back to the element's own native output - still audible unless the switch is on.
+    }
+  }
+
   private playHtmlAudioFallback(
     url: string,
     options: SmartAuditionOptions = {}
@@ -511,6 +530,7 @@ class AudioEngine {
       // Try direct first, fallback to proxy
       const audio = new Audio(url);
       this.activeHtmlAudio = audio;
+      this.routeThroughAudioContext(audio);
 
       audio.onplay = () => {
         onProgress?.(null, 0);
@@ -532,6 +552,7 @@ class AudioEngine {
         const proxyUrl = `/api/audio-proxy?url=${encodeURIComponent(url)}`;
         const fallback = new Audio(proxyUrl);
         this.activeHtmlAudio = fallback;
+        this.routeThroughAudioContext(fallback);
 
         fallback.onplay = () => onProgress?.(null, 0);
         fallback.ontimeupdate = () => {
@@ -558,6 +579,7 @@ class AudioEngine {
         const proxyUrl = `/api/audio-proxy?url=${encodeURIComponent(url)}`;
         const fallback = new Audio(proxyUrl);
         this.activeHtmlAudio = fallback;
+        this.routeThroughAudioContext(fallback);
         fallback.play().catch(e => {
           this.stop();
           onError?.("Audio playback requires user interaction.");
@@ -898,6 +920,7 @@ class AudioEngine {
         this.isPlayingAudition = true;
         const audio = new Audio(url);
         this.activeHtmlAudio = audio;
+        this.routeThroughAudioContext(audio);
 
         audio.ontimeupdate = () => {
           if (!this.isPlayingAudition || !audio.duration) return;
@@ -914,6 +937,7 @@ class AudioEngine {
           const proxyUrl = `/api/audio-proxy?url=${encodeURIComponent(url)}`;
           const fallback = new Audio(proxyUrl);
           this.activeHtmlAudio = fallback;
+          this.routeThroughAudioContext(fallback);
           fallback.ontimeupdate = () => {
             if (!this.isPlayingAudition || !fallback.duration) return;
             onProgress?.(fallback.currentTime / fallback.duration, fallback.currentTime, fallback.duration);
@@ -936,6 +960,7 @@ class AudioEngine {
           const proxyUrl = `/api/audio-proxy?url=${encodeURIComponent(url)}`;
           const fallback = new Audio(proxyUrl);
           this.activeHtmlAudio = fallback;
+          this.routeThroughAudioContext(fallback);
           fallback.play().catch(() => {
             this.stop();
             onError?.("Audio playback requires user interaction.");

@@ -76,12 +76,19 @@ async function startServer() {
         return res.status(403).json({ error: "Audio host not allowed" });
       }
 
+      // Safari's <audio> element loads progressively via range requests, and expects a real 206
+      // Partial Content reply - not forwarding the client's Range header (and always answering 200)
+      // is exactly the kind of thing Safari on iOS silently refuses to play from, with no error
+      // event fired: the element just never starts, which reads as "no sound" with nothing to debug.
+      const range = req.headers.range;
       const response = await axios.get(audioUrl, {
         responseType: "stream",
         headers: {
-          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+          ...(typeof range === "string" ? { Range: range } : {}),
         },
-        timeout: 8000
+        timeout: 8000,
+        validateStatus: (status) => status === 200 || status === 206,
       });
 
       const contentType = response.headers["content-type"];
@@ -92,10 +99,16 @@ async function startServer() {
       }
       res.setHeader("Access-Control-Allow-Origin", "*");
       res.setHeader("Cache-Control", "public, max-age=86400");
+      res.setHeader("Accept-Ranges", "bytes");
       const contentLength = response.headers["content-length"];
       if (typeof contentLength === "string" || typeof contentLength === "number") {
         res.setHeader("Content-Length", contentLength);
       }
+      const contentRange = response.headers["content-range"];
+      if (typeof contentRange === "string") {
+        res.setHeader("Content-Range", contentRange);
+      }
+      res.status(response.status);
       response.data.pipe(res);
     } catch (err: any) {
       res.status(502).json({ error: "Failed to stream audio preview" });
