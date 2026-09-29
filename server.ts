@@ -299,6 +299,13 @@ async function startServer() {
     res.json({ messages: feedback.listFeedback() });
   });
 
+  // Read-only view of the track library behind matching - how big it is, and how much of it
+  // matching can actually reach.
+  app.get("/api/admin/pool", (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    res.json(db.poolStats());
+  });
+
   // BROADCASTS: one message from Mahta to every tester at once, or to just one, shown on their bubble
   app.get("/api/broadcasts", (req, res) => {
     const deviceId = typeof req.query.deviceId === "string" ? req.query.deviceId : "";

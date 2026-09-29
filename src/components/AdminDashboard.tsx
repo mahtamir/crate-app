@@ -339,6 +339,115 @@ function timeAgo(iso: string): string {
   return `${Math.floor(hours / 24)}d ago`;
 }
 
+interface PoolStats {
+  total: number;
+  matchable: number;
+  noPreview: number;
+  noPreviewButHasIsrc: number;
+  withKey: number;
+  withEnergy: number;
+  withValence: number;
+  artists: number;
+  expandedArtists: number;
+  bpmBands: { band: string; total: number; matchable: number }[];
+  topArtists: { artist: string; total: number; matchable: number }[];
+}
+
+/** The track library behind matching. Read-only: it reports, it never changes anything. */
+const LibraryPanel: React.FC<{ adminKey: string }> = ({ adminKey }) => {
+  const [stats, setStats] = useState<PoolStats | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    axios
+      .get('/api/admin/pool', { headers: { 'x-admin-key': adminKey } })
+      .then((res) => setStats(res.data))
+      .catch(() => setError("Couldn't load the library stats."));
+  }, [adminKey]);
+
+  if (error) return <div className="text-[12px] text-[#C96470]">{error}</div>;
+  if (!stats) return <div className="flex items-center justify-center py-16 text-[#A8A8B8]"><Loader2 className="w-5 h-5 animate-spin" /></div>;
+
+  const pct = (n: number) => (stats.total > 0 ? Math.round((n / stats.total) * 100) : 0);
+  const maxBand = Math.max(1, ...stats.bpmBands.map((b) => b.total));
+  const Tile: React.FC<{ value: React.ReactNode; label: string; tone?: string }> = ({ value, label, tone }) => (
+    <div className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] p-4">
+      <div className={`text-[26px] font-black ${tone ?? ''}`}>{value}</div>
+      <div className="text-[11px] text-[#A8A8B8] uppercase tracking-wider mt-0.5">{label}</div>
+    </div>
+  );
+
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+        <Tile value={stats.total} label="Tracks collected" />
+        <Tile value={stats.matchable} label="Usable for matching" tone="text-[#2ebd54]" />
+        <Tile value={stats.artists} label="Artists" />
+        <Tile value={stats.expandedArtists} label="Artists grown from" />
+      </div>
+
+      {stats.noPreview > 0 && (
+        <div className="bg-[#1a1a2e] border-[1.5px] border-[#C96470]/50 rounded-[4px] p-4 flex flex-col gap-1">
+          <div className="text-[12px] font-bold text-[#C96470] uppercase tracking-wider">
+            {stats.noPreview} tracks ({pct(stats.noPreview)}%) can never be matched
+          </div>
+          <div className="text-[11.5px] text-[#A8A8B8] leading-relaxed">
+            They have no preview clip, and matching only returns tracks that can be played.
+            {stats.noPreviewButHasIsrc > 0 && ` ${stats.noPreviewButHasIsrc} of them do have an ISRC, so a preview could be fetched for them.`}
+          </div>
+        </div>
+      )}
+
+      <div className="flex flex-col gap-2">
+        <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#A8A8B8]">Measured data</div>
+        <div className="grid grid-cols-3 gap-3.5">
+          <Tile value={`${pct(stats.withKey)}%`} label="Have key" />
+          <Tile value={`${pct(stats.withEnergy)}%`} label="Have energy" />
+          <Tile value={`${pct(stats.withValence)}%`} label="Have mood" />
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#A8A8B8]">
+          By tempo — green is what a search at that BPM can actually return
+        </div>
+        <div className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] p-4 flex flex-col gap-1.5">
+          {stats.bpmBands.length === 0 && <div className="text-[11.5px] text-[#A8A8B8]">No tracks yet.</div>}
+          {stats.bpmBands.map((b) => (
+            <div key={b.band} className="flex items-center gap-2.5 text-[11px]">
+              <span className="w-16 shrink-0 font-mono text-[#A8A8B8]">{b.band}</span>
+              <div className="flex-1 h-3.5 bg-[#020904] rounded-[2px] overflow-hidden flex">
+                <div className="h-full bg-[#2ebd54]" style={{ width: `${(b.matchable / maxBand) * 100}%` }} />
+                <div className="h-full bg-[#C96470]/40" style={{ width: `${((b.total - b.matchable) / maxBand) * 100}%` }} />
+              </div>
+              <span className="w-20 shrink-0 text-right tabular-nums">
+                <span className="text-[#2ebd54] font-bold">{b.matchable}</span>
+                <span className="text-[#A8A8B8]"> / {b.total}</span>
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#A8A8B8]">Biggest artists in the library</div>
+        <div className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] p-4 flex flex-col gap-1.5">
+          {stats.topArtists.length === 0 && <div className="text-[11.5px] text-[#A8A8B8]">No tracks yet.</div>}
+          {stats.topArtists.map((a) => (
+            <div key={a.artist} className="flex items-center justify-between gap-3 text-[11.5px]">
+              <span className="truncate">{a.artist}</span>
+              <span className="shrink-0 tabular-nums">
+                <span className="text-[#2ebd54] font-bold">{a.matchable}</span>
+                <span className="text-[#A8A8B8]"> / {a.total}</span>
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};
+
 const DirectMessageModal: React.FC<{ adminKey: string; target: { deviceId: string; name: string }; onClose: () => void }> = ({
   adminKey,
   target,
@@ -424,7 +533,7 @@ export const AdminDashboard: React.FC = () => {
   const [isCreating, setIsCreating] = useState(false);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [copyFailedCode, setCopyFailedCode] = useState<string | null>(null);
-  const [tab, setTab] = useState<'testers' | 'feedback'>('testers');
+  const [tab, setTab] = useState<'testers' | 'feedback' | 'library'>('testers');
   const [dmTarget, setDmTarget] = useState<{ deviceId: string; name: string } | null>(null);
 
   const load = (adminKey: string) => {
@@ -561,9 +670,20 @@ export const AdminDashboard: React.FC = () => {
           >
             Feedback
           </button>
+          <button
+            type="button"
+            onClick={() => setTab('library')}
+            className={`px-3.5 h-8 rounded-[4px] text-[11px] font-extrabold uppercase tracking-wider border-[1.5px] ${
+              tab === 'library' ? 'bg-[#7424A9]/20 border-[#7424A9] text-white' : 'border-transparent text-[#A8A8B8] hover:text-white'
+            }`}
+          >
+            Library
+          </button>
         </div>
 
-        {tab === 'feedback' ? (
+        {tab === 'library' ? (
+          <LibraryPanel adminKey={key} />
+        ) : tab === 'feedback' ? (
           <div className="flex flex-col gap-4">
             <BroadcastPanel adminKey={key} />
             <FeedbackInbox adminKey={key} />

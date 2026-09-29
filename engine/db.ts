@@ -205,6 +205,57 @@ export function countTracks(): number {
   return (db.prepare("SELECT COUNT(*) AS n FROM tracks").get() as any).n;
 }
 
+export interface PoolStats {
+  total: number;
+  /** Tracks findMatches can actually return: these are the only ones a search can ever surface. */
+  matchable: number;
+  /** Stored but unreachable for matching, and why. */
+  noPreview: number;
+  noPreviewButHasIsrc: number;
+  withKey: number;
+  withEnergy: number;
+  withValence: number;
+  artists: number;
+  expandedArtists: number;
+  /** Matchable track counts per 10-BPM band, so a thin tempo range is visible at a glance. */
+  bpmBands: { band: string; total: number; matchable: number }[];
+  topArtists: { artist: string; total: number; matchable: number }[];
+}
+
+/** A read-only picture of the library: how big it is, and how much of it matching can actually use. */
+export function poolStats(): PoolStats {
+  const one = (sql: string) => (db.prepare(sql).get() as any).n as number;
+  const bands = db
+    .prepare(`
+      SELECT CAST(bpm / 10 AS INTEGER) * 10 AS band,
+             COUNT(*) AS total,
+             SUM(CASE WHEN preview_url IS NOT NULL THEN 1 ELSE 0 END) AS matchable
+      FROM tracks GROUP BY band ORDER BY band
+    `)
+    .all() as { band: number; total: number; matchable: number }[];
+  const topArtists = db
+    .prepare(`
+      SELECT artist, COUNT(*) AS total,
+             SUM(CASE WHEN preview_url IS NOT NULL THEN 1 ELSE 0 END) AS matchable
+      FROM tracks GROUP BY artist_norm ORDER BY total DESC LIMIT 10
+    `)
+    .all() as { artist: string; total: number; matchable: number }[];
+
+  return {
+    total: one("SELECT COUNT(*) AS n FROM tracks"),
+    matchable: one("SELECT COUNT(*) AS n FROM tracks WHERE preview_url IS NOT NULL"),
+    noPreview: one("SELECT COUNT(*) AS n FROM tracks WHERE preview_url IS NULL"),
+    noPreviewButHasIsrc: one("SELECT COUNT(*) AS n FROM tracks WHERE preview_url IS NULL AND isrc IS NOT NULL"),
+    withKey: one("SELECT COUNT(*) AS n FROM tracks WHERE pitch IS NOT NULL AND mode IS NOT NULL"),
+    withEnergy: one("SELECT COUNT(*) AS n FROM tracks WHERE energy IS NOT NULL"),
+    withValence: one("SELECT COUNT(*) AS n FROM tracks WHERE valence IS NOT NULL"),
+    artists: one("SELECT COUNT(DISTINCT artist_norm) AS n FROM tracks"),
+    expandedArtists: one("SELECT COUNT(*) AS n FROM expanded_artists"),
+    bpmBands: bands.map((b) => ({ band: `${b.band}-${b.band + 9}`, total: b.total, matchable: b.matchable })),
+    topArtists,
+  };
+}
+
 export function knownIsrcs(isrcs: string[]): Set<string> {
   const found = new Set<string>();
   const stmt = db.prepare("SELECT 1 FROM tracks WHERE isrc = ?");
