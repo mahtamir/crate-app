@@ -48,7 +48,7 @@ function wordsMatch(q: string, t: string): boolean {
  *  - the full artist name must appear in the query
  *  - every remaining query word must belong to the title
  *  - at least one title word must be in the query (an artist name alone is not a track)
- * The only leniency is one typo per long word (see wordsMatch).
+ * The only leniency is typos: one per long word (wordsMatch), plus one short title word (titleWordsMatch).
  */
 export function queryMatchesTrack(query: string, artist: string, title: string): boolean {
   // A stored credit can list several artists ("Zisko, Chlär"); naming any one of them counts
@@ -66,9 +66,31 @@ function queryMatchesArtistAndTitle(query: string, artist: string, title: string
   for (let start = 0; start + aWords.length <= qWords.length; start++) {
     if (!aWords.every((w, k) => wordsMatch(qWords[start + k], w))) continue;
     const rest = [...qWords.slice(0, start), ...qWords.slice(start + aWords.length)];
-    if (rest.length > 0 && rest.every((w) => titleWords.some((t) => wordsMatch(w, t)))) return true;
+    if (rest.length > 0 && titleWordsMatch(rest, titleWords)) return true;
   }
   return false;
+}
+
+// Every query word must be a title word (typo rules as in wordsMatch). Additionally, ONE short word
+// (3-4 letters) may have one wrong letter ("i met yoi" -> "I met you"), but only when another title
+// word matched exactly - a lone short word like "live" must never become "Love".
+function titleWordsMatch(rest: string[], titleWords: string[]): boolean {
+  let exact = 0;
+  let shortTypos = 0;
+  for (const w of rest) {
+    if (titleWords.includes(w)) exact++;
+    else if (titleWords.some((t) => wordsMatch(w, t))) continue;
+    else if (w.length >= 3 && titleWords.some((t) => oneLetterSwapped(w, t))) shortTypos++;
+    else return false;
+  }
+  return shortTypos === 0 || (shortTypos === 1 && exact >= 1);
+}
+
+function oneLetterSwapped(a: string, b: string): boolean {
+  if (a.length !== b.length || a.length > 4) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) diff++;
+  return diff === 1;
 }
 
 /** How many of a title's words the query doesn't contain - 0 for the plain title, more for a remix/edit of it. */
