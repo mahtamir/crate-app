@@ -3,7 +3,7 @@ import path from "path";
 import { createServer as createViteServer } from "vite";
 import axios from "axios";
 import dotenv from "dotenv";
-import { analyzeQuery } from "./engine/analyze";
+import { analyzeQuery, hasUpstreamError } from "./engine/analyze";
 import { growLibraryAround } from "./engine/discover";
 import { describeSource, findMatches, toCamelot, toKeyName, trackConfidence, type MatchPriority } from "./engine/match";
 import * as db from "./engine/db";
@@ -436,7 +436,12 @@ async function startServer() {
       }
 
       if (outcome.status !== "analyzed") {
-        const message = "Not gonna fake a match — couldn't find this one. Try another 🤷‍♀️";
+        // A data source erroring out (e.g. ReccoBeats unreachable) is a temporary outage, not a
+        // missing track - telling someone "couldn't find this one" when the real cause is on our
+        // side reads as the app being broken, when it's just a partner hiccup that clears on its own.
+        const message = hasUpstreamError(outcome.attempts)
+          ? "One of our data partners is having a hiccup right now — try this search again in a minute or two. Already-searched tracks still work fine. 🔧"
+          : "Not gonna fake a match — couldn't find this one. Try another 🤷‍♀️";
         console.log(`   -> ${message}`);
         return res.json({
           results: [],
@@ -533,7 +538,7 @@ async function startServer() {
         total_matches: results.length,
         library_size: librarySize,
         message: results.length === 0
-          ? "Not gonna fake a match — couldn't find this one. Try another 🤷‍♀️"
+          ? "No close matches yet for this one — could be a quiet corner of the library, or a data partner hiccup slowing things down. Try again shortly, or try another track 🤷‍♀️"
           : undefined,
         analysis_attempts: outcome.attempts,
         filters_applied: { followers: followerFilter, sort: sortBy, priority: matchPriority },

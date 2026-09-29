@@ -31,6 +31,13 @@ function errText(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
+/** True when a search failed because a data source errored out (e.g. ReccoBeats unreachable),
+ *  not because the track genuinely couldn't be identified - the two need very different messaging,
+ *  or a partner outage reads to testers as "this app is broken" instead of "try again shortly". */
+export function hasUpstreamError(attempts: AnalysisAttempt[]): boolean {
+  return attempts.some((a) => a.outcome === "error");
+}
+
 /**
  * When Deezer doesn't know a track, try to identify it in the ReccoBeats catalog by name.
  * The query can be "artist - title", "title - artist" or "artist title" with no separator,
