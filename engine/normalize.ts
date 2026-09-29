@@ -26,12 +26,29 @@ function words(text: string): string[] {
   return text.split(" ").filter(Boolean);
 }
 
+// Words of 5+ letters may differ by one typo ("forver" vs "forever"); shorter words must match
+// exactly, since one letter there changes the word ("love" vs "live").
+function wordsMatch(q: string, t: string): boolean {
+  if (q === t) return true;
+  if (Math.min(q.length, t.length) < 5 || Math.abs(q.length - t.length) > 1) return false;
+  let i = 0, j = 0, edits = 0;
+  while (i < q.length && j < t.length) {
+    if (q[i] === t[j]) { i++; j++; continue; }
+    if (++edits > 1) return false;
+    if (q.length > t.length) i++;
+    else if (t.length > q.length) j++;
+    else { i++; j++; }
+  }
+  return edits + (q.length - i) + (t.length - j) <= 1;
+}
+
 /**
  * Does a free-text search query ("d.dan post kyiv", "Post Kyiv - D.Dan") refer to this exact track?
  * Strict on purpose, because Deezer's search returns unrelated tracks rather than nothing:
  *  - the full artist name must appear in the query
  *  - every remaining query word must belong to the title
  *  - at least one title word must be in the query (an artist name alone is not a track)
+ * The only leniency is one typo per long word (see wordsMatch).
  */
 export function queryMatchesTrack(query: string, artist: string, title: string): boolean {
   // A stored credit can list several artists ("Zisko, Chlär"); naming any one of them counts
@@ -40,18 +57,24 @@ export function queryMatchesTrack(query: string, artist: string, title: string):
 }
 
 function queryMatchesArtistAndTitle(query: string, artist: string, title: string): boolean {
-  const q = normalize(query);
-  const a = normalize(artist);
-  if (!a) return false;
-  // Match the artist on word boundaries, not inside another word
-  const padded = ` ${q} `;
-  if (!padded.includes(` ${a} `)) return false;
+  const qWords = words(normalize(query));
+  const aWords = words(normalize(artist));
+  if (aWords.length === 0) return false;
+  const titleWords = words(normalize(title));
 
-  const rest = words(padded.replace(` ${a} `, " ").trim());
-  if (rest.length === 0) return false;
+  // The artist's words must appear together, in order, somewhere in the query
+  for (let start = 0; start + aWords.length <= qWords.length; start++) {
+    if (!aWords.every((w, k) => wordsMatch(qWords[start + k], w))) continue;
+    const rest = [...qWords.slice(0, start), ...qWords.slice(start + aWords.length)];
+    if (rest.length > 0 && rest.every((w) => titleWords.some((t) => wordsMatch(w, t)))) return true;
+  }
+  return false;
+}
 
-  const titleWords = new Set(words(normalize(title)));
-  return rest.every((w) => titleWords.has(w));
+/** How many of a title's words the query doesn't contain - 0 for the plain title, more for a remix/edit of it. */
+export function titleWordsMissingFromQuery(query: string, title: string): number {
+  const qWords = words(normalize(query));
+  return words(normalizeTitle(title)).filter((t) => !qWords.some((q) => wordsMatch(q, t))).length;
 }
 
 /** True when a query is essentially just a track's title, with no artist name in it at all. */

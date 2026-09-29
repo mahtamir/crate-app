@@ -2,7 +2,7 @@
 // related artists, and a BPM field that is 0 when unknown (which is most underground tracks).
 import { fetchJson } from "./http";
 import type { TrackIdentity } from "./types";
-import { normalize, normalizeTitle, queryIsJustTitle, queryMatchesTrack, sameArtist } from "./normalize";
+import { queryIsJustTitle, queryMatchesTrack, sameArtist, titleWordsMissingFromQuery } from "./normalize";
 
 const BASE = "https://api.deezer.com";
 
@@ -48,9 +48,8 @@ export async function findVerifiedTracks(query: string): Promise<DeezerTrack[]> 
   const res = await deezer<{ data: DeezerTrack[] }>(`/search?q=${encodeURIComponent(query)}&limit=25`);
   const verified = (res.data || []).filter((t) => queryMatchesTrack(query, t.artist.name, t.title));
   // Results whose whole title is in the query (not a remix of it) first, otherwise Deezer's order
-  const q = normalize(query);
-  const isExact = (t: DeezerTrack) => (q.includes(normalizeTitle(t.title)) ? 1 : 0);
-  return verified.sort((a, b) => isExact(b) - isExact(a));
+  const extra = (t: DeezerTrack) => titleWordsMissingFromQuery(query, t.title);
+  return verified.sort((a, b) => extra(a) - extra(b));
 }
 
 export async function findTrackByQuery(query: string): Promise<DeezerTrack | null> {
