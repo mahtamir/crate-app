@@ -38,10 +38,11 @@ export interface Broadcast {
   id: string;
   message: string;
   createdAt: string;
+  deviceId: string | null;
 }
 
-export async function fetchBroadcasts(): Promise<Broadcast[]> {
-  const res = await axios.get('/api/broadcasts');
+export async function fetchBroadcasts(deviceId: string): Promise<Broadcast[]> {
+  const res = await axios.get('/api/broadcasts', { params: { deviceId } });
   return res.data.broadcasts;
 }
 

@@ -22,6 +22,7 @@ import { WhatsNewSheet } from './components/WhatsNewSheet';
 import { hasUnreadNews, markNewsSeen } from './lib/whatsNew';
 import { getStoredDevice, pingDevice, fetchMyPass, DeviceInfo } from './lib/access';
 import { seedTrackToTrack } from './lib/trackDisplay';
+import { logTrackEvent } from './lib/tracking';
 
 export default function App() {
   if (window.location.pathname === '/admin') {
@@ -263,6 +264,7 @@ function MainApp({ device }: { device: DeviceInfo }) {
     setAuditionMode(mode);
     setAuditionProgress(0);
     setIsPaused(false);
+    logTrackEvent('play');
 
     const resetPlaybackState = () => {
       setPlayingTrackId(null);

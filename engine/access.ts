@@ -284,12 +284,18 @@ export interface AdminCodeRow {
   lastActive: string | null;
   createdAt: string;
   pass: string | null;
+  deviceId: string | null;
+  searches: number;
+  saves: number;
+  plays: number;
+  quiet: boolean;
 }
 
 export interface AdminOverview {
   totalDevices: number;
   activeThisWeek: number;
   searchesThisWeek: number;
+  totalSaves: number;
   rows: AdminCodeRow[];
 }
 
@@ -316,6 +322,21 @@ export function adminOverview(): AdminOverview {
     db.prepare("SELECT COUNT(*) as n FROM usage_events WHERE event_type = 'search' AND created_at >= ?").get(weekAgo) as { n: number }
   ).n;
 
+  // One query for every device's lifetime event counts, rather than one query per device per type.
+  const eventCounts = db
+    .prepare("SELECT device_id, event_type, COUNT(*) as n FROM usage_events WHERE event_type IN ('search','save','unsave','play') GROUP BY device_id, event_type")
+    .all() as { device_id: string; event_type: string; n: number }[];
+  const countsByDevice = new Map<string, { search: number; save: number; unsave: number; play: number }>();
+  for (const row of eventCounts) {
+    const entry = countsByDevice.get(row.device_id) ?? { search: 0, save: 0, unsave: 0, play: 0 };
+    (entry as any)[row.event_type] = row.n;
+    countsByDevice.set(row.device_id, entry);
+  }
+
+  const quietCutoff = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
+  let totalSaves = 0;
+  for (const c of countsByDevice.values()) totalSaves += Math.max(0, c.save - c.unsave);
+
   const rows: AdminCodeRow[] = allCodes.map((c) => {
     const invitedBy = c.kind === "referral" && c.created_by_device_id
       ? deviceNameById.get(c.created_by_device_id) ?? "unknown"
@@ -323,6 +344,7 @@ export function adminOverview(): AdminOverview {
     if (c.redeemed_device_id) {
       const device = deviceById.get(c.redeemed_device_id);
       const lastActive = device?.last_seen_at ?? c.redeemed_at;
+      const counts = countsByDevice.get(c.redeemed_device_id) ?? { search: 0, save: 0, unsave: 0, play: 0 };
       return {
         code: c.code,
         label: c.redeemed_name ?? c.label,
@@ -332,6 +354,11 @@ export function adminOverview(): AdminOverview {
         lastActive,
         createdAt: c.created_at,
         pass: device?.pass ?? null,
+        deviceId: c.redeemed_device_id,
+        searches: counts.search,
+        saves: Math.max(0, counts.save - counts.unsave),
+        plays: counts.play,
+        quiet: !!lastActive && lastActive < quietCutoff,
       };
     }
     return {
@@ -343,6 +370,11 @@ export function adminOverview(): AdminOverview {
       lastActive: null,
       createdAt: c.created_at,
       pass: null,
+      deviceId: null,
+      searches: 0,
+      saves: 0,
+      plays: 0,
+      quiet: false,
     };
   });
 
@@ -352,5 +384,5 @@ export function adminOverview(): AdminOverview {
   const statusOrder: Record<AdminCodeRow["status"], number> = { not_started: 0, active: 1, inactive: 2 };
   rows.sort((a, b) => statusOrder[a.status] - statusOrder[b.status]);
 
-  return { totalDevices, activeThisWeek, searchesThisWeek, rows };
+  return { totalDevices, activeThisWeek, searchesThisWeek, totalSaves, rows };
 }

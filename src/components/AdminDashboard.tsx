@@ -39,10 +39,10 @@ const BroadcastPanel: React.FC<{ adminKey: string }> = ({ adminKey }) => {
   const [editDraft, setEditDraft] = useState('');
 
   const load = () => {
-    axios.get('/api/broadcasts').then((res) => setBroadcasts(res.data.broadcasts)).catch(() => {});
+    axios.get('/api/admin/broadcasts', { headers: { 'x-admin-key': adminKey } }).then((res) => setBroadcasts(res.data.broadcasts)).catch(() => {});
   };
 
-  useEffect(load, []);
+  useEffect(load, [adminKey]);
 
   const handleSend = (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -300,12 +300,18 @@ interface CodeRow {
   lastActive: string | null;
   createdAt: string;
   pass: string | null;
+  deviceId: string | null;
+  searches: number;
+  saves: number;
+  plays: number;
+  quiet: boolean;
 }
 
 interface Overview {
   totalDevices: number;
   activeThisWeek: number;
   searchesThisWeek: number;
+  totalSaves: number;
   rows: CodeRow[];
 }
 
@@ -333,6 +339,79 @@ function timeAgo(iso: string): string {
   return `${Math.floor(hours / 24)}d ago`;
 }
 
+const DirectMessageModal: React.FC<{ adminKey: string; target: { deviceId: string; name: string }; onClose: () => void }> = ({
+  adminKey,
+  target,
+  onClose,
+}) => {
+  const [message, setMessage] = useState('');
+  const [isSending, setIsSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [sent, setSent] = useState(false);
+
+  const handleSend = () => {
+    const trimmed = message.trim();
+    if (!trimmed) return;
+    setIsSending(true);
+    setError(null);
+    axios
+      .post('/api/admin/direct-message', { deviceId: target.deviceId, message: trimmed }, { headers: { 'x-admin-key': adminKey } })
+      .then(() => {
+        setSent(true);
+        setTimeout(onClose, 1400);
+      })
+      .catch(() => setError("Couldn't send that - try again?"))
+      .finally(() => setIsSending(false));
+  };
+
+  return (
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/70 px-4" onClick={onClose}>
+      <div
+        className="w-full max-w-[420px] bg-[#041208] border-[1.5px] border-[#47106B] rounded-[8px] p-5"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {sent ? (
+          <div className="flex flex-col items-center text-center py-4 gap-2">
+            <div className="text-[15px] font-black uppercase text-[#2ebd54]">Sent to {target.name}</div>
+            <p className="text-[12px] text-[#A8A8B8]">It'll show up on their feedback bubble.</p>
+          </div>
+        ) : (
+          <>
+            <div className="flex items-center justify-between mb-3.5">
+              <span className="text-[15px] font-black uppercase tracking-tight">Message {target.name}</span>
+              <button
+                type="button"
+                onClick={onClose}
+                className="w-[26px] h-[26px] rounded-full bg-[#1a1a2e] border-[1.5px] border-[#47106B] flex items-center justify-center text-[#A8A8B8] hover:text-white"
+              >
+                ✕
+              </button>
+            </div>
+            <p className="text-[12px] text-[#A8A8B8] mb-3.5 leading-relaxed">Shows up only on their feedback bubble - not visible to anyone else.</p>
+            <textarea
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              rows={4}
+              autoFocus
+              placeholder={`Hey ${target.name}! ...`}
+              className="w-full bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] p-3 text-white text-[14px] placeholder:text-[#A8A8B8]/50 focus:outline-none focus:border-[#7424A9] resize-none box-border"
+            />
+            {error && <p className="text-[12px] text-[#C96470] mt-2">{error}</p>}
+            <button
+              type="button"
+              onClick={handleSend}
+              disabled={isSending || !message.trim()}
+              className="w-full h-11 mt-3.5 bg-[#1F6131] border-[1.5px] border-[#2ebd54] rounded-[4px] text-white text-[12.5px] font-extrabold uppercase tracking-wider disabled:opacity-50 flex items-center justify-center gap-2"
+            >
+              {isSending ? <Loader2 className="w-4 h-4 animate-spin" /> : `Send to ${target.name}`}
+            </button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+};
+
 export const AdminDashboard: React.FC = () => {
   const [key, setKey] = useState<string | null>(() => {
     try { return localStorage.getItem(KEY_STORAGE); } catch { return null; }
@@ -346,6 +425,7 @@ export const AdminDashboard: React.FC = () => {
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [copyFailedCode, setCopyFailedCode] = useState<string | null>(null);
   const [tab, setTab] = useState<'testers' | 'feedback'>('testers');
+  const [dmTarget, setDmTarget] = useState<{ deviceId: string; name: string } | null>(null);
 
   const load = (adminKey: string) => {
     setIsLoading(true);
@@ -492,7 +572,7 @@ export const AdminDashboard: React.FC = () => {
           <div className="flex items-center justify-center py-16 text-[#A8A8B8]"><Loader2 className="w-5 h-5 animate-spin" /></div>
         ) : (
           <>
-            <div className="grid grid-cols-3 gap-3.5">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
               <div className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] p-4">
                 <div className="text-[26px] font-black">{overview.totalDevices}</div>
                 <div className="text-[11px] text-[#A8A8B8] uppercase tracking-wider mt-0.5">Total testers</div>
@@ -504,6 +584,10 @@ export const AdminDashboard: React.FC = () => {
               <div className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] p-4">
                 <div className="text-[26px] font-black">{overview.searchesThisWeek}</div>
                 <div className="text-[11px] text-[#A8A8B8] uppercase tracking-wider mt-0.5">Searches this week</div>
+              </div>
+              <div className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] p-4">
+                <div className="text-[26px] font-black text-[#c99ee8]">{overview.totalSaves}</div>
+                <div className="text-[11px] text-[#A8A8B8] uppercase tracking-wider mt-0.5">Tracks saved</div>
               </div>
             </div>
 
@@ -536,8 +620,20 @@ export const AdminDashboard: React.FC = () => {
                     <div className="min-w-0 flex items-center gap-2">
                       <span className={`font-bold truncate ${r.status === 'not_started' ? 'text-[#A8A8B8]' : 'text-white'}`}>{r.label}</span>
                       <StatusBadge status={r.status} />
+                      {r.quiet && <span className="px-1.5 py-0.5 rounded-[3px] text-[9px] font-extrabold uppercase bg-[#C96470]/15 text-[#C96470] whitespace-nowrap">quiet 2w+</span>}
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
+                      {r.deviceId && (
+                        <button
+                          type="button"
+                          onClick={() => setDmTarget({ deviceId: r.deviceId!, name: r.label })}
+                          className="w-7 h-7 flex items-center justify-center rounded-[4px] border-[1.5px] border-[#47106B]/60 text-[#A8A8B8] hover:text-white"
+                          aria-label="Send a direct message"
+                          title="Send a direct message"
+                        >
+                          💬
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => handleCopy(r.code)}
@@ -567,6 +663,13 @@ export const AdminDashboard: React.FC = () => {
                         </button>
                     </div>
                   </div>
+                  {r.status !== 'not_started' && (
+                    <div className="flex items-center gap-3 text-[10.5px] text-[#A8A8B8]">
+                      <span><span className="text-[#c99ee8] font-bold">{r.searches}</span> searches</span>
+                      <span><span className="text-[#2ebd54] font-bold">{r.saves}</span> saves</span>
+                      <span><span className="text-white font-bold">{r.plays}</span> plays</span>
+                    </div>
+                  )}
                   <div className="flex items-center justify-between gap-2 text-[10.5px] text-[#A8A8B8]">
                     <div className="min-w-0 flex items-center gap-2">
                       <span className="font-mono text-[#c99ee8] truncate">{r.code}</span>
@@ -614,12 +717,15 @@ export const AdminDashboard: React.FC = () => {
             {/* Desktop / tablet: full table */}
             <div className="hidden sm:block bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] overflow-hidden">
               <div className="overflow-x-auto">
-              <table className="w-full min-w-[640px] text-[12.5px]">
+              <table className="w-full min-w-[860px] text-[12.5px]">
                 <thead>
                   <tr className="border-b-[1.5px] border-[#47106B]/40">
                     <th className="text-left px-4 py-2.5 text-[10px] uppercase tracking-wider text-[#A8A8B8] font-extrabold">Name / Code</th>
                     <th className="text-left px-4 py-2.5 text-[10px] uppercase tracking-wider text-[#A8A8B8] font-extrabold">Invited by</th>
                     <th className="text-left px-4 py-2.5 text-[10px] uppercase tracking-wider text-[#A8A8B8] font-extrabold">Status</th>
+                    <th className="text-center px-3 py-2.5 text-[10px] uppercase tracking-wider text-[#A8A8B8] font-extrabold">Searches</th>
+                    <th className="text-center px-3 py-2.5 text-[10px] uppercase tracking-wider text-[#A8A8B8] font-extrabold">Saves</th>
+                    <th className="text-center px-3 py-2.5 text-[10px] uppercase tracking-wider text-[#A8A8B8] font-extrabold">Plays</th>
                     <th className="text-left px-4 py-2.5 text-[10px] uppercase tracking-wider text-[#A8A8B8] font-extrabold">Last active</th>
                     <th className="text-left px-4 py-2.5 text-[10px] uppercase tracking-wider text-[#A8A8B8] font-extrabold"></th>
                   </tr>
@@ -637,11 +743,28 @@ export const AdminDashboard: React.FC = () => {
                         </td>
                         <td className="px-4 py-2.5 text-[#c99ee8]">{r.invitedBy}</td>
                         <td className="px-4 py-2.5">
-                          <StatusBadge status={r.status} />
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <StatusBadge status={r.status} />
+                            {r.quiet && <span className="px-1.5 py-0.5 rounded-[3px] text-[9px] font-extrabold uppercase bg-[#C96470]/15 text-[#C96470] whitespace-nowrap">quiet 2w+</span>}
+                          </div>
                         </td>
+                        <td className="px-3 py-2.5 text-center text-[#c99ee8] font-bold">{r.status !== 'not_started' ? r.searches : '—'}</td>
+                        <td className="px-3 py-2.5 text-center text-[#2ebd54] font-bold">{r.status !== 'not_started' ? r.saves : '—'}</td>
+                        <td className="px-3 py-2.5 text-center text-white font-bold">{r.status !== 'not_started' ? r.plays : '—'}</td>
                         <td className="px-4 py-2.5 text-[#A8A8B8]">{r.lastActive ? timeAgo(r.lastActive) : '—'}</td>
                         <td className="px-4 py-2.5">
                           <div className="flex items-center gap-1.5 justify-end">
+                            {r.deviceId && (
+                              <button
+                                type="button"
+                                onClick={() => setDmTarget({ deviceId: r.deviceId!, name: r.label })}
+                                className="w-7 h-7 flex items-center justify-center rounded-[4px] border-[1.5px] border-[#47106B]/60 text-[#A8A8B8] hover:text-white"
+                                aria-label="Send a direct message"
+                                title="Send a direct message"
+                              >
+                                💬
+                              </button>
+                            )}
                             <button
                               type="button"
                               onClick={() => handleCopy(r.code)}
@@ -684,7 +807,7 @@ export const AdminDashboard: React.FC = () => {
                       </tr>
                       {copyFailedCode === r.code && (
                         <tr className={i !== overview.rows.length - 1 ? 'border-b border-[#47106B]/20' : ''}>
-                          <td colSpan={5} className="px-4 pb-3 -mt-1">
+                          <td colSpan={8} className="px-4 pb-3 -mt-1">
                             <div className="flex flex-col gap-1">
                               <span className="text-[10.5px] text-[#C96470]">Couldn't copy automatically - select the link below and copy it by hand.</span>
                               <input
@@ -701,7 +824,7 @@ export const AdminDashboard: React.FC = () => {
                     </React.Fragment>
                   ))}
                   {overview.rows.length === 0 && (
-                    <tr><td colSpan={5} className="px-4 py-6 text-center text-[#A8A8B8]">No codes yet.</td></tr>
+                    <tr><td colSpan={8} className="px-4 py-6 text-center text-[#A8A8B8]">No codes yet.</td></tr>
                   )}
                 </tbody>
               </table>
@@ -710,6 +833,7 @@ export const AdminDashboard: React.FC = () => {
           </>
         )}
       </div>
+      {dmTarget && key && <DirectMessageModal adminKey={key} target={dmTarget} onClose={() => setDmTarget(null)} />}
     </div>
   );
 };

@@ -30,6 +30,13 @@ db.exec(`
   );
 `);
 
+// Added after broadcasts already shipped as "message everyone" - a NULL device_id keeps that
+// meaning, a set one turns the same row into a direct message only that tester's bubble shows.
+const broadcastColumns = db.prepare("PRAGMA table_info(broadcasts)").all() as { name: string }[];
+if (!broadcastColumns.some((c) => c.name === "device_id")) {
+  db.exec("ALTER TABLE broadcasts ADD COLUMN device_id TEXT");
+}
+
 // Attachments are small (a phone screenshot or a short voice note), so they're kept as plain files
 // on disk next to the database rather than as blobs in it - simpler to serve back, same tradeoff
 // the rest of this app already makes for cover art and previews (fetch by URL, not by blob).
@@ -175,6 +182,7 @@ export interface Broadcast {
   id: string;
   message: string;
   createdAt: string;
+  deviceId: string | null;
 }
 
 /** A message sent to every tester at once (e.g. "shipped a fix for X"), separate from replies to a
@@ -183,7 +191,17 @@ export function sendBroadcast(message: string): { status: "ok"; id: string } | {
   const trimmed = message.trim().slice(0, 2000);
   if (!trimmed) return { status: "invalid" };
   const id = crypto.randomUUID();
-  db.prepare("INSERT INTO broadcasts (id, message, created_at) VALUES (?, ?, ?)").run(id, trimmed, new Date().toISOString());
+  db.prepare("INSERT INTO broadcasts (id, message, created_at, device_id) VALUES (?, ?, ?, NULL)").run(id, trimmed, new Date().toISOString());
+  return { status: "ok", id };
+}
+
+/** Same delivery mechanism as a broadcast, but scoped to one tester's device - shows up only on
+ *  their feedback bubble, same "seen once, then gone" behavior. */
+export function sendDirectMessage(deviceId: string, message: string): { status: "ok"; id: string } | { status: "invalid" } {
+  const trimmed = message.trim().slice(0, 2000);
+  if (!deviceId || !trimmed) return { status: "invalid" };
+  const id = crypto.randomUUID();
+  db.prepare("INSERT INTO broadcasts (id, message, created_at, device_id) VALUES (?, ?, ?, ?)").run(id, trimmed, new Date().toISOString(), deviceId);
   return { status: "ok", id };
 }
 
@@ -199,10 +217,18 @@ export function deleteBroadcast(id: string): ReplyResult {
   return result.changes > 0 ? "ok" : "not_found";
 }
 
-/** Most recent broadcasts, newest first - shown to every tester and to Mahta as a sent history. */
+/** Every broadcast and direct message ever sent, newest first - Mahta's own sent history. */
 export function listBroadcasts(limit = 20): Broadcast[] {
   const rows = db.prepare("SELECT * FROM broadcasts ORDER BY created_at DESC LIMIT ?").all(limit) as any[];
-  return rows.map((r) => ({ id: r.id, message: r.message, createdAt: r.created_at }));
+  return rows.map((r) => ({ id: r.id, message: r.message, createdAt: r.created_at, deviceId: r.device_id ?? null }));
+}
+
+/** What a tester should see: broadcasts sent to everyone, plus any direct message sent just to them. */
+export function messagesForDevice(deviceId: string, limit = 20): Broadcast[] {
+  const rows = db
+    .prepare("SELECT * FROM broadcasts WHERE device_id IS NULL OR device_id = ? ORDER BY created_at DESC LIMIT ?")
+    .all(deviceId, limit) as any[];
+  return rows.map((r) => ({ id: r.id, message: r.message, createdAt: r.created_at, deviceId: r.device_id ?? null }));
 }
 
 export function getAttachmentMime(filename: string): string {

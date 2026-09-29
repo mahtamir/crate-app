@@ -3,6 +3,7 @@
 // playlists as more entries in `collections` without changing this module's shape.
 import { useSyncExternalStore } from 'react';
 import type { Track } from '../types';
+import { logTrackEvent } from './tracking';
 
 export interface SavedTrackItem {
   id: string;                  // stable identity (a Track's id); used to dedupe within a collection
@@ -147,6 +148,7 @@ export function toggleSaved(item: SavedTrackItem, collectionId: string = SAVED_C
     collection.itemIds = [item.id, ...collection.itemIds];
   }
   commit();
+  logTrackEvent(already ? 'unsave' : 'save');
   return !already;
 }
 

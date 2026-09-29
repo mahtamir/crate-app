@@ -299,9 +299,11 @@ async function startServer() {
     res.json({ messages: feedback.listFeedback() });
   });
 
-  // BROADCASTS: one message from Mahta to every tester at once, shown on their feedback bubble
+  // BROADCASTS: one message from Mahta to every tester at once, or to just one, shown on their bubble
   app.get("/api/broadcasts", (req, res) => {
-    res.json({ broadcasts: feedback.listBroadcasts() });
+    const deviceId = typeof req.query.deviceId === "string" ? req.query.deviceId : "";
+    if (!deviceId) return res.status(400).json({ error: "Missing deviceId" });
+    res.json({ broadcasts: feedback.messagesForDevice(deviceId) });
   });
 
   app.post("/api/admin/broadcast", (req, res) => {
@@ -310,6 +312,28 @@ async function startServer() {
     const result = feedback.sendBroadcast(message);
     if (result.status === "invalid") return res.status(400).json({ error: "Write something first." });
     res.json({ ok: true, id: result.id });
+  });
+
+  app.get("/api/admin/broadcasts", (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    res.json({ broadcasts: feedback.listBroadcasts() });
+  });
+
+  app.post("/api/admin/direct-message", (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    const deviceId = typeof req.body?.deviceId === "string" ? req.body.deviceId : "";
+    const message = typeof req.body?.message === "string" ? req.body.message : "";
+    const result = feedback.sendDirectMessage(deviceId, message);
+    if (result.status === "invalid") return res.status(400).json({ error: "Write something first." });
+    res.json({ ok: true, id: result.id });
+  });
+
+  app.post("/api/track-event", (req, res) => {
+    const deviceId = typeof req.body?.deviceId === "string" ? req.body.deviceId : "";
+    const eventType = req.body?.eventType;
+    if (!deviceId || !["save", "unsave", "play"].includes(eventType)) return res.status(400).end();
+    access.logEvent(deviceId, eventType);
+    res.json({ ok: true });
   });
 
   app.post("/api/admin/feedback/:id/seen", (req, res) => {

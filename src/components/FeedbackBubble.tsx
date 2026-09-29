@@ -81,7 +81,7 @@ export const FeedbackBubble: React.FC<FeedbackBubbleProps> = ({ deviceId, hasDoc
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const loadMine = () => {
-    Promise.all([fetchMyFeedback(deviceId).catch(() => []), fetchBroadcasts().catch(() => [])]).then(([messages, bc]) => {
+    Promise.all([fetchMyFeedback(deviceId).catch(() => []), fetchBroadcasts(deviceId).catch(() => [])]).then(([messages, bc]) => {
       setMyMessages(messages);
       setBroadcasts(bc);
       setHasUnread(hasUnseenInbox(messages, bc));
@@ -233,7 +233,9 @@ export const FeedbackBubble: React.FC<FeedbackBubbleProps> = ({ deviceId, hasDoc
                 <div className="flex flex-col gap-2.5 max-h-[45vh] overflow-y-auto mb-3.5">
                   {visibleBroadcasts.map((b) => (
                     <div key={b.id} className="bg-[#1a1a2e] border-[1.5px] border-[#2ebd54]/60 rounded-[4px] p-3.5">
-                      <div className="text-[9.5px] font-extrabold uppercase tracking-wider text-[#2ebd54] mb-1.5">📣 From Mahta, to everyone</div>
+                      <div className="text-[9.5px] font-extrabold uppercase tracking-wider text-[#2ebd54] mb-1.5">
+                        {b.deviceId ? '💬 From Mahta, just for you' : '📣 From Mahta, to everyone'}
+                      </div>
                       <p className="text-[13px] text-white leading-relaxed">{b.message}</p>
                     </div>
                   ))}
