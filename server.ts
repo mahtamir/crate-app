@@ -440,7 +440,7 @@ async function startServer() {
         // missing track - telling someone "couldn't find this one" when the real cause is on our
         // side reads as the app being broken, when it's just a partner hiccup that clears on its own.
         const message = hasUpstreamError(outcome.attempts)
-          ? "One of our data partners is having a hiccup right now — try this search again in a minute or two. Already-searched tracks still work fine. 🔧"
+          ? "Having trouble right now — try again in a bit 🔧"
           : "Not gonna fake a match — couldn't find this one. Try another 🤷‍♀️";
         console.log(`   -> ${message}`);
         return res.json({
@@ -538,7 +538,7 @@ async function startServer() {
         total_matches: results.length,
         library_size: librarySize,
         message: results.length === 0
-          ? "No close matches yet for this one — could be a quiet corner of the library, or a data partner hiccup slowing things down. Try again shortly, or try another track 🤷‍♀️"
+          ? "No matches yet for this one — try again shortly, or try another track 🤷‍♀️"
           : undefined,
         analysis_attempts: outcome.attempts,
         filters_applied: { followers: followerFilter, sort: sortBy, priority: matchPriority },
