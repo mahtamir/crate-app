@@ -310,11 +310,17 @@ async function startServer() {
   // far too slow for a library that has already built up thousands of unreachable tracks.
   app.post("/api/admin/backfill-previews", async (req, res) => {
     if (!requireAdmin(req, res)) return;
+    // Capped low on purpose: a big batch is what exhausted Deezer's quota and left live searches
+    // unable to identify anything. Clearing a backlog is a long job run in many small passes.
     const requested = Number(req.body?.batch);
-    const batch = Number.isFinite(requested) ? Math.min(Math.max(requested, 1), 500) : 200;
+    const batch = Number.isFinite(requested) ? Math.min(Math.max(requested, 1), 50) : 25;
     try {
       const report = await backfillPreviews(batch);
-      res.json({ ...report, remaining: db.poolStats().previewBacklog });
+      res.json({
+        ...report,
+        remaining: db.poolStats().previewBacklog,
+        quotaCooldownSeconds: deezer.quotaCooldownSecondsLeft(),
+      });
     } catch (e) {
       res.status(502).json({ error: (e as Error).message });
     }
@@ -479,8 +485,10 @@ async function startServer() {
       // the library grows but the matchable share of it does not. Runs after growth, in the
       // background, a small batch at a time.
       backfillPreviews().then((pv) => {
-        if (pv.attempted > 0) {
-          console.log(`   previews: +${pv.attached} playable of ${pv.attempted} tried (${pv.unavailable} none on Deezer, ${pv.mismatched} different recording)`);
+        if (pv.stoppedForQuota && pv.attempted === 0) {
+          console.log(`   previews: skipped, leaving Deezer quota for searches (${deezer.quotaCooldownSecondsLeft()}s left)`);
+        } else if (pv.attempted > 0) {
+          console.log(`   previews: +${pv.attached} playable of ${pv.attempted} tried (${pv.unavailable} none on Deezer, ${pv.mismatched} different recording)${pv.stoppedForQuota ? " - stopped early for quota" : ""}`);
           for (const err of pv.errors) console.log(`   preview error: ${err}`);
         }
       }).catch((e) => console.log(`   preview error: ${e.message}`));

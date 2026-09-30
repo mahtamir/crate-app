@@ -14,17 +14,20 @@ import type { AnalyzedTrack, TrackIdentity } from "./types";
 const RELATED_ARTISTS = 10;
 const REEXPAND_AFTER_DAYS = 7;
 
-// A backfill pass is deliberately small and slow: it runs behind live searches, and Deezer answers
-// every one of these with a separate request. Better to clear the backlog over many searches than to
-// get rate-limited and lose the batch (which is what the ReccoBeats 429s in the logs look like).
-const PREVIEW_BATCH = 40;
-const PREVIEW_CONCURRENCY = 4;
+// Deezer's quota is shared with live searches, and a search that cannot reach Deezer cannot identify
+// a track at all - so this job must always come second. Small bites behind each search, two at a
+// time, and it stops the moment Deezer complains about quota rather than spending what a waiting
+// user needs. Clearing the backlog slowly is fine; breaking search to do it is not.
+const PREVIEW_BATCH = 8;
+const PREVIEW_CONCURRENCY = 2;
 
 export interface PreviewBackfillReport {
   attempted: number;
   attached: number;
   unavailable: number;
   mismatched: number;
+  /** Set when the run stopped early to leave Deezer's remaining quota for searches. */
+  stoppedForQuota?: boolean;
   errors: string[];
 }
 
@@ -43,11 +46,22 @@ export interface PreviewBackfillReport {
  */
 export async function backfillPreviews(batch = PREVIEW_BATCH): Promise<PreviewBackfillReport> {
   const report: PreviewBackfillReport = { attempted: 0, attached: 0, unavailable: 0, mismatched: 0, errors: [] };
+  if (deezer.isQuotaExhausted()) {
+    report.stoppedForQuota = true;
+    return report;
+  }
+
   const pending = db.tracksMissingPreview(batch);
   report.attempted = pending.length;
   if (pending.length === 0) return report;
 
   await mapLimit(pending, PREVIEW_CONCURRENCY, async (track) => {
+    // Checked per track, not just up front: the quota can run out mid-batch, and every further call
+    // then takes from what a live search needs.
+    if (deezer.isQuotaExhausted()) {
+      report.stoppedForQuota = true;
+      return;
+    }
     try {
       const dz = await deezer.getTrackByIsrc(track.isrc!);
       if (!dz || !dz.preview) {

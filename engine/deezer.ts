@@ -25,10 +25,38 @@ export interface DeezerArtist {
   nb_fan: number;
 }
 
+// Deezer's quota is shared by everything here, so background work can starve live searches: once it
+// is gone, a search cannot identify a track at all. Every quota refusal starts a cooldown that
+// background jobs are expected to respect (see isQuotaExhausted); searches themselves still try,
+// since a user waiting on a result should always get whatever Deezer will still answer.
+const QUOTA_COOLDOWN_MS = 15 * 60 * 1000;
+let quotaBlockedUntil = 0;
+
+/**
+ * Turns Deezer's error object into a thrown error, starting the quota cooldown when that is what it
+ * is. Every path that reads a Deezer response must come through here - getTrackByIsrc threw its own
+ * error at first and, being the one call the preview backfill makes, that job never saw the cooldown
+ * and kept spending quota the searches needed.
+ */
+function throwDeezerError(error: any): never {
+  const message = error?.message || JSON.stringify(error);
+  if (/quota|too many request/i.test(message)) quotaBlockedUntil = Date.now() + QUOTA_COOLDOWN_MS;
+  throw new Error(`Deezer error: ${message}`);
+}
+
+/** True while Deezer is refusing calls for quota reasons. Background jobs must not call during this. */
+export function isQuotaExhausted(): boolean {
+  return Date.now() < quotaBlockedUntil;
+}
+
+export function quotaCooldownSecondsLeft(): number {
+  return Math.max(0, Math.ceil((quotaBlockedUntil - Date.now()) / 1000));
+}
+
 async function deezer<T>(pathAndQuery: string): Promise<T> {
   const data = await fetchJson<any>("Deezer", `${BASE}${pathAndQuery}`);
   // Deezer reports errors (including rate limiting) with HTTP 200 and an `error` object
-  if (data?.error) throw new Error(`Deezer error: ${data.error.message || JSON.stringify(data.error)}`);
+  if (data?.error) throwDeezerError(data.error);
   return data as T;
 }
 
@@ -125,6 +153,6 @@ export function toIdentity(t: DeezerTrack, fans: number | null): TrackIdentity {
 export async function getTrackByIsrc(isrc: string): Promise<DeezerTrack | null> {
   const data = await fetchJson<any>("Deezer", `${BASE}/track/isrc:${encodeURIComponent(isrc)}`);
   if (data?.error?.code === 800) return null; // "no data"
-  if (data?.error) throw new Error(`Deezer error: ${data.error.message || JSON.stringify(data.error)}`);
+  if (data?.error) throwDeezerError(data.error);
   return data as DeezerTrack;
 }
