@@ -117,12 +117,16 @@ export const SeedTrackHeader: React.FC<SeedTrackHeaderProps> = ({
               <span>{seedTrack.bpm} BPM</span>
             </div>
 
-            {/* Key */}
-            {seedTrack.key && (
-              <div className="flex items-center gap-1 px-1.5 py-0.5 rounded-[2px] bg-[#041208] border border-[#47106B] text-[10px] font-mono font-bold text-[#A8A8B8]">
+            {/* Key - shown even when it isn't known, because a search with no key can't be
+                checked for harmonic compatibility at all, and silently omitting it made a blind
+                search look the same as a fully measured one. */}
+            <div className="flex items-center gap-1 px-1.5 py-0.5 rounded-[2px] bg-[#041208] border border-[#47106B] text-[10px] font-mono font-bold text-[#A8A8B8]">
+              {seedTrack.key ? (
                 <span>KEY: <strong className="text-white">{seedTrack.key}</strong></span>
-              </div>
-            )}
+              ) : (
+                <span title="This track was measured from a 30-second preview, which doesn't detect key. Matches can't be checked for harmonic mixing.">KEY: UNKNOWN</span>
+              )}
+            </div>
 
 
             {/* External Spotify link */}

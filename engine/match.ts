@@ -115,7 +115,14 @@ export function scoreCandidate(seed: AnalyzedTrack, cand: AnalyzedTrack, priorit
     parts.push({ name: "valence", weight: w.valence, similarity: 1 - Math.abs(seed.valence - cand.valence) });
 
   const totalWeight = parts.reduce((s, p) => s + p.weight, 0);
-  const similarity = parts.reduce((s, p) => s + p.weight * p.similarity, 0) / totalWeight;
+  // Scored against every dimension the preset asks for, not just the ones that could be compared.
+  // Dividing by the compared weight instead used to scale the survivors up to fill the gap, so a
+  // seed with no key (anything analyzed from a 30s preview) had its remaining dimensions inflated -
+  // and since BPM is a perfect 1.0 for every candidate inside the window, a peak-time techno track
+  // could read 9.5 against a dark wave seed. An unverified dimension now simply scores nothing,
+  // which caps a keyless search around 8 and leaves the ranking itself unchanged.
+  const fullWeight = w.bpm + w.key + w.energy + w.danceability + w.instrumentalness + w.valence;
+  const similarity = parts.reduce((s, p) => s + p.weight * p.similarity, 0) / fullWeight;
   return {
     track: cand,
     score: Math.round(similarity * 100) / 10,
