@@ -159,14 +159,24 @@ export const TrackCard: React.FC<TrackCardProps> = ({
 
         {/* Right Stats: BPM, Key & Match Score */}
         <div className="flex items-center gap-2 shrink-0">
-          {/* BPM */}
+          {/* BPM. A half/double-time match is still a real mix, but not a straight beatmatch - the
+              label under the number says which, so no chip means "just beatmatch it". */}
           <div className="flex flex-col items-center justify-center min-w-[34px] text-right">
             <span className="text-[13.5px] font-sans font-black text-white leading-none tabular-nums">
               {track.bpm}
             </span>
-            <span className="text-[8px] font-sans font-bold uppercase tracking-wider text-[#A8A8B8] mt-1">
-              BPM
-            </span>
+            {track.tempo_relation === 'half' || track.tempo_relation === 'double' ? (
+              <span
+                className="text-[8px] font-sans font-bold uppercase tracking-wider text-[#c99ee8] mt-1 whitespace-nowrap"
+                title={`Mixes at ${track.tempo_relation === 'half' ? 'half' : 'double'} time, not at the same tempo`}
+              >
+                {track.tempo_relation === 'half' ? '½ time' : '2× time'}
+              </span>
+            ) : (
+              <span className="text-[8px] font-sans font-bold uppercase tracking-wider text-[#A8A8B8] mt-1">
+                BPM
+              </span>
+            )}
           </div>
 
           {/* Key, same visual weight as BPM (absent when the key wasn't measured) */}

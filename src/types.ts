@@ -28,6 +28,8 @@ export interface Track {
   loudness?: number;
   album_title?: string;
   match_score?: number;
+  /** 'half'/'double' mark a tempo that needs halving or doubling, not a straight beatmatch. */
+  tempo_relation?: 'same' | 'half' | 'double';
   confidence?: number;
   confidence_reasoning?: string;
   match_reasoning?: string;

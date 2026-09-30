@@ -541,6 +541,7 @@ async function startServer() {
           match_score: m.score,
           underground_score: m.score,
           confidence: m.confidence,
+          tempo_relation: m.tempoRelation,
           match_reasoning: `Compared on ${m.compared.join(", ")}; ${m.bpmDelta.toFixed(1)} BPM apart.`,
           confidence_reasoning: `Measured on both: ${m.compared.join(", ")}. Data: ${describeSource(t.source)} (this track), ${describeSource(seed.source)} (your search).`,
           follower_category: followerTier(t.artistFans),

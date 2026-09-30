@@ -46,7 +46,6 @@ export const WhatsNewSheet: React.FC<WhatsNewSheetProps> = ({ onClose }) => {
               {group.entries.map((entry) => (
                 <div key={entry.id} className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] p-3.5">
                   <div className="flex items-center gap-2 mb-1.5">
-                    <span className="text-[15px]">{entry.emoji}</span>
                     <span
                       className="text-[9.5px] font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded-[3px]"
                       style={{ color: TAG_COLOR[entry.tag], backgroundColor: `${TAG_COLOR[entry.tag]}22` }}

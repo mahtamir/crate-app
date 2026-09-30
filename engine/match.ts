@@ -5,7 +5,6 @@ import { sourceReliability } from "./adapters";
 import { normalize, normalizeTitle } from "./normalize";
 import type { AnalyzedTrack } from "./types";
 
-const BPM_WINDOW = 8;           // ±8 BPM (incl. half/double time) is mixable with pitch adjustment
 const MAX_PER_ARTIST = 3;
 
 export type MatchPriority = "balanced" | "bpm" | "energy" | "vibe" | "danceability";
@@ -53,15 +52,47 @@ function camelotCompatibility(a: string, b: string): number {
   return 0.1;                                // clash
 }
 
-function bpmDistance(a: number, b: number): number {
-  return Math.min(Math.abs(a - b), Math.abs(a * 2 - b), Math.abs(a - b * 2));
+/** How a candidate's tempo relates to the seed's: the same tempo, or half/double time. */
+export type TempoRelation = "same" | "half" | "double";
+
+/**
+ * Mixability is a percentage, not a fixed number of beats: a pitch fader moves by a share of the
+ * tempo, so ±8 BPM is generous at 90 and far too tight at 175. A flat window made fast tracks almost
+ * impossible to match - a 192 BPM record sat 7.9 off a 199.9 BPM seed and scored near nothing on
+ * tempo, while a 100 BPM track scored full marks for being exactly half.
+ */
+const TEMPO_TOLERANCE = 0.065;   // ±6.5%, about what a pitch fader gives you
+const MIN_TEMPO_WINDOW = 4;      // keeps very slow tracks from having a useless window
+
+export function tempoWindow(bpm: number): number {
+  return Math.max(MIN_TEMPO_WINDOW, bpm * TEMPO_TOLERANCE);
 }
+
+/**
+ * Distance to the nearest usable tempo, and how it got there. Half and double time are real DJ
+ * techniques, so they stay in the results - but they were being measured as a distance of zero,
+ * which made them score better than tracks you can actually beatmatch. A 199.9 BPM seed returned ten
+ * tracks at 100 BPM before the one real match at 192. Hence the penalty and the label.
+ */
+function tempoMatch(seedBpm: number, candBpm: number): { delta: number; relation: TempoRelation } {
+  const direct = Math.abs(seedBpm - candBpm);
+  const halved = Math.abs(seedBpm - candBpm * 2);   // candidate runs at half the seed's tempo
+  const doubled = Math.abs(seedBpm * 2 - candBpm);  // candidate runs at double
+  const best = Math.min(direct, halved, doubled);
+  if (best === direct) return { delta: direct, relation: "same" };
+  return best === halved ? { delta: halved, relation: "half" } : { delta: doubled, relation: "double" };
+}
+
+// A half-time match asks more of the DJ than a straight beatmatch, so it scores below one.
+const OFF_TEMPO_PENALTY = 0.55;
 
 export interface ScoredMatch {
   track: AnalyzedTrack;
   score: number;             // 0-10: sonic closeness over the dimensions both tracks have
   confidence: number;        // 0-10: how much measured data backs that score
   bpmDelta: number;
+  /** Same tempo, or half/double time - a real mix, but not a straight beatmatch. */
+  tempoRelation: TempoRelation;
   compared: string[];        // which dimensions contributed
 }
 
@@ -113,12 +144,14 @@ function sceneBonus(seed: AnalyzedTrack, cand: AnalyzedTrack): { bonus: number; 
 }
 
 export function scoreCandidate(seed: AnalyzedTrack, cand: AnalyzedTrack, priority: MatchPriority = "balanced"): ScoredMatch | null {
-  const bpmDelta = bpmDistance(seed.bpm, cand.bpm);
-  if (bpmDelta > BPM_WINDOW) return null;
+  const window = tempoWindow(seed.bpm);
+  const { delta: bpmDelta, relation } = tempoMatch(seed.bpm, cand.bpm);
+  if (bpmDelta > window) return null;
 
   const w = WEIGHT_PRESETS[priority];
+  const tempoFit = (1 - bpmDelta / window) * (relation === "same" ? 1 : OFF_TEMPO_PENALTY);
   const parts: { weight: number; similarity: number; name: string }[] = [
-    { name: "bpm", weight: w.bpm, similarity: 1 - bpmDelta / BPM_WINDOW },
+    { name: "bpm", weight: w.bpm, similarity: tempoFit },
   ];
 
   const seedKey = toCamelot(seed.pitch, seed.mode);
@@ -152,11 +185,14 @@ export function scoreCandidate(seed: AnalyzedTrack, cand: AnalyzedTrack, priorit
   const compared = parts.map((p) => p.name);
   if (scene.reason) compared.push(scene.reason);
 
+  if (relation !== "same") compared.push(`${relation}-time`);
+
   return {
     track: cand,
     score: Math.min(10, Math.round((similarity + scene.bonus) * 100) / 10),
     confidence: confidenceScore(totalWeight, [seed.source, cand.source]),
     bpmDelta,
+    tempoRelation: relation,
     compared,
   };
 }
@@ -179,7 +215,7 @@ export function findMatches(
   const seedTitle = normalizeTitle(seed.title);
   const dug = new Set(alreadyDug);
 
-  const scored = db.findByBpmWindow(seed.bpm, BPM_WINDOW)
+  const scored = db.findByBpmWindow(seed.bpm, tempoWindow(seed.bpm))
     .filter((t) => t.id !== seed.id && !dug.has(t.id) && !(normalize(t.artist) === seedArtist && normalizeTitle(t.title) === seedTitle))
     // A track with no preview clip can't be auditioned in the app at all - showing it high in the
     // list (or at all) next to ones that play reads as broken, not as "a real match with no audio."

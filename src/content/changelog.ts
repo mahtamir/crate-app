@@ -13,6 +13,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-09-30-half-time',
+    date: '2026-09-30',
+    emoji: '⏱️',
+    tag: 'Fixed',
+    title: 'No more hip hop in your techno search',
+    body: 'A 85 BPM track counted as a perfect match for a 170 BPM one. Tracks you can actually beatmatch now rank first, and anything that mixes at half or double time says so under the BPM.',
+  },
+  {
     id: '2026-09-30-honest-scores',
     date: '2026-09-30',
     emoji: '📊',
@@ -51,14 +59,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     tag: 'Improved',
     title: 'Way more tracks in play',
     body: "84% of the library couldn't be matched — no preview clip. Those are being pulled in now. Results get deeper every day.",
-  },
-  {
-    id: '2026-09-29-typos',
-    date: '2026-09-29',
-    emoji: '✏️',
-    tag: 'Fixed',
-    title: "A typo doesn't lose the track anymore",
-    body: '"forver grey" finds Forever Grey. "i met yoi" finds I met you. Close enough counts now.',
   },
   {
     id: '2026-09-28-no-preview',
