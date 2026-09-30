@@ -434,6 +434,14 @@ async function startServer() {
       const matchPriority: MatchPriority = ["balanced", "bpm", "energy", "vibe", "danceability"].includes(req.body?.filters?.priority)
         ? req.body.filters.priority
         : "balanced";
+      // Tracks already used as a seed this session, so following a match doesn't hand back the song
+      // it was picked from. Sent as the "db-<id>" ids the client holds; anything else is ignored.
+      const alreadyDug: number[] = Array.isArray(req.body?.alreadyDug)
+        ? req.body.alreadyDug
+            .map((v: unknown) => Number(String(v).replace(/^db-/, "")))
+            .filter((n: number) => Number.isInteger(n) && n > 0)
+            .slice(0, 100)
+        : [];
       const deviceId = typeof req.body?.deviceId === "string" ? req.body.deviceId : null;
       if (deviceId) access.logEvent(deviceId, "search", query);
 
@@ -504,7 +512,7 @@ async function startServer() {
         }
       }).catch((e) => console.log(`   label error: ${e.message}`));
 
-      const matches = findMatches(seed, sortBy, matchPriority);
+      const matches = findMatches(seed, sortBy, matchPriority, 16, alreadyDug);
       const librarySize = db.countTracks();
       console.log(`   seed: ${seed.artist} - ${seed.title} | ${seed.bpm} BPM | key ${toCamelot(seed.pitch, seed.mode) ?? "unknown"} | energy ${seed.energy ?? "unknown"} | source ${seed.source}`);
       console.log(`   ${matches.length} matches from a library of ${librarySize} tracks`);

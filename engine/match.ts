@@ -161,12 +161,26 @@ export function scoreCandidate(seed: AnalyzedTrack, cand: AnalyzedTrack, priorit
   };
 }
 
-export function findMatches(seed: AnalyzedTrack, sort: string, priority: MatchPriority = "balanced", limit = 16): ScoredMatch[] {
+/**
+ * `alreadyDug` are tracks already used as a seed in this digging session. Matching works both ways,
+ * so the track someone just came from scores near the top of its own match's list - following a match
+ * handed back the previous song as the best result and most of the previous list with it, which reads
+ * as the search having done nothing. Excluding the trail pushes each step somewhere new. Other
+ * repeats stay: a track that genuinely suits both seeds is worth showing twice.
+ */
+export function findMatches(
+  seed: AnalyzedTrack,
+  sort: string,
+  priority: MatchPriority = "balanced",
+  limit = 16,
+  alreadyDug: number[] = [],
+): ScoredMatch[] {
   const seedArtist = normalize(seed.artist);
   const seedTitle = normalizeTitle(seed.title);
+  const dug = new Set(alreadyDug);
 
   const scored = db.findByBpmWindow(seed.bpm, BPM_WINDOW)
-    .filter((t) => t.id !== seed.id && !(normalize(t.artist) === seedArtist && normalizeTitle(t.title) === seedTitle))
+    .filter((t) => t.id !== seed.id && !dug.has(t.id) && !(normalize(t.artist) === seedArtist && normalizeTitle(t.title) === seedTitle))
     // A track with no preview clip can't be auditioned in the app at all - showing it high in the
     // list (or at all) next to ones that play reads as broken, not as "a real match with no audio."
     // Filtered here, before the per-artist cap and limit, so "16 matches" means 16 playable ones.

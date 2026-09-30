@@ -137,7 +137,13 @@ function MainApp({ device }: { device: DeviceInfo }) {
     setToasts(prev => prev.filter(t => t.id !== id));
   }, []);
 
+  // Tracks already dug from in this session. Following a match used to hand the previous song back
+  // as the top result, because matching works both ways - this keeps each step moving forward.
+  // A ref rather than state: it feeds the next search, and changing it should not re-render.
+  const dugTrail = useRef<string[]>([]);
+
   const clearSearch = useCallback(() => {
+    dugTrail.current = []; // back to the start screen is a fresh dig
     setVibe('');
     setTracks([]);
     setSeedTrack(null);
@@ -193,9 +199,12 @@ function MainApp({ device }: { device: DeviceInfo }) {
   }, []);
 
   // Handle Search Flow
-  const performSearch = useCallback(async (searchQuery: string, priorityOverride?: MatchPriorityOption) => {
+  // `continuingDig` is set only when following a match; typing a new search starts a fresh trail, so
+  // an unrelated search is never filtered by where a previous dig happened to go.
+  const performSearch = useCallback(async (searchQuery: string, priorityOverride?: MatchPriorityOption, continuingDig = false) => {
     const query = searchQuery.trim();
     if (!query) return;
+    if (!continuingDig) dugTrail.current = [];
 
     addSearch(query);
 
@@ -215,6 +224,7 @@ function MainApp({ device }: { device: DeviceInfo }) {
       const res = await axios.post('/api/search', {
         vibe: query,
         deviceId: device.deviceId,
+        alreadyDug: dugTrail.current,
         filters: {
           followers: followerFilter,
           sort: sortBy,
@@ -574,9 +584,17 @@ function MainApp({ device }: { device: DeviceInfo }) {
           saveId={currentTrack?.id === 'seed-track-reference' ? seedTrack?.id : undefined}
           onFindMatches={(track) => {
             const query = `${track.artist} - ${track.title}`;
+            // Everything this step has already offered: the seed, the track being dug into, and the
+            // rest of the list on screen. Two tracks a few BPM apart share most of their candidates,
+            // so carrying only the seed forward still returned two thirds of the same list - digging
+            // has to move somewhere new, and anything skipped here is still one Back away.
+            const trail = dugTrail.current;
+            for (const id of [seedTrack?.id, track.id, ...tracks.map((t) => t.id)]) {
+              if (id && !trail.includes(id)) trail.push(id);
+            }
             setIsFullScreenPlayerOpen(false);
             setVibe(query);
-            performSearch(query);
+            performSearch(query, undefined, true);
           }}
         />
 
