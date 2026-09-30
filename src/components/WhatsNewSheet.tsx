@@ -1,5 +1,5 @@
 import React from 'react';
-import { X } from 'lucide-react';
+import { X, Gauge, BarChart3, KeyRound, Compass, Tag, Disc3, Sparkles } from 'lucide-react';
 import { CHANGELOG } from '../content/changelog';
 
 interface WhatsNewSheetProps {
@@ -10,6 +10,11 @@ const TAG_COLOR: Record<string, string> = {
   Fixed: '#C96470',
   Added: '#2ebd54',
   Improved: '#A8A8B8',
+};
+
+// Entries name their icon; anything older (or unrecognised) falls back rather than rendering nothing.
+const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+  Gauge, BarChart3, KeyRound, Compass, Tag, Disc3,
 };
 
 function formatDate(iso: string): string {
@@ -45,7 +50,18 @@ export const WhatsNewSheet: React.FC<WhatsNewSheetProps> = ({ onClose }) => {
               <span className="text-[10px] font-extrabold uppercase tracking-widest text-[#A8A8B8]">{formatDate(group.date)}</span>
               {group.entries.map((entry) => (
                 <div key={entry.id} className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] p-3.5">
-                  <div className="flex items-center gap-2 mb-1.5">
+                  <div className="flex items-center gap-2 mb-2">
+                    {(() => {
+                      const Icon = ICONS[entry.icon ?? ''] ?? Sparkles;
+                      return (
+                        <span
+                          className="w-6 h-6 rounded-[4px] flex items-center justify-center shrink-0"
+                          style={{ backgroundColor: `${TAG_COLOR[entry.tag]}1f`, color: TAG_COLOR[entry.tag] }}
+                        >
+                          <Icon className="w-3.5 h-3.5" />
+                        </span>
+                      );
+                    })()}
                     <span
                       className="text-[9.5px] font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded-[3px]"
                       style={{ color: TAG_COLOR[entry.tag], backgroundColor: `${TAG_COLOR[entry.tag]}22` }}

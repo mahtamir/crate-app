@@ -4,7 +4,9 @@
 export interface ChangelogEntry {
   id: string;
   date: string; // ISO date, used only for the group header
-  emoji: string;
+  /** Lucide icon name, drawn beside the tag. Older entries without one fall back to a dot. */
+  icon?: string;
+  emoji?: string;
   tag: 'Fixed' | 'Added' | 'Improved';
   title: string;
   body: string;
@@ -15,50 +17,50 @@ export const CHANGELOG: ChangelogEntry[] = [
   {
     id: '2026-09-30-half-time',
     date: '2026-09-30',
-    emoji: '⏱️',
+    icon: 'Gauge',
     tag: 'Fixed',
-    title: 'No more hip hop in your techno search',
-    body: 'A 85 BPM track counted as a perfect match for a 170 BPM one. Tracks you can actually beatmatch now rank first, and anything that mixes at half or double time says so under the BPM.',
+    title: 'No more hip hop in your techno',
+    body: '85 BPM was counting as a perfect match for 170. Not anymore. Anything that mixes at half or double time says so on the card.',
   },
   {
     id: '2026-09-30-honest-scores',
     date: '2026-09-30',
-    emoji: '📊',
+    icon: 'BarChart3',
     tag: 'Improved',
-    title: "Scores dropped. That's the point.",
-    body: 'A 9.7 used to mean Crate checked less, not that the match was better. Now the number only counts what it actually measured. Same order, real numbers.',
+    title: 'Scores dropped. On purpose.',
+    body: "A 9.7 meant Crate checked less, not that the track matched more. The number's real now.",
   },
   {
     id: '2026-09-30-key-unknown',
     date: '2026-09-30',
-    emoji: '🔑',
+    icon: 'KeyRound',
     tag: 'Added',
-    title: "You'll see when the key is missing",
-    body: "Tracks read from a 30-second clip have no key. It says KEY: UNKNOWN now instead of hiding it — so you know harmonic mixing wasn't checked.",
+    title: 'Key says when it’s unknown',
+    body: "30-second clips can't detect key. It tells you now instead of hiding it.",
   },
   {
     id: '2026-09-30-digging-forward',
     date: '2026-09-30',
-    emoji: '🧭',
+    icon: 'Compass',
     tag: 'Improved',
-    title: 'Digging actually goes somewhere',
-    body: 'Tapping a match used to loop you back to the song you came from. Now every step is fresh. Back still gets you anything you skipped.',
+    title: 'Digging goes somewhere',
+    body: 'No more looping back to the track you came from. Every tap is fresh.',
   },
   {
     id: '2026-09-30-labels',
     date: '2026-09-30',
-    emoji: '🏷️',
+    icon: 'Tag',
     tag: 'Added',
     title: 'Matches know their scene',
-    body: "Crate reads the label a track came out on. Tempo can't tell dark wave from techno — a label can. Still filling in, so it keeps getting sharper.",
+    body: "Crate reads the label now. Tempo can't tell dark wave from techno. A label can.",
   },
   {
     id: '2026-09-29-more-tracks',
     date: '2026-09-29',
-    emoji: '💿',
+    icon: 'Disc3',
     tag: 'Improved',
-    title: 'Way more tracks in play',
-    body: "84% of the library couldn't be matched — no preview clip. Those are being pulled in now. Results get deeper every day.",
+    title: 'More tracks in play',
+    body: "84% of the library couldn't be matched — no preview clip. Pulling those in daily.",
   },
   {
     id: '2026-09-28-no-preview',
