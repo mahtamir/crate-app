@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, Gauge, BarChart3, KeyRound, Compass, Tag, Disc3, Sparkles } from 'lucide-react';
+import { X, Gauge, BarChart3, KeyRound, Compass, Tag, Disc3, SlidersHorizontal, Waves, Sparkles } from 'lucide-react';
 import { CHANGELOG } from '../content/changelog';
 
 interface WhatsNewSheetProps {
@@ -14,7 +14,7 @@ const TAG_COLOR: Record<string, string> = {
 
 // Entries name their icon; anything older (or unrecognised) falls back rather than rendering nothing.
 const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
-  Gauge, BarChart3, KeyRound, Compass, Tag, Disc3,
+  Gauge, BarChart3, KeyRound, Compass, Tag, Disc3, SlidersHorizontal, Waves,
 };
 
 function formatDate(iso: string): string {

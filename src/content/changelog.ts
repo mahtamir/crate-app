@@ -63,6 +63,22 @@ export const CHANGELOG: ChangelogEntry[] = [
     body: "84% of the library couldn't be matched — no preview clip. Pulling those in daily.",
   },
   {
+    id: '2026-09-28-match-priority',
+    date: '2026-09-28',
+    icon: 'SlidersHorizontal',
+    tag: 'Added',
+    title: 'Match by vibe, not just BPM',
+    body: 'New filter up top: balanced, tempo, energy, vibe or danceability. Pick what matters for the mix you’re building.',
+  },
+  {
+    id: '2026-09-28-metrics',
+    date: '2026-09-28',
+    icon: 'Waves',
+    tag: 'Improved',
+    title: 'More than tempo and key',
+    body: 'Energy, danceability and how vocal a track is all count now. Keys compare on the Camelot wheel, so relative minors and neighbours count too — not just an exact match.',
+  },
+  {
     id: '2026-09-28-no-preview',
     date: '2026-09-28',
     emoji: '🐛',
