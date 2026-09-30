@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import axios from 'axios';
 import { Track, QueryAnalysis, SeedTrackData, TitleCandidate } from './types';
 import { audioEngine } from './lib/audioEngine';
@@ -135,6 +135,61 @@ function MainApp({ device }: { device: DeviceInfo }) {
 
   const dismissToast = useCallback((id: string) => {
     setToasts(prev => prev.filter(t => t.id !== id));
+  }, []);
+
+  const clearSearch = useCallback(() => {
+    setVibe('');
+    setTracks([]);
+    setSeedTrack(null);
+    setQueryAnalysis(null);
+    setDisambiguation(null);
+    setSearchError(null);
+  }, []);
+
+  // The browser's Back button. Without this the app has a single history entry, so Back leaves the
+  // site from anywhere inside it - and coming back re-mounts from scratch, which reads as "it
+  // restarted". Instead Back peels off one layer at a time (player, panel, tab, results) and only
+  // leaves once there is nothing left to close.
+  //
+  // How it works: while something is closable an extra "trap" entry is pushed, so the first Back
+  // lands on it instead of leaving. Closing that layer from the UI instead leaves the trap behind
+  // harmlessly - it is simply used up by the next Back, which is why this never locks anyone in.
+  // Outermost first, so the last one is what Back closes first.
+  const backLayers: (() => void)[] = [];
+  if (seedTrack || tracks.length > 0 || disambiguation || searchError || vibe) backLayers.push(clearSearch);
+  if (activeView !== 'search') backLayers.push(() => setActiveView('search'));
+  if (isInvitePanelOpen) backLayers.push(() => setIsInvitePanelOpen(false));
+  if (isWhatsNewOpen) backLayers.push(() => setIsWhatsNewOpen(false));
+  if (isFullScreenPlayerOpen) backLayers.push(() => setIsFullScreenPlayerOpen(false));
+
+  const depth = backLayers.length;
+  // Read by the popstate listener, which is registered once - so it always sees the current layers
+  // rather than the ones from the render that attached it.
+  const backRef = useRef<{ depth: number; closeTop: () => void }>({ depth: 0, closeTop: () => {} });
+  const trapPushed = useRef(false);
+
+  useEffect(() => {
+    backRef.current = { depth, closeTop: () => backLayers[backLayers.length - 1]?.() };
+    if (depth > 0 && !trapPushed.current) {
+      window.history.pushState({ crateTrap: true }, '');
+      trapPushed.current = true;
+    }
+  });
+
+  useEffect(() => {
+    const onPopState = () => {
+      trapPushed.current = false;
+      const { depth: open, closeTop } = backRef.current;
+      if (open === 0) return; // nothing left to close - let the browser leave
+      closeTop();
+      if (open > 1) {
+        // More layers underneath: keep a trap so the next Back also stays in the app.
+        window.history.pushState({ crateTrap: true }, '');
+        trapPushed.current = true;
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
   // Handle Search Flow
@@ -408,14 +463,7 @@ function MainApp({ device }: { device: DeviceInfo }) {
               setVibe(query);
               performSearch(query);
             }}
-            onClear={() => {
-              setVibe('');
-              setTracks([]);
-              setSeedTrack(null);
-              setQueryAnalysis(null);
-              setDisambiguation(null);
-              setSearchError(null);
-            }}
+            onClear={clearSearch}
           />
         </header>
 
