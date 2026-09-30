@@ -93,6 +93,25 @@ export function describeSource(source: string): string {
   }
 }
 
+const SAME_LABEL_BONUS = 0.08;   // ~0.8 of a point out of 10
+const SHARED_GENRE_BONUS = 0.02; // ~0.2 - Deezer's tags are far too broad to count for more
+
+/**
+ * How much the two tracks belong to the same corner of music. Same label is the real signal; Deezer's
+ * genre tags are a weak fallback for when one side has no label yet, which is most of the library
+ * until the backfill has worked through it. Never negative: an unknown label must not cost a track.
+ */
+function sceneBonus(seed: AnalyzedTrack, cand: AnalyzedTrack): { bonus: number; reason: string | null } {
+  if (seed.label && cand.label && normalize(seed.label) === normalize(cand.label)) {
+    return { bonus: SAME_LABEL_BONUS, reason: "same label" };
+  }
+  const seedGenres = new Set(seed.genres.map(normalize).filter(Boolean));
+  if (seedGenres.size > 0 && cand.genres.some((g) => seedGenres.has(normalize(g)))) {
+    return { bonus: SHARED_GENRE_BONUS, reason: "shared genre" };
+  }
+  return { bonus: 0, reason: null };
+}
+
 export function scoreCandidate(seed: AnalyzedTrack, cand: AnalyzedTrack, priority: MatchPriority = "balanced"): ScoredMatch | null {
   const bpmDelta = bpmDistance(seed.bpm, cand.bpm);
   if (bpmDelta > BPM_WINDOW) return null;
@@ -123,12 +142,22 @@ export function scoreCandidate(seed: AnalyzedTrack, cand: AnalyzedTrack, priorit
   // which caps a keyless search around 8 and leaves the ranking itself unchanged.
   const fullWeight = w.bpm + w.key + w.energy + w.danceability + w.instrumentalness + w.valence;
   const similarity = parts.reduce((s, p) => s + p.weight * p.similarity, 0) / fullWeight;
+
+  // Scene, on top of the sonic score rather than inside it. Tempo, key and mood cannot tell a dark
+  // wave record from a peak-time techno one - both can be dark, driving and instrumental at the same
+  // BPM - but the label can: "Electro" covers both, "Cold Transmission" covers one. It is a bonus and
+  // never a penalty, because almost every pair of tracks is on different labels; scoring that as a
+  // miss would drag the whole list down instead of lifting the few that genuinely belong together.
+  const scene = sceneBonus(seed, cand);
+  const compared = parts.map((p) => p.name);
+  if (scene.reason) compared.push(scene.reason);
+
   return {
     track: cand,
-    score: Math.round(similarity * 100) / 10,
+    score: Math.min(10, Math.round((similarity + scene.bonus) * 100) / 10),
     confidence: confidenceScore(totalWeight, [seed.source, cand.source]),
     bpmDelta,
-    compared: parts.map((p) => p.name),
+    compared,
   };
 }
 

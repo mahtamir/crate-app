@@ -29,6 +29,12 @@ export interface TrackIdentity {
   durationSec: number | null;
   releaseDate: string | null;
   albumTitle: string | null;
+  /** Deezer album the track was released on, kept so a label lookup costs one call, not two. */
+  albumId: number | null;
+  /** Record label the release came out on - the scene signal. Null until looked up. */
+  label: string | null;
+  /** Deezer's genre tags for the release. Coarse, so only a fallback when labels differ. */
+  genres: string[];
 }
 
 export interface AnalyzedTrack extends TrackIdentity, AudioFeatures {

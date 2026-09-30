@@ -346,6 +346,8 @@ interface PoolStats {
   noPreviewButHasIsrc: number;
   previewBacklog: number;
   previewUnavailable: number;
+  withLabel: number;
+  labelBacklog: number;
   withKey: number;
   withEnergy: number;
   withValence: number;
@@ -407,6 +409,9 @@ const LibraryPanel: React.FC<{ adminKey: string }> = ({ adminKey }) => {
           <Tile value={`${pct(stats.withKey)}%`} label="Have key" />
           <Tile value={`${pct(stats.withEnergy)}%`} label="Have energy" />
           <Tile value={`${pct(stats.withValence)}%`} label="Have mood" />
+          <Tile value={`${pct(stats.withLabel)}%`} label="Have label" />
+          <Tile value={stats.labelBacklog} label="Labels to fetch" />
+          <Tile value={stats.previewBacklog} label="Previews to fetch" />
         </div>
       </div>
 

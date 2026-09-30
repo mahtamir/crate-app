@@ -4,7 +4,7 @@ import { createServer as createViteServer } from "vite";
 import axios from "axios";
 import dotenv from "dotenv";
 import { analyzeQuery, hasUpstreamError } from "./engine/analyze";
-import { backfillPreviews, growLibraryAround } from "./engine/discover";
+import { backfillPreviews, backfillReleases, growLibraryAround } from "./engine/discover";
 import { describeSource, findMatches, toCamelot, toKeyName, trackConfidence, type MatchPriority } from "./engine/match";
 import * as db from "./engine/db";
 import * as deezer from "./engine/deezer";
@@ -315,10 +315,13 @@ async function startServer() {
     const requested = Number(req.body?.batch);
     const batch = Number.isFinite(requested) ? Math.min(Math.max(requested, 1), 50) : 25;
     try {
-      const report = await backfillPreviews(batch);
+      const kind = req.body?.kind === "labels" ? "labels" : "previews";
+      const report = kind === "labels" ? await backfillReleases(batch) : await backfillPreviews(batch);
+      const stats = db.poolStats();
       res.json({
+        kind,
         ...report,
-        remaining: db.poolStats().previewBacklog,
+        remaining: kind === "labels" ? stats.labelBacklog : stats.previewBacklog,
         quotaCooldownSeconds: deezer.quotaCooldownSecondsLeft(),
       });
     } catch (e) {
@@ -492,6 +495,14 @@ async function startServer() {
           for (const err of pv.errors) console.log(`   preview error: ${err}`);
         }
       }).catch((e) => console.log(`   preview error: ${e.message}`));
+
+      // Labels: what lets scoring tell a scene apart from a coincidence of tempo.
+      backfillReleases().then((rl) => {
+        if (rl.attempted > 0) {
+          console.log(`   labels: +${rl.labelled} of ${rl.attempted} tried (${rl.noLabel} no label)${rl.stoppedForQuota ? " - stopped early for quota" : ""}`);
+          for (const err of rl.errors) console.log(`   label error: ${err}`);
+        }
+      }).catch((e) => console.log(`   label error: ${e.message}`));
 
       const matches = findMatches(seed, sortBy, matchPriority);
       const librarySize = db.countTracks();

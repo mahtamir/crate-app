@@ -16,7 +16,7 @@ export interface DeezerTrack {
   release_date?: string;
   artist: { id: number; name: string; nb_fan?: number };
   contributors?: { id: number; name: string }[];
-  album: { title: string; cover_big?: string; cover_medium?: string; release_date?: string };
+  album: { id?: number; title: string; cover_big?: string; cover_medium?: string; release_date?: string };
 }
 
 export interface DeezerArtist {
@@ -119,6 +119,32 @@ export async function getArtistTopTracks(artistId: number, limit = 10): Promise<
   return res.data || [];
 }
 
+// Distributors and aggregators appear in Deezer's label field just like a real imprint does, but they
+// carry no scene meaning at all: half the underground releases on here come through the same handful
+// of them, so treating those as "same label" would tie unrelated records together.
+const NOT_A_LABEL = new Set([
+  "believe", "the orchard", "absolute", "absolute label services", "distrokid", "tunecore",
+  "cd baby", "cdbaby", "symphonic distribution", "ingrooves", "awal", "fuga", "idol", "kontor new media",
+  "label engine", "amuse", "routenote", "believe digital", "independent", "self released", "self-released",
+  "unknown", "n/a", "none",
+]);
+
+export interface DeezerRelease {
+  label: string | null;
+  genres: string[];
+}
+
+/** A release's label and genre tags. Deezer keeps both on the album, never on the track. */
+export async function getRelease(albumId: number): Promise<DeezerRelease> {
+  const album = await deezer<any>(`/album/${albumId}`);
+  const raw = typeof album?.label === "string" ? album.label.trim() : "";
+  const label = raw && !NOT_A_LABEL.has(raw.toLowerCase()) ? raw : null;
+  const genres = (album?.genres?.data ?? [])
+    .map((g: any) => (typeof g?.name === "string" ? g.name.trim() : ""))
+    .filter(Boolean);
+  return { label, genres };
+}
+
 export function coverOf(t: DeezerTrack): string | null {
   return t.album?.cover_big || t.album?.cover_medium || null;
 }
@@ -146,6 +172,10 @@ export function toIdentity(t: DeezerTrack, fans: number | null): TrackIdentity {
     durationSec: t.duration || null,
     releaseDate: t.release_date ?? t.album?.release_date ?? null,
     albumTitle: t.album?.title ?? null,
+    albumId: t.album?.id ?? null,
+    // Filled in later by the release backfill: the label lives on the album, not on the track.
+    label: null,
+    genres: [],
   };
 }
 

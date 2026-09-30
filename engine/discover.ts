@@ -20,6 +20,7 @@ const REEXPAND_AFTER_DAYS = 7;
 // user needs. Clearing the backlog slowly is fine; breaking search to do it is not.
 const PREVIEW_BATCH = 8;
 const PREVIEW_CONCURRENCY = 2;
+const RELEASE_BATCH = 6;
 
 export interface PreviewBackfillReport {
   attempted: number;
@@ -75,6 +76,7 @@ export async function backfillPreviews(batch = PREVIEW_BATCH): Promise<PreviewBa
         report.mismatched++;
         return;
       }
+      if (dz.album?.id) db.setAlbumId(track.id, dz.album.id); // saves a call when the label is fetched later
       try {
         db.attachDeezer(track.id, dz.id, dz.artist.id, dz.preview, deezer.coverOf(dz));
       } catch (e) {
@@ -87,6 +89,63 @@ export async function backfillPreviews(batch = PREVIEW_BATCH): Promise<PreviewBa
     } catch (e) {
       // Left untouched on an error (rate limit, timeout) so the next pass retries it.
       if (report.errors.length < 3) report.errors.push(`ISRC ${track.isrc}: ${(e as Error).message}`);
+    }
+  });
+
+  return report;
+}
+
+export interface ReleaseBackfillReport {
+  attempted: number;
+  labelled: number;
+  noLabel: number;
+  stoppedForQuota?: boolean;
+  errors: string[];
+}
+
+/**
+ * Fills in the label (and Deezer's genre tags) a track was released on, which scoring uses to tell
+ * tracks of the same scene apart from ones that merely share a tempo. Deezer keeps both on the album,
+ * so a track whose album id is already known costs one call and any other costs two - which is why
+ * the preview backfill records the album id as it goes.
+ *
+ * Same discipline as the preview backfill: small batches, low concurrency, and it stands down the
+ * moment Deezer starts refusing on quota, because a live search needs that quota more than this does.
+ */
+export async function backfillReleases(batch = RELEASE_BATCH): Promise<ReleaseBackfillReport> {
+  const report: ReleaseBackfillReport = { attempted: 0, labelled: 0, noLabel: 0, errors: [] };
+  if (deezer.isQuotaExhausted()) {
+    report.stoppedForQuota = true;
+    return report;
+  }
+
+  const pending = db.tracksMissingRelease(batch);
+  report.attempted = pending.length;
+  if (pending.length === 0) return report;
+
+  await mapLimit(pending, PREVIEW_CONCURRENCY, async (track) => {
+    if (deezer.isQuotaExhausted()) {
+      report.stoppedForQuota = true;
+      return;
+    }
+    try {
+      let albumId = track.albumId;
+      if (!albumId) {
+        const dz = track.isrc ? await deezer.getTrackByIsrc(track.isrc) : null;
+        if (!dz?.album?.id) {
+          db.attachRelease(track.id, null, []);
+          report.noLabel++;
+          return;
+        }
+        albumId = dz.album.id;
+        db.setAlbumId(track.id, albumId);
+      }
+      const release = await deezer.getRelease(albumId);
+      db.attachRelease(track.id, release.label, release.genres);
+      if (release.label) report.labelled++;
+      else report.noLabel++;
+    } catch (e) {
+      if (report.errors.length < 3) report.errors.push(`track ${track.id}: ${(e as Error).message}`);
     }
   });
 
@@ -206,7 +265,7 @@ export async function growLibraryAround(seed: AnalyzedTrack): Promise<GrowthRepo
           : {
               // Full credit (remixes/collabs list several artists); preview/cover are fetched by ISRC when shown
               artist: [...new Set(rb.artists.map((a) => a.name).filter((n) => !/^various artists$/i.test(n)))].join(", ") || catalog.artist.name,
-              title: rb.trackTitle, isrc: rb.isrc, deezerId: null,
+              title: rb.trackTitle, isrc: rb.isrc, deezerId: null, albumId: null, label: null, genres: [],
               deezerArtistId: catalog.artist.id, reccobeatsId: null, spotifyId: null, previewUrl: null, coverUrl: null,
               artistFans: fans, durationSec: rb.durationMs ? Math.round(rb.durationMs / 1000) : null, releaseDate: null,
               albumTitle: null,

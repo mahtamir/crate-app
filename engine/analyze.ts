@@ -193,6 +193,7 @@ export async function analyzeQuery(query: string): Promise<AnalysisOutcome> {
             artist, title, isrc: rbTrack?.isrc ?? null, deezerId: null, deezerArtistId: null,
             reccobeatsId: rbTrack?.id ?? null, spotifyId: rbTrack ? reccobeats.spotifyIdOf(rbTrack) : null,
             previewUrl: null, coverUrl: null, artistFans: null,
+            albumId: null, label: null, genres: [],
             durationSec: rbTrack?.durationMs ? Math.round(rbTrack.durationMs / 1000) : null, releaseDate: null,
             albumTitle: null,
           };

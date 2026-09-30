@@ -55,6 +55,14 @@ db.exec(`
 try { db.exec("ALTER TABLE tracks ADD COLUMN album_title TEXT"); } catch { /* already has it */ }
 // Set when a preview lookup came back empty, so the backfill skips that row next time round.
 try { db.exec("ALTER TABLE tracks ADD COLUMN preview_checked_at TEXT"); } catch { /* already has it */ }
+// The release a track came out on. A label is a scene in a way a genre tag is not - "Electro" covers
+// both dark wave and peak-time techno, "Cold Transmission" covers one of them - so the label is the
+// scene signal and the genres are a weak fallback. Deezer keeps both on the album, not the track,
+// hence album_id: with it a lookup costs one call instead of two.
+try { db.exec("ALTER TABLE tracks ADD COLUMN album_id INTEGER"); } catch { /* already has it */ }
+try { db.exec("ALTER TABLE tracks ADD COLUMN label TEXT"); } catch { /* already has it */ }
+try { db.exec("ALTER TABLE tracks ADD COLUMN genres TEXT"); } catch { /* already has it */ }
+try { db.exec("ALTER TABLE tracks ADD COLUMN release_checked_at TEXT"); } catch { /* already has it */ }
 
 function rowToTrack(r: any): AnalyzedTrack {
   return {
@@ -81,6 +89,9 @@ function rowToTrack(r: any): AnalyzedTrack {
     durationSec: r.duration_sec,
     releaseDate: r.release_date,
     albumTitle: r.album_title,
+    albumId: r.album_id ?? null,
+    label: r.label ?? null,
+    genres: r.genres ? String(r.genres).split("|").filter(Boolean) : [],
     source: r.source as AnalysisSource,
     analyzedAt: r.analyzed_at,
   };
@@ -173,17 +184,40 @@ export function saveTrack(identity: TrackIdentity, features: AudioFeatures, sour
     INSERT INTO tracks (
       artist, title, artist_norm, title_norm, bpm, pitch, mode, energy, danceability, instrumentalness,
       valence, acousticness, loudness, isrc, deezer_id, deezer_artist_id, reccobeats_id, spotify_id,
-      preview_url, cover_url, artist_fans, duration_sec, release_date, album_title, source, analyzed_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      preview_url, cover_url, artist_fans, duration_sec, release_date, album_title, album_id, source, analyzed_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     identity.artist, identity.title, normalize(identity.artist), normalizeTitle(identity.title),
     features.bpm, features.pitch, features.mode, features.energy, features.danceability, features.instrumentalness,
     features.valence, features.acousticness, features.loudness,
     identity.isrc?.toUpperCase() ?? null, identity.deezerId, identity.deezerArtistId, identity.reccobeatsId, identity.spotifyId,
     identity.previewUrl, identity.coverUrl, identity.artistFans, identity.durationSec, identity.releaseDate, identity.albumTitle,
+    identity.albumId,
     source, now,
   );
   return rowToTrack(db.prepare("SELECT * FROM tracks WHERE id = ?").get(Number(result.lastInsertRowid)));
+}
+
+/** Tracks with no label looked up yet. Ones whose album id is known are done first: one call, not two. */
+export function tracksMissingRelease(limit: number): AnalyzedTrack[] {
+  const rows = db
+    .prepare(`
+      SELECT * FROM tracks
+      WHERE label IS NULL AND release_checked_at IS NULL AND (album_id IS NOT NULL OR isrc IS NOT NULL)
+      ORDER BY (album_id IS NULL), id ASC LIMIT ?
+    `)
+    .all(limit);
+  return rows.map(rowToTrack);
+}
+
+/** Stores a track's release details. Called with a null label to record that there is none to find. */
+export function attachRelease(id: number, label: string | null, genres: string[]): void {
+  db.prepare("UPDATE tracks SET label = ?, genres = ?, release_checked_at = ? WHERE id = ?")
+    .run(label, genres.length ? genres.join("|") : null, new Date().toISOString(), id);
+}
+
+export function setAlbumId(id: number, albumId: number): void {
+  db.prepare("UPDATE tracks SET album_id = COALESCE(album_id, ?) WHERE id = ?").run(albumId, id);
 }
 
 export function updatePreviewUrl(id: number, previewUrl: string): void {
@@ -244,6 +278,10 @@ export interface PoolStats {
   previewBacklog: number;
   /** Looked up and Deezer genuinely had no clip; these can never be matched. */
   previewUnavailable: number;
+  /** Tracks whose record label is known - the scene signal scoring can use. */
+  withLabel: number;
+  /** Still waiting on a label lookup. */
+  labelBacklog: number;
   withKey: number;
   withEnergy: number;
   withValence: number;
@@ -280,6 +318,8 @@ export function poolStats(): PoolStats {
     noPreviewButHasIsrc: one("SELECT COUNT(*) AS n FROM tracks WHERE preview_url IS NULL AND isrc IS NOT NULL"),
     previewBacklog: one("SELECT COUNT(*) AS n FROM tracks WHERE preview_url IS NULL AND isrc IS NOT NULL AND preview_checked_at IS NULL"),
     previewUnavailable: one("SELECT COUNT(*) AS n FROM tracks WHERE preview_url IS NULL AND preview_checked_at IS NOT NULL"),
+    withLabel: one("SELECT COUNT(*) AS n FROM tracks WHERE label IS NOT NULL"),
+    labelBacklog: one("SELECT COUNT(*) AS n FROM tracks WHERE label IS NULL AND release_checked_at IS NULL AND (album_id IS NOT NULL OR isrc IS NOT NULL)"),
     withKey: one("SELECT COUNT(*) AS n FROM tracks WHERE pitch IS NOT NULL AND mode IS NOT NULL"),
     withEnergy: one("SELECT COUNT(*) AS n FROM tracks WHERE energy IS NOT NULL"),
     withValence: one("SELECT COUNT(*) AS n FROM tracks WHERE valence IS NOT NULL"),
