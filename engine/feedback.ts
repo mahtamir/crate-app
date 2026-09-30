@@ -195,16 +195,6 @@ export function sendBroadcast(message: string): { status: "ok"; id: string } | {
   return { status: "ok", id };
 }
 
-/** Same delivery mechanism as a broadcast, but scoped to one tester's device - shows up only on
- *  their feedback bubble, same "seen once, then gone" behavior. */
-export function sendDirectMessage(deviceId: string, message: string): { status: "ok"; id: string } | { status: "invalid" } {
-  const trimmed = message.trim().slice(0, 2000);
-  if (!deviceId || !trimmed) return { status: "invalid" };
-  const id = crypto.randomUUID();
-  db.prepare("INSERT INTO broadcasts (id, message, created_at, device_id) VALUES (?, ?, ?, ?)").run(id, trimmed, new Date().toISOString(), deviceId);
-  return { status: "ok", id };
-}
-
 export function editBroadcast(id: string, message: string): ReplyResult | "invalid" {
   const trimmed = message.trim().slice(0, 2000);
   if (!trimmed) return "invalid";

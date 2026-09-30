@@ -326,15 +326,6 @@ async function startServer() {
     res.json({ broadcasts: feedback.listBroadcasts() });
   });
 
-  app.post("/api/admin/direct-message", (req, res) => {
-    if (!requireAdmin(req, res)) return;
-    const deviceId = typeof req.body?.deviceId === "string" ? req.body.deviceId : "";
-    const message = typeof req.body?.message === "string" ? req.body.message : "";
-    const result = feedback.sendDirectMessage(deviceId, message);
-    if (result.status === "invalid") return res.status(400).json({ error: "Write something first." });
-    res.json({ ok: true, id: result.id });
-  });
-
   app.post("/api/track-event", (req, res) => {
     const deviceId = typeof req.body?.deviceId === "string" ? req.body.deviceId : "";
     const eventType = req.body?.eventType;

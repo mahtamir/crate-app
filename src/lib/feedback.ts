@@ -1,21 +1,15 @@
-// Client side of the in-app feedback system: send a bug/idea/note (with an optional photo
-// attachment) straight from the app, and check for Mahta's replies and announcements on it later.
+// Client side of the in-app feedback system: send a bug/idea/note as text straight from the app,
+// and check for Mahta's replies and announcements on it later.
 import axios from 'axios';
 
 export type FeedbackCategory = 'bug' | 'idea' | 'hello';
 
-export interface FeedbackAttachment {
-  kind: 'photo' | 'voice';
-  dataUrl: string;
-}
-
 export async function submitFeedback(
   deviceId: string,
   category: FeedbackCategory,
-  message: string,
-  attachment?: FeedbackAttachment | null
+  message: string
 ): Promise<{ ok: true; id: string }> {
-  const res = await axios.post('/api/feedback', { deviceId, category, message, attachment: attachment ?? undefined });
+  const res = await axios.post('/api/feedback', { deviceId, category, message });
   return res.data;
 }
 
@@ -38,7 +32,6 @@ export interface Broadcast {
   id: string;
   message: string;
   createdAt: string;
-  deviceId: string | null;
 }
 
 export async function fetchBroadcasts(deviceId: string): Promise<Broadcast[]> {
