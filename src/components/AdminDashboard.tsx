@@ -344,6 +344,8 @@ interface PoolStats {
   matchable: number;
   noPreview: number;
   noPreviewButHasIsrc: number;
+  previewBacklog: number;
+  previewUnavailable: number;
   withKey: number;
   withEnergy: number;
   withValence: number;
@@ -389,11 +391,12 @@ const LibraryPanel: React.FC<{ adminKey: string }> = ({ adminKey }) => {
       {stats.noPreview > 0 && (
         <div className="bg-[#1a1a2e] border-[1.5px] border-[#C96470]/50 rounded-[4px] p-4 flex flex-col gap-1">
           <div className="text-[12px] font-bold text-[#C96470] uppercase tracking-wider">
-            {stats.noPreview} tracks ({pct(stats.noPreview)}%) can never be matched
+            {stats.noPreview} tracks ({pct(stats.noPreview)}%) can't be matched yet
           </div>
           <div className="text-[11.5px] text-[#A8A8B8] leading-relaxed">
             They have no preview clip, and matching only returns tracks that can be played.
-            {stats.noPreviewButHasIsrc > 0 && ` ${stats.noPreviewButHasIsrc} of them do have an ISRC, so a preview could be fetched for them.`}
+            {stats.previewBacklog > 0 && ` ${stats.previewBacklog} are still waiting on a preview lookup.`}
+            {stats.previewUnavailable > 0 && ` ${stats.previewUnavailable} were looked up and Deezer has no clip for them.`}
           </div>
         </div>
       )}

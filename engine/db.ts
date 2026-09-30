@@ -53,6 +53,8 @@ db.exec(`
 // Migration for databases created before album_title existed - CREATE TABLE IF NOT EXISTS above
 // is a no-op on an already-existing table, so an older table needs the column added by hand.
 try { db.exec("ALTER TABLE tracks ADD COLUMN album_title TEXT"); } catch { /* already has it */ }
+// Set when a preview lookup came back empty, so the backfill skips that row next time round.
+try { db.exec("ALTER TABLE tracks ADD COLUMN preview_checked_at TEXT"); } catch { /* already has it */ }
 
 function rowToTrack(r: any): AnalyzedTrack {
   return {
@@ -205,6 +207,32 @@ export function countTracks(): number {
   return (db.prepare("SELECT COUNT(*) AS n FROM tracks").get() as any).n;
 }
 
+/**
+ * Tracks that matching can't reach yet: fully analyzed, but with no preview clip, so findMatches
+ * filters them out. Only rows with an ISRC, which is what a preview is looked up by, and never one
+ * already found to have none - so a repeated backfill works through the backlog instead of retrying
+ * the same dead rows. Oldest first.
+ */
+export function tracksMissingPreview(limit: number): AnalyzedTrack[] {
+  const rows = db
+    .prepare(`
+      SELECT * FROM tracks
+      WHERE preview_url IS NULL AND isrc IS NOT NULL AND preview_checked_at IS NULL
+      ORDER BY id ASC LIMIT ?
+    `)
+    .all(limit);
+  return rows.map(rowToTrack);
+}
+
+/**
+ * Notes that Deezer had no clip for this track. Deliberately a separate column rather than a
+ * placeholder in preview_url: anything stored there reads as truthy to findMatches, which would make
+ * an unplayable track matchable again - the exact thing that filter exists to prevent.
+ */
+export function markPreviewChecked(id: number): void {
+  db.prepare("UPDATE tracks SET preview_checked_at = ? WHERE id = ?").run(new Date().toISOString(), id);
+}
+
 export interface PoolStats {
   total: number;
   /** Tracks findMatches can actually return: these are the only ones a search can ever surface. */
@@ -212,6 +240,10 @@ export interface PoolStats {
   /** Stored but unreachable for matching, and why. */
   noPreview: number;
   noPreviewButHasIsrc: number;
+  /** Still waiting on a preview lookup - what the backfill has left to do. */
+  previewBacklog: number;
+  /** Looked up and Deezer genuinely had no clip; these can never be matched. */
+  previewUnavailable: number;
   withKey: number;
   withEnergy: number;
   withValence: number;
@@ -246,6 +278,8 @@ export function poolStats(): PoolStats {
     matchable: one("SELECT COUNT(*) AS n FROM tracks WHERE preview_url IS NOT NULL"),
     noPreview: one("SELECT COUNT(*) AS n FROM tracks WHERE preview_url IS NULL"),
     noPreviewButHasIsrc: one("SELECT COUNT(*) AS n FROM tracks WHERE preview_url IS NULL AND isrc IS NOT NULL"),
+    previewBacklog: one("SELECT COUNT(*) AS n FROM tracks WHERE preview_url IS NULL AND isrc IS NOT NULL AND preview_checked_at IS NULL"),
+    previewUnavailable: one("SELECT COUNT(*) AS n FROM tracks WHERE preview_url IS NULL AND preview_checked_at IS NOT NULL"),
     withKey: one("SELECT COUNT(*) AS n FROM tracks WHERE pitch IS NOT NULL AND mode IS NOT NULL"),
     withEnergy: one("SELECT COUNT(*) AS n FROM tracks WHERE energy IS NOT NULL"),
     withValence: one("SELECT COUNT(*) AS n FROM tracks WHERE valence IS NOT NULL"),
@@ -272,6 +306,16 @@ export function artistExpandedAt(deezerArtistId: number): Date | null {
 export function markArtistExpanded(deezerArtistId: number, artist: string): void {
   db.prepare("INSERT OR REPLACE INTO expanded_artists (deezer_artist_id, artist, expanded_at) VALUES (?, ?, ?)")
     .run(deezerArtistId, artist, new Date().toISOString());
+}
+
+/**
+ * Adds just the preview clip and cover, leaving deezer_id alone - for when another row already holds
+ * that Deezer id (two stored recordings of the same track). The clip is what matching needs, so the
+ * track still becomes reachable; without this the insert fails and the row is retried forever.
+ */
+export function attachPreviewOnly(id: number, previewUrl: string | null, coverUrl: string | null): void {
+  db.prepare("UPDATE tracks SET preview_url = COALESCE(?, preview_url), cover_url = COALESCE(?, cover_url) WHERE id = ?")
+    .run(previewUrl, coverUrl, id);
 }
 
 /** Adds Deezer playback metadata (preview clip, cover) to a stored track. */

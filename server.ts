@@ -4,7 +4,7 @@ import { createServer as createViteServer } from "vite";
 import axios from "axios";
 import dotenv from "dotenv";
 import { analyzeQuery, hasUpstreamError } from "./engine/analyze";
-import { growLibraryAround } from "./engine/discover";
+import { backfillPreviews, growLibraryAround } from "./engine/discover";
 import { describeSource, findMatches, toCamelot, toKeyName, trackConfidence, type MatchPriority } from "./engine/match";
 import * as db from "./engine/db";
 import * as deezer from "./engine/deezer";
@@ -306,6 +306,20 @@ async function startServer() {
     res.json(db.poolStats());
   });
 
+  // Clears the preview backlog on demand. Searches only chip away at it a batch at a time, which is
+  // far too slow for a library that has already built up thousands of unreachable tracks.
+  app.post("/api/admin/backfill-previews", async (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    const requested = Number(req.body?.batch);
+    const batch = Number.isFinite(requested) ? Math.min(Math.max(requested, 1), 500) : 200;
+    try {
+      const report = await backfillPreviews(batch);
+      res.json({ ...report, remaining: db.poolStats().previewBacklog });
+    } catch (e) {
+      res.status(502).json({ error: (e as Error).message });
+    }
+  });
+
   // BROADCASTS: one message from Mahta to every tester at once, or to just one, shown on their bubble
   app.get("/api/broadcasts", (req, res) => {
     const deviceId = typeof req.query.deviceId === "string" ? req.query.deviceId : "";
@@ -460,6 +474,16 @@ async function startServer() {
         console.log(`   library growth: ${growth.skipped ?? `+${growth.added} new (${growth.tracksSeen} seen from ${growth.artistsScanned} artists, ${growth.alreadyStored} already stored, ${growth.withoutData} without data)`}`);
         for (const err of growth.errors) console.log(`   growth error: ${err}`);
       }).catch((e) => console.log(`   growth error: ${e.message}`));
+
+      // Growth stores most tracks without a preview clip, and matching skips those - so without this
+      // the library grows but the matchable share of it does not. Runs after growth, in the
+      // background, a small batch at a time.
+      backfillPreviews().then((pv) => {
+        if (pv.attempted > 0) {
+          console.log(`   previews: +${pv.attached} playable of ${pv.attempted} tried (${pv.unavailable} none on Deezer, ${pv.mismatched} different recording)`);
+          for (const err of pv.errors) console.log(`   preview error: ${err}`);
+        }
+      }).catch((e) => console.log(`   preview error: ${e.message}`));
 
       const matches = findMatches(seed, sortBy, matchPriority);
       const librarySize = db.countTracks();

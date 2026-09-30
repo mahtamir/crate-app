@@ -8,11 +8,76 @@ import * as reccobeats from "./reccobeats";
 import type { RbTrack } from "./reccobeats";
 import { mapLimit } from "./http";
 import { featuresFromReccoBeats } from "./adapters";
-import { normalizeTitle } from "./normalize";
+import { artistsOverlap, normalizeTitle } from "./normalize";
 import type { AnalyzedTrack, TrackIdentity } from "./types";
 
 const RELATED_ARTISTS = 10;
 const REEXPAND_AFTER_DAYS = 7;
+
+// A backfill pass is deliberately small and slow: it runs behind live searches, and Deezer answers
+// every one of these with a separate request. Better to clear the backlog over many searches than to
+// get rate-limited and lose the batch (which is what the ReccoBeats 429s in the logs look like).
+const PREVIEW_BATCH = 40;
+const PREVIEW_CONCURRENCY = 4;
+
+export interface PreviewBackfillReport {
+  attempted: number;
+  attached: number;
+  unavailable: number;
+  mismatched: number;
+  errors: string[];
+}
+
+/**
+ * Gives stored tracks the preview clip they are missing, so matching can reach them.
+ *
+ * Tracks added by growLibraryAround mostly arrive without one - only an artist's Deezer top tracks
+ * carry it - and findMatches drops any track with no preview, because a card that cannot be
+ * auditioned reads as broken. The clip was only ever fetched for tracks that had already been picked
+ * as matches, so a track needed a preview to be chosen and was only given one once chosen: most of
+ * the library could never get in. This closes that loop by looking the clip up ahead of time.
+ *
+ * The identity check matters: an ISRC lookup can land on a different recording, and attaching that
+ * would put the wrong audio behind a track's name. Anything whose credits don't overlap is left
+ * alone rather than guessed at.
+ */
+export async function backfillPreviews(batch = PREVIEW_BATCH): Promise<PreviewBackfillReport> {
+  const report: PreviewBackfillReport = { attempted: 0, attached: 0, unavailable: 0, mismatched: 0, errors: [] };
+  const pending = db.tracksMissingPreview(batch);
+  report.attempted = pending.length;
+  if (pending.length === 0) return report;
+
+  await mapLimit(pending, PREVIEW_CONCURRENCY, async (track) => {
+    try {
+      const dz = await deezer.getTrackByIsrc(track.isrc!);
+      if (!dz || !dz.preview) {
+        db.markPreviewChecked(track.id);
+        report.unavailable++;
+        return;
+      }
+      const credited = [dz.artist.name, ...(dz.contributors ?? []).map((c) => c.name)];
+      if (!artistsOverlap(track.artist, credited)) {
+        db.markPreviewChecked(track.id);
+        report.mismatched++;
+        return;
+      }
+      try {
+        db.attachDeezer(track.id, dz.id, dz.artist.id, dz.preview, deezer.coverOf(dz));
+      } catch (e) {
+        // deezer_id is unique, and two stored rows can be the same Deezer recording. The clip is what
+        // matters here, so take it without the id rather than failing and retrying this row forever.
+        if (!/UNIQUE constraint/i.test((e as Error).message)) throw e;
+        db.attachPreviewOnly(track.id, dz.preview, deezer.coverOf(dz));
+      }
+      report.attached++;
+    } catch (e) {
+      // Left untouched on an error (rate limit, timeout) so the next pass retries it.
+      if (report.errors.length < 3) report.errors.push(`ISRC ${track.isrc}: ${(e as Error).message}`);
+    }
+  });
+
+  return report;
+}
 
 export interface GrowthReport {
   skipped?: string;
