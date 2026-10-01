@@ -21,6 +21,7 @@ import { FeedbackBubble } from './components/FeedbackBubble';
 import { WhatsNewSheet } from './components/WhatsNewSheet';
 import { hasUnreadNews, markNewsSeen } from './lib/whatsNew';
 import { getStoredDevice, pingDevice, fetchMyPass, DeviceInfo } from './lib/access';
+import { syncSavedWithServer } from './lib/savedSync';
 import { seedTrackToTrack } from './lib/trackDisplay';
 import { logTrackEvent } from './lib/tracking';
 
@@ -86,6 +87,8 @@ function MainApp({ device }: { device: DeviceInfo }) {
   useEffect(() => {
     pingDevice(device.deviceId);
     setHasUnread(hasUnreadNews());
+    // Saved tracks live on the server under this login, so they show up on any browser
+    void syncSavedWithServer(device.deviceId);
   }, [device.deviceId]);
 
   // Core Search & Match State - starts empty to show curated genre starting points

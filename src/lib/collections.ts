@@ -4,6 +4,7 @@
 import { useSyncExternalStore } from 'react';
 import type { Track } from '../types';
 import { logTrackEvent } from './tracking';
+import { pushSave, pushUnsave } from './savedPush';
 
 export interface SavedTrackItem {
   id: string;                  // stable identity (a Track's id); used to dedupe within a collection
@@ -130,6 +131,26 @@ export function clearAllSaved(): void {
   commit();
 }
 
+/** The saved list as it is now - what the sync uploads the first time a browser syncs. */
+export function getSavedItems(): SavedTrackItem[] {
+  return [...savedItemsCache];
+}
+
+/**
+ * Replaces the Saved list with the server's copy (newest first). Used by the login sync, so it
+ * writes no usage events: nothing here is something the tester just did.
+ */
+export function replaceSavedFromServer(items: SavedTrackItem[]): void {
+  const saved = store.collections[SAVED_COLLECTION_ID];
+  const keep = new Set(Object.entries(store.collections).filter(([id]) => id !== SAVED_COLLECTION_ID).flatMap(([, c]) => c.itemIds));
+  const nextItems: Record<string, SavedTrackItem> = {};
+  for (const id of keep) if (store.items[id]) nextItems[id] = store.items[id];
+  for (const item of items) nextItems[item.id] = item;
+  store.items = nextItems;
+  saved.itemIds = items.map((i) => i.id);
+  commit();
+}
+
 export function isSaved(id: string, collectionId: string = SAVED_COLLECTION_ID): boolean {
   return store.collections[collectionId]?.itemIds.includes(id) ?? false;
 }
@@ -149,6 +170,11 @@ export function toggleSaved(item: SavedTrackItem, collectionId: string = SAVED_C
   }
   commit();
   logTrackEvent(already ? 'unsave' : 'save');
+  // Mirror to the server so the list follows the tester's login to other browsers
+  if (collectionId === SAVED_COLLECTION_ID) {
+    if (already) pushUnsave(item.id);
+    else pushSave(item);
+  }
   return !already;
 }
 

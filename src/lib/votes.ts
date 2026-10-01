@@ -8,6 +8,7 @@
 // A mark belongs to a pair - this track as a match for that search - because the same track can be
 // right for one seed and wrong for another.
 import { useSyncExternalStore } from 'react';
+import { pushDislike } from './savedPush';
 
 const KEY = 'crate.votes.v1';
 
@@ -32,15 +33,37 @@ export function voteKey(query: string, trackId: string): string {
   return `${query.trim().toLowerCase()}|${trackId}`;
 }
 
-export function setDisliked(key: string, on: boolean): void {
-  if (on) downs.add(key);
-  else downs.delete(key);
+function persist(): void {
   try {
     localStorage.setItem(KEY, JSON.stringify([...downs]));
   } catch {
     // Storage unavailable - the mark just won't survive a reload, harmless
   }
   listeners.forEach((fn) => fn());
+}
+
+export function setDisliked(key: string, on: boolean): void {
+  if (on) downs.add(key);
+  else downs.delete(key);
+  persist();
+  // Mirror to the server so the marks follow the tester's login, like the Saved list
+  pushDislike(key, on);
+}
+
+export function getDislikes(): string[] {
+  return [...downs];
+}
+
+/** Replaces the marks with the server's copy (login sync) - no server write, nothing the tester just did. */
+export function replaceDislikes(keys: string[]): void {
+  downs = new Set(keys);
+  persist();
+}
+
+/** Wipes the marks on this browser, for when a different person signs in on it. */
+export function clearAllVotes(): void {
+  downs = new Set();
+  persist();
 }
 
 export function useIsDisliked(key: string): boolean {

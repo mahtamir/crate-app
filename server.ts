@@ -10,6 +10,7 @@ import * as db from "./engine/db";
 import * as deezer from "./engine/deezer";
 import * as access from "./engine/access";
 import * as feedback from "./engine/feedback";
+import * as saved from "./engine/saved";
 import { artistsOverlap } from "./engine/normalize";
 import type { AnalyzedTrack } from "./engine/types";
 
@@ -223,6 +224,58 @@ async function startServer() {
     if (result.status === "unknown_device") return res.status(404).json({ error: "Unknown device." });
     if (result.status === "no_slots") return res.status(409).json({ error: "No invites left." });
     res.json({ code: result.code });
+  });
+
+  // SAVED TRACKS: kept per device id on the server so they follow a tester's pass to any browser.
+  // The device id is the identity here exactly as it is for every other beta endpoint (no accounts).
+  const savedDevice = (req: express.Request, res: express.Response): string | null => {
+    const raw = req.method === "GET" ? req.query.deviceId : req.body?.deviceId;
+    const deviceId = typeof raw === "string" ? raw : "";
+    if (!deviceId || !access.findDevice(deviceId)) {
+      res.status(404).json({ error: "Unknown device." });
+      return null;
+    }
+    return deviceId;
+  };
+
+  app.get("/api/saved", (req, res) => {
+    const deviceId = savedDevice(req, res);
+    if (!deviceId) return;
+    res.json({ items: saved.listSaved(deviceId), dislikes: saved.listDislikes(deviceId) });
+  });
+
+  // Upload-and-union: used the first time a browser syncs, and to recover from changes that never arrived.
+  app.post("/api/saved/merge", (req, res) => {
+    const deviceId = savedDevice(req, res);
+    if (!deviceId) return;
+    const items = Array.isArray(req.body?.items) ? req.body.items : [];
+    const dislikes = Array.isArray(req.body?.dislikes) ? req.body.dislikes : [];
+    res.json(saved.mergeFromClient(deviceId, items, dislikes));
+  });
+
+  app.post("/api/saved/add", (req, res) => {
+    const deviceId = savedDevice(req, res);
+    if (!deviceId) return;
+    const result = saved.addSaved(deviceId, req.body?.item);
+    if (result === "invalid") return res.status(400).json({ error: "That isn't a track." });
+    if (result === "full") return res.status(409).json({ error: "Saved list is full." });
+    res.json({ ok: true });
+  });
+
+  app.post("/api/saved/remove", (req, res) => {
+    const deviceId = savedDevice(req, res);
+    if (!deviceId) return;
+    if (typeof req.body?.itemId !== "string") return res.status(400).json({ error: "Item id required." });
+    saved.removeSaved(deviceId, req.body.itemId);
+    res.json({ ok: true });
+  });
+
+  app.post("/api/saved/dislike", (req, res) => {
+    const deviceId = savedDevice(req, res);
+    if (!deviceId) return;
+    if (typeof req.body?.key !== "string") return res.status(400).json({ error: "Key required." });
+    saved.setDislike(deviceId, req.body.key, req.body?.on === true);
+    res.json({ ok: true });
   });
 
   // ADMIN: a single shared password (env var), never the invite codes - kept fully separate so a
