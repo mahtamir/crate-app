@@ -299,6 +299,12 @@ async function startServer() {
     res.json({ messages: feedback.listFeedback() });
   });
 
+  // What testers said about matches: thumbs up and down, with the search each was a match for.
+  app.get("/api/admin/votes", (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    res.json(access.voteSummary());
+  });
+
   // Read-only view of the track library behind matching - how big it is, and how much of it
   // matching can actually reach.
   app.get("/api/admin/pool", (req, res) => {
@@ -352,8 +358,14 @@ async function startServer() {
   app.post("/api/track-event", (req, res) => {
     const deviceId = typeof req.body?.deviceId === "string" ? req.body.deviceId : "";
     const eventType = req.body?.eventType;
-    if (!deviceId || !["save", "unsave", "play"].includes(eventType)) return res.status(400).end();
-    access.logEvent(deviceId, eventType);
+    const VOTE_EVENTS = ["like", "unlike", "dislike", "undislike"];
+    if (!deviceId || ![...["save", "unsave", "play"], ...VOTE_EVENTS].includes(eventType)) return res.status(400).end();
+    // Only a vote carries detail (which search it was a match for, and which track), and it is capped:
+    // this endpoint is open to any tester, so it must not be a way to write arbitrary text into the log.
+    const detail = VOTE_EVENTS.includes(eventType) && typeof req.body?.detail === "string"
+      ? req.body.detail.slice(0, 300)
+      : undefined;
+    access.logEvent(deviceId, eventType, detail);
     res.json({ ok: true });
   });
 
@@ -488,7 +500,7 @@ async function startServer() {
       // rate limits can make growth take many seconds, and the newly added tracks help future
       // searches regardless of whether this exact search waits for them.
       growLibraryAround(seed).then((growth) => {
-        console.log(`   library growth: ${growth.skipped ?? `+${growth.added} new (${growth.tracksSeen} seen from ${growth.artistsScanned} artists, ${growth.alreadyStored} already stored, ${growth.withoutData} without data)`}`);
+        console.log(`   library growth: ${growth.skipped ?? `+${growth.added} new, ${growth.addedPlayable} playable (${growth.tracksSeen} seen from ${growth.artistsScanned} artists, ${growth.alreadyStored} already stored, ${growth.deferred} deferred, ${growth.withoutData} without data)`}`);
         for (const err of growth.errors) console.log(`   growth error: ${err}`);
       }).catch((e) => console.log(`   growth error: ${e.message}`));
 

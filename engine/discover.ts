@@ -22,6 +22,15 @@ const PREVIEW_BATCH = 8;
 const PREVIEW_CONCURRENCY = 2;
 const RELEASE_BATCH = 6;
 
+// How many tracks a related artist may add beyond the ones that arrive already playable. A track that
+// matches the artist's Deezer top tracks comes with its preview attached; every other track lands
+// unusable and costs two more Deezer calls (preview, label) before matching can touch it. Searching
+// was adding ~300 tracks each against a quota that clears ~750 a run, so the unusable pile outgrew
+// the work done on it. Capping these keeps every related artist - the scene coverage - while slowing
+// the part that actually costs. The seed's own artist is exempt, and the tracks left out are not lost:
+// the artist is revisited after REEXPAND_AFTER_DAYS and the next few are taken then.
+const EXTRAS_PER_RELATED_ARTIST = 8;
+
 export interface PreviewBackfillReport {
   attempted: number;
   attached: number;
@@ -159,6 +168,10 @@ export interface GrowthReport {
   tracksSeen: number;
   alreadyStored: number;
   added: number;
+  /** Of `added`, how many arrived with a preview and were usable straight away. */
+  addedPlayable: number;
+  /** Left for a later pass by the per-artist cap. */
+  deferred: number;
   withoutData: number;
   errors: string[];
 }
@@ -196,7 +209,8 @@ async function catalogFor(artist: DeezerArtist): Promise<ArtistCatalog | null> {
 
 export async function growLibraryAround(seed: AnalyzedTrack): Promise<GrowthReport> {
   const report: GrowthReport = {
-    artistsScanned: 0, artistsConfirmed: 0, tracksSeen: 0, alreadyStored: 0, added: 0, withoutData: 0, errors: [],
+    artistsScanned: 0, artistsConfirmed: 0, tracksSeen: 0, alreadyStored: 0, added: 0, addedPlayable: 0, deferred: 0,
+    withoutData: 0, errors: [],
   };
 
   let seedArtist: DeezerArtist | null = null;
@@ -249,6 +263,22 @@ export async function growLibraryAround(seed: AnalyzedTrack): Promise<GrowthRepo
   report.alreadyStored = stored.size;
   for (const isrc of stored) pending.delete(isrc);
 
+  const arrivesPlayable = (p: { rb: RbTrack; catalog: ArtistCatalog }) => {
+    const dz = p.catalog.deezerByTitle.get(normalizeTitle(p.rb.trackTitle));
+    return !!dz && dz.artist.id === p.catalog.artist.id;
+  };
+  const extrasTaken = new Map<number, number>();
+  for (const [isrc, p] of [...pending]) {
+    if (arrivesPlayable(p) || p.catalog.artist.id === seedArtist.id) continue;
+    const taken = extrasTaken.get(p.catalog.artist.id) ?? 0;
+    if (taken >= EXTRAS_PER_RELATED_ARTIST) {
+      pending.delete(isrc);
+      report.deferred++;
+    } else {
+      extrasTaken.set(p.catalog.artist.id, taken + 1);
+    }
+  }
+
   if (pending.size > 0) {
     try {
       const features = await reccobeats.getFeatures([...pending.values()].map((p) => p.rb.id));
@@ -276,6 +306,7 @@ export async function growLibraryAround(seed: AnalyzedTrack): Promise<GrowthRepo
           "reccobeats",
         );
         report.added++;
+        if (dz && dz.artist.id === catalog.artist.id) report.addedPlayable++;
       }
     } catch (e) {
       report.errors.push(`ReccoBeats features: ${(e as Error).message}`);
