@@ -9,6 +9,7 @@ import { Score } from './ScoreBadges';
 import { MatchVote } from './MatchVote';
 import { trackToSavedItem } from '../lib/collections';
 import { displayArtist } from '../lib/trackDisplay';
+import { missingSectionLabel, missingSectionNote } from '../lib/sectionNote';
 import { cn } from '../lib/utils';
 
 interface TrackCardProps {
@@ -245,9 +246,8 @@ export const TrackCard: React.FC<TrackCardProps> = ({
             const sectionMissing = section === null;
             const isDisabled = !hasPreview || sectionMissing;
             // A missing intro/outro just means the loudest part starts right away or runs to the
-            // end — expected for a short, punchy clip, not a broken button.
-            const missingLabel = segment === 'intro' ? 'Starts loud' : 'Ends loud';
-            const label = !hasPreview ? 'No preview' : sectionMissing ? missingLabel : segment;
+            // end — expected for a short, punchy clip, not a broken button. The note under the row says so.
+            const label = !hasPreview ? 'No preview' : sectionMissing ? missingSectionLabel(segment) : segment;
             const title = !hasPreview
               ? "No preview available for this track"
               : section
@@ -267,7 +267,7 @@ export const TrackCard: React.FC<TrackCardProps> = ({
                   onSelectPhase?.(segment);
                 }}
                 className={cn(
-                  "min-h-[28px] px-2.5 rounded-[4px] text-[9.5px] font-sans font-bold uppercase tracking-wider transition-colors border-[1.5px]",
+                  "min-h-[28px] px-2.5 rounded-[4px] text-[9.5px] font-sans font-bold uppercase tracking-wider transition-colors border-[1.5px] whitespace-nowrap",
                   isDisabled
                     ? "bg-[#041208] text-[#A8A8B8]/60 border-[#47106B]/20 cursor-default"
                     : isActivePhase
@@ -282,6 +282,9 @@ export const TrackCard: React.FC<TrackCardProps> = ({
           })}
         </div>
       </div>
+      {hasPreview && missingSectionNote(sections) && (
+        <p className="text-[9.5px] text-[#A8A8B8]/80 font-sans mt-1.5 leading-snug">{missingSectionNote(sections)}</p>
+      )}
     </div>
   );
 };

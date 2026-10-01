@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Play, Pause, ExternalLink, Disc, Volume2, VolumeX, Loader2, Search } from 'lucide-react';
 import { Track } from '../types';
 import { audioEngine } from '../lib/audioEngine';
+import { missingSectionLabel, missingSectionNote } from '../lib/sectionNote';
 import type { TrackSections, BandPeaks } from '../lib/audioAnalyzer';
 import { WaveformPlayhead } from './WaveformPlayhead';
 import { useSegmentZoom } from '../lib/useSegmentZoom';
@@ -398,9 +399,8 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
             const isMissing = section === null;
             // A missing intro/outro means the loudest part starts right away or runs to the end —
             // expected for a short clip, so the label says that instead of reading as an error.
-            const missingLabel = segment === 'intro' ? 'Starts loud' : 'Ends loud';
             const isDisabled = isMissing || analysisFailed || !hasPreview;
-            const label = !hasPreview ? 'No preview' : isMissing ? missingLabel : segment;
+            const label = !hasPreview ? 'No preview' : isMissing ? missingSectionLabel(segment) : segment;
             const detail = !hasPreview
               ? ''
               : section
@@ -434,6 +434,9 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
             );
           })}
         </div>
+        {hasPreview && missingSectionNote(analysis?.sections) && (
+          <p className="text-[11px] text-[#A8A8B8]/80 font-sans mt-2 text-center leading-snug">{missingSectionNote(analysis?.sections)}</p>
+        )}
       </div>
 
       {/* Transport Controls Bottom Dock */}
