@@ -15,6 +15,54 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-10-01-drop-first',
+    date: '2026-10-01',
+    icon: 'Zap',
+    tag: 'Improved',
+    title: 'You hear the drop first',
+    body: 'Tapping play used to start at the quiet part before the drop - sometimes 20 seconds of it. Now it opens on the loudest part, where you can actually tell.',
+  },
+  {
+    id: '2026-10-01-copy',
+    date: '2026-10-01',
+    icon: 'Copy',
+    tag: 'Added',
+    title: 'Copy the track, stay in Crate',
+    body: 'Every match has a COPY button: it puts "Artist - Title" on your clipboard, ready to paste wherever you buy or search. No more bouncing out to Spotify to read a name.',
+  },
+  {
+    id: '2026-10-01-copy-iphone',
+    date: '2026-10-01',
+    icon: 'Smartphone',
+    tag: 'Fixed',
+    title: 'Copy works on iPhone now',
+    body: 'It quietly did nothing on iPhone for a few hours. It copies properly now - and if a browser ever refuses, the button says so instead of pretending.',
+  },
+  {
+    id: '2026-10-01-saved-sync',
+    date: '2026-10-01',
+    icon: 'RefreshCw',
+    tag: 'Fixed',
+    title: 'Your crate follows your pass',
+    body: 'Saved tracks lived in one browser, so signing in on your phone showed an empty crate. They live with your pass now - same list everywhere. Nothing you already saved is lost.',
+  },
+  {
+    id: '2026-10-01-typo-search',
+    date: '2026-10-01',
+    icon: 'SearchCheck',
+    tag: 'Improved',
+    title: "Spelling doesn't have to be perfect",
+    body: '"jon hopkns open ey signl" finds it. So does putting the title before the artist. Junk still gets an honest "couldn\'t find this one".',
+  },
+  {
+    id: '2026-10-01-no-outro',
+    date: '2026-10-01',
+    icon: 'Scissors',
+    tag: 'Fixed',
+    title: '"Ends loud" made no sense',
+    body: 'That button now says "No outro", with a line telling you why: a 30-second clip that ends at its loudest part has no outro to play.',
+  },
+  {
     id: '2026-10-01-thumbs',
     date: '2026-10-01',
     icon: 'ThumbsUp',
@@ -97,6 +145,7 @@ export const CHANGELOG: ChangelogEntry[] = [
   {
     id: '2026-09-28-no-preview',
     date: '2026-09-28',
+    icon: 'VolumeX',
     emoji: '🐛',
     tag: 'Fixed',
     title: 'Matches with no playable audio are gone',
@@ -105,6 +154,7 @@ export const CHANGELOG: ChangelogEntry[] = [
   {
     id: '2026-09-28-silent-audio',
     date: '2026-09-28',
+    icon: 'Volume2',
     emoji: '🔇',
     tag: 'Fixed',
     title: 'Some previews played with no sound',
@@ -113,6 +163,7 @@ export const CHANGELOG: ChangelogEntry[] = [
   {
     id: '2026-09-28-filters',
     date: '2026-09-28',
+    icon: 'Filter',
     emoji: '🎚️',
     tag: 'Added',
     title: 'Fine-tune matches by vibe, tempo or energy',
@@ -121,6 +172,7 @@ export const CHANGELOG: ChangelogEntry[] = [
   {
     id: '2026-09-28-saved',
     date: '2026-09-28',
+    icon: 'Bookmark',
     emoji: '🔖',
     tag: 'Added',
     title: 'Save tracks to come back to later',

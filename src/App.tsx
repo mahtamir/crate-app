@@ -19,7 +19,7 @@ import { InvitePanel } from './components/InvitePanel';
 import { AdminDashboard } from './components/AdminDashboard';
 import { FeedbackBubble } from './components/FeedbackBubble';
 import { WhatsNewSheet } from './components/WhatsNewSheet';
-import { hasUnreadNews, markNewsSeen } from './lib/whatsNew';
+import { hasUnreadNews } from './lib/whatsNew';
 import { getStoredDevice, pingDevice, fetchMyPass, DeviceInfo } from './lib/access';
 import { syncSavedWithServer } from './lib/savedSync';
 import { seedTrackToTrack } from './lib/trackDisplay';
@@ -488,8 +488,10 @@ function MainApp({ device }: { device: DeviceInfo }) {
           onChange={setActiveView}
           onInvite={() => setIsInvitePanelOpen(true)}
           onWhatsNew={() => {
+            // Only the star's badge clears here. Marking the entries read is left to the sheet, on
+            // close - otherwise they are already "seen" by the time it renders and it can never show
+            // which lines are new to this tester.
             setIsWhatsNewOpen(true);
-            markNewsSeen();
             setHasUnread(false);
           }}
           hasUnreadNews={hasUnread}
