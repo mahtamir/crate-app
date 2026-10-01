@@ -105,20 +105,9 @@ export const FeedbackBubble: React.FC<FeedbackBubbleProps> = ({ deviceId, hasDoc
   };
 
   const bubbleBottom = hasDockedPlayer ? 'calc(76px + env(safe-area-inset-bottom, 12px) + 14px)' : 'calc(env(safe-area-inset-bottom, 12px) + 16px)';
-  const fadeHeight = hasDockedPlayer ? 150 : 110;
 
   return (
     <>
-      {/* Bottom fade: sits behind the mini-player/bubble so the scrolling list fades out smoothly
-          instead of being hard-clipped by the floating elements sitting on top of it. */}
-      <div
-        className="absolute left-0 right-0 bottom-0 pointer-events-none z-40"
-        style={{
-          height: fadeHeight,
-          background: 'linear-gradient(to bottom, rgba(4,18,8,0) 0%, rgba(4,18,8,0.75) 55%, rgba(4,18,8,0.96) 100%)',
-        }}
-      />
-
       <button
         type="button"
         onClick={openBubble}

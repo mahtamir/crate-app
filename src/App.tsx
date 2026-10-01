@@ -539,6 +539,16 @@ function MainApp({ device }: { device: DeviceInfo }) {
               }}
             />
           )}
+          {/* Bottom fade, so the list dissolves under the bubble instead of being hard-clipped. It lives
+              inside <main> because main ends exactly where the mini player begins: anchored to the
+              whole screen instead, it lay across the player and washed it out. */}
+          <div
+            className="absolute left-0 right-0 bottom-0 pointer-events-none z-40"
+            style={{
+              height: currentTrack ? 96 : 110,
+              background: 'linear-gradient(to bottom, rgba(4,18,8,0) 0%, rgba(4,18,8,0.75) 55%, rgba(4,18,8,0.96) 100%)',
+            }}
+          />
         </main>
 
         {/* MINI PLAYER (Docked at the bottom when previewing) */}
