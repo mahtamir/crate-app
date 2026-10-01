@@ -328,7 +328,9 @@ function MainApp({ device }: { device: DeviceInfo }) {
     setCurrentTrack(track);
     setPlayingTrackId(track.id);
     setLoadingTrackId(track.id);
-    setAuditionPhase(mode === 'continuous' ? null : 'intro');
+    // Segmented playback leads with the drop (see playSmartAudition), so the label starts there
+    // too - otherwise the card flashes INTRO for a moment before the engine reports the real phase.
+    setAuditionPhase(mode === 'continuous' ? null : 'drop');
     setAuditionMode(mode);
     setAuditionProgress(0);
     setIsPaused(false);
@@ -587,9 +589,9 @@ function MainApp({ device }: { device: DeviceInfo }) {
             if (currentTrack?.id === 'seed-track-reference' && seedTrack) {
               toggleSeedAudition(seedTrack);
             } else if (currentTrack) {
-              // Plays/pauses whichever section is currently loaded (intro by default), same as
+              // Plays/pauses whichever section is currently loaded (the drop by default), same as
               // tapping that section's own button below.
-              handleSelectPhase(auditionPhase ?? 'intro', currentTrack);
+              handleSelectPhase(auditionPhase ?? 'drop', currentTrack);
             }
           }}
           onSeek={handleSeek}

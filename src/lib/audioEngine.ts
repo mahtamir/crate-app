@@ -696,8 +696,12 @@ class AudioEngine {
       this.isPlayingAudition = true;
       this.activeOnInterrupt = () => onError?.("Playback stopped after leaving the app - tap play to resume.");
 
-      // Play through track's real analyzed segments: Intro -> Drop -> Outro
-      const segments = (['intro', 'drop', 'outro'] as const)
+      // Play through the track's real analyzed segments, loudest part FIRST: Drop -> Intro -> Outro.
+      // A Deezer preview is a 30-second excerpt nobody chose for us, and the "intro" is simply
+      // whatever sits before its loudest stretch - so leading with it meant a DJ's first impression
+      // of a high-energy match was its quietest few seconds, next to a 9/10 badge. They trust what
+      // they hear, not the number, so the drop goes first. The buttons below stay in track order.
+      const segments = (['drop', 'intro', 'outro'] as const)
         .map((phase) => ({ phase, section: analysis.segments[phase] }))
         .filter((s): s is { phase: AuditionPhase; section: NonNullable<TrackSections[AuditionPhase]> } => s.section !== null)
         .map(({ phase, section }) => ({ phase, start: section.start, duration: Math.min(phase === 'drop' ? 30 : 25, section.duration) }));
