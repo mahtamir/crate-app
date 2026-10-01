@@ -28,7 +28,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     icon: 'Copy',
     tag: 'Added',
     title: 'Copy the track, stay in Crate',
-    body: 'Every match has a COPY button: "Artist - Title" straight to your clipboard. Paste it into your FLAC bot and grab it \u{1F3A7} No bot? Tell me, I\u2019ll send you one \u{1F603}',
+    body: 'Every match has a COPY button. Paste it into your FLAC bot and grab it \u{1F3A7} No bot? Tell me, I\u2019ll send you one \u{1F603}',
   },
   {
     id: '2026-10-01-typo-search',
