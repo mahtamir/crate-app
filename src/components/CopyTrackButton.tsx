@@ -12,23 +12,26 @@ const COPIED_MS = 1500;
 // Each variant keeps the exact size, spacing and green of the button it replaced; the min widths hold
 // the row still while the label grows to "Copied", which is the same green turned up - a confirmation
 // flash rather than a new colour.
-const VARIANTS: Record<CopyVariant, { base: string; idle: string; copied: string; icon: string }> = {
+const VARIANTS: Record<CopyVariant, { base: string; idle: string; copied: string; failed: string; icon: string }> = {
   card: {
     base: 'min-h-[28px] min-w-[74px] px-2 rounded-[4px] text-[10px] font-sans font-bold uppercase tracking-wider border-[1.5px] flex items-center justify-center gap-1 transition-colors cursor-pointer',
     idle: 'border-[#1F6131]/60 bg-[#1F6131]/20 text-[#2ebd54] hover:bg-[#1F6131] hover:text-white',
     copied: 'border-[#2ebd54] bg-[#2ebd54]/30 text-[#2ebd54]',
+    failed: 'border-[#C96470] bg-[#C96470]/20 text-[#C96470]',
     icon: 'w-2.5 h-2.5',
   },
   details: {
     base: 'h-11 min-w-[104px] px-3.5 rounded-[4px] font-sans font-bold text-xs uppercase tracking-wider border-[1.5px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer',
     idle: 'bg-[#1F6131] text-white border-[#2ebd54]/40 hover:bg-[#2ebd54] hover:text-black',
     copied: 'bg-[#2ebd54] text-black border-[#2ebd54]',
+    failed: 'bg-[#C96470]/20 text-[#C96470] border-[#C96470]',
     icon: 'w-3.5 h-3.5',
   },
   chip: {
     base: 'px-1.5 py-0.5 min-w-[62px] rounded-[2px] text-[9.5px] font-sans font-bold uppercase tracking-wider border flex items-center justify-center gap-1 transition-colors cursor-pointer',
     idle: 'bg-[#1F6131]/20 border-[#1F6131] text-[#2ebd54] hover:bg-[#1F6131] hover:text-white',
     copied: 'bg-[#2ebd54]/30 border-[#2ebd54] text-[#2ebd54]',
+    failed: 'bg-[#C96470]/20 border-[#C96470] text-[#C96470]',
     icon: 'w-2.5 h-2.5',
   },
 };
@@ -43,7 +46,9 @@ interface CopyTrackButtonProps {
 }
 
 export const CopyTrackButton: React.FC<CopyTrackButtonProps> = ({ artist, title, trackId, variant = 'card' }) => {
-  const [copied, setCopied] = useState(false);
+  // 'failed' matters as much as 'copied': the first version only reacted on success, so a browser
+  // that refused the copy left the button looking dead and told nobody.
+  const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
   const timer = useRef<number | null>(null);
   const style = VARIANTS[variant];
 
@@ -58,11 +63,10 @@ export const CopyTrackButton: React.FC<CopyTrackButtonProps> = ({ artist, title,
     e.preventDefault();
     // Called synchronously, inside the tap: iOS refuses a clipboard write that lost its gesture.
     void copyToClipboard(`${artist} - ${title}`).then((ok) => {
-      if (!ok) return;
-      logTrackEvent('copy_link', trackId);
-      setCopied(true);
+      if (ok) logTrackEvent('copy_link', trackId);
+      setState(ok ? 'copied' : 'failed');
       if (timer.current !== null) window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => setCopied(false), COPIED_MS);
+      timer.current = window.setTimeout(() => setState('idle'), COPIED_MS);
     });
   };
 
@@ -70,12 +74,12 @@ export const CopyTrackButton: React.FC<CopyTrackButtonProps> = ({ artist, title,
     <button
       type="button"
       onClick={handleCopy}
-      className={cn(style.base, copied ? style.copied : style.idle)}
-      title={copied ? 'Copied' : `Copy "${artist} - ${title}"`}
-      aria-label={copied ? 'Copied' : 'Copy artist and title'}
+      className={cn(style.base, state === 'copied' ? style.copied : state === 'failed' ? style.failed : style.idle)}
+      title={state === 'copied' ? 'Copied' : state === 'failed' ? "This browser wouldn't let Crate copy" : `Copy "${artist} - ${title}"`}
+      aria-label={state === 'copied' ? 'Copied' : state === 'failed' ? 'Copy failed' : 'Copy artist and title'}
     >
-      <span>{copied ? 'Copied' : 'Copy'}</span>
-      {copied ? <Check className={style.icon} /> : <Copy className={style.icon} />}
+      <span>{state === 'copied' ? 'Copied' : state === 'failed' ? 'Failed' : 'Copy'}</span>
+      {state === 'copied' ? <Check className={style.icon} /> : <Copy className={style.icon} />}
     </button>
   );
 };

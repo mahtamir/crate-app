@@ -1,11 +1,7 @@
-// navigator.clipboard.writeText silently throws (or is simply undefined) in several real
-// environments - an insecure origin (Crate is served over plain http), a permissions policy that
-// blocks it, or a browser without focus. Rather than fail with no feedback, this tries the modern
-// API first and falls back to the old execCommand trick, so copying still works somewhere it
-// otherwise wouldn't.
-//
-// Must be called straight from a tap handler: both paths need the user-gesture window, so awaiting
-// anything before calling this loses the gesture on iOS and the copy is refused.
+// navigator.clipboard.writeText is unavailable on an insecure origin (Crate is served over plain
+// http), so on a phone the fallback below is the only path that ever runs. Both paths must be called
+// straight from a tap handler: awaiting anything first loses the user-gesture window and iOS refuses
+// the write.
 export async function copyToClipboard(text: string): Promise<boolean> {
   try {
     if (navigator.clipboard && window.isSecureContext) {
@@ -13,38 +9,64 @@ export async function copyToClipboard(text: string): Promise<boolean> {
       return true;
     }
   } catch {
-    // fall through to the legacy path below
+    // fall through to the legacy paths below
   }
+  // Two ways of handing execCommand a selection, because no single one works everywhere. Whichever
+  // succeeds first wins; both clean up after themselves.
+  return copyViaTextarea(text) || copyViaEditableNode(text);
+}
 
+// Kept in the viewport at 1px rather than parked off-screen: WebKit will not select a field it
+// considers hidden. The text is invisible because it has no colour, not because the box is.
+const HIDDEN = 'position:fixed;top:0;left:0;width:1px;height:1px;padding:0;border:0;overflow:hidden;'
+  + 'color:transparent;background:transparent;font-size:16px;';
+
+/** The ordinary desktop path. */
+function copyViaTextarea(text: string): boolean {
+  let el: HTMLTextAreaElement | null = null;
   try {
-    const textarea = document.createElement('textarea');
-    textarea.value = text;
-    textarea.setAttribute('readonly', '');
-    // iOS Safari refuses to select a field it considers off-screen or hidden, so this is a real
-    // 1px element in the viewport rather than the usual left:-9999px - invisible, untappable, and
-    // too small to shift the page. 16px type is what stops iOS zooming if it ever did show.
-    textarea.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;padding:0;border:0;opacity:0;pointer-events:none;font-size:16px;';
-    document.body.appendChild(textarea);
-
-    // iOS ignores textarea.select() unless the field is editable and selected through a Range,
-    // so the selection is made both ways: the Range for iOS, setSelectionRange for everyone else.
-    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
-    if (isIOS) {
-      textarea.contentEditable = 'true';
-      const range = document.createRange();
-      range.selectNodeContents(textarea);
-      const selection = window.getSelection();
-      selection?.removeAllRanges();
-      selection?.addRange(range);
-    } else {
-      textarea.select();
-    }
-    textarea.setSelectionRange(0, text.length);
-
-    const ok = document.execCommand('copy');
-    document.body.removeChild(textarea);
-    return ok;
+    el = document.createElement('textarea');
+    el.value = text;
+    el.style.cssText = HIDDEN;
+    document.body.appendChild(el);
+    el.select();
+    el.setSelectionRange(0, text.length);
+    return document.execCommand('copy');
   } catch {
     return false;
+  } finally {
+    el?.remove();
+  }
+}
+
+/**
+ * The path iOS Safari actually takes. A textarea holds its text in the `value` property, not as child
+ * nodes, so selecting "the contents" of one selects nothing - which is why copying did nothing on a
+ * phone. An editable element holding the text as real DOM text can be selected through a Range, which
+ * is the only selection WebKit honours here. `user-select` is forced on in case an ancestor rule
+ * turned it off, and `white-space: pre` keeps the spaces around the dash.
+ */
+function copyViaEditableNode(text: string): boolean {
+  let el: HTMLDivElement | null = null;
+  const selection = window.getSelection();
+  try {
+    el = document.createElement('div');
+    el.textContent = text;
+    el.setAttribute('contenteditable', 'true');
+    el.style.cssText = HIDDEN + 'white-space:pre;-webkit-user-select:text;user-select:text;';
+    document.body.appendChild(el);
+
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+
+    return document.execCommand('copy');
+  } catch {
+    return false;
+  } finally {
+    // Leaving the range behind would show the page as having an invisible selection
+    selection?.removeAllRanges();
+    el?.remove();
   }
 }
