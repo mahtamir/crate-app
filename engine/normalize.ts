@@ -93,6 +93,72 @@ function oneLetterSwapped(a: string, b: string): boolean {
   return diff === 1;
 }
 
+// Edit distance counting a swap of two neighbouring letters as one edit ("hopkisn" vs "hopkins").
+function editDistance(a: string, b: string): number {
+  const d: number[][] = Array.from({ length: a.length + 1 }, (_, i) => [i, ...new Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+  }
+  return d[a.length][b.length];
+}
+
+// How many edits a word may be off by: none for short words (one letter changes the word - "live" vs
+// "love"), one for medium, two for long ones, where a missing letter or two is still obviously the word.
+function allowedEdits(len: number): number {
+  return len < 5 ? 0 : len < 7 ? 1 : 2;
+}
+
+/**
+ * The gentler second look, used ONLY when queryMatchesTrack found nothing. It accepts a query that is
+ * clearly this track but spelled badly or ordered differently - "jon hopkns open ey signl",
+ * "open eye signal hopkins" - which the strict check rejects even when Deezer found the right track.
+ *
+ * It stays safe by demanding all of these at once:
+ *  - every word in the query is explained by an artist or title word (a stray word means a different search)
+ *  - at least one artist word is in the query (a bare title is never confirmed - that goes to the pick-list)
+ *  - at least one title word is in the query (an artist name alone is not a track)
+ * Word order doesn't matter, and the artist's full name isn't required.
+ */
+export function queryFuzzyMatchesTrack(query: string, artist: string, title: string): boolean {
+  const qWords = words(normalize(query));
+  if (qWords.length < 2) return false;
+  const credits = [artist, ...artist.split(/\s*,\s*/)];
+  return credits.some((a) => fuzzyArtistAndTitle(qWords, words(normalize(a)), words(normalizeTitle(title))));
+}
+
+function fuzzyArtistAndTitle(qWords: string[], aWords: string[], titleWords: string[]): boolean {
+  if (aWords.length === 0 || titleWords.length === 0) return false;
+  const closeTo = (q: string, t: string) => q === t || editDistance(q, t) <= allowedEdits(Math.min(q.length, t.length));
+
+  // Each query word is explained by one title word, else one artist word (a word can't be used twice)
+  const usedTitle = new Set<number>();
+  const usedArtist = new Set<number>();
+  let exact = 0;
+  const shortFixes: string[] = [];
+  for (const q of qWords) {
+    const tExact = titleWords.findIndex((t, i) => !usedTitle.has(i) && t === q);
+    const aExact = aWords.findIndex((t, i) => !usedArtist.has(i) && t === q);
+    if (tExact >= 0) { usedTitle.add(tExact); exact++; continue; }
+    if (aExact >= 0) { usedArtist.add(aExact); exact++; continue; }
+    const tClose = titleWords.findIndex((t, i) => !usedTitle.has(i) && closeTo(q, t));
+    if (tClose >= 0) { usedTitle.add(tClose); continue; }
+    const aClose = aWords.findIndex((t, i) => !usedArtist.has(i) && closeTo(q, t));
+    if (aClose >= 0) { usedArtist.add(aClose); continue; }
+    // One short word may be a letter off ("ey" for "eye"), as long as the rest is solid
+    const shortHit = [...titleWords, ...aWords].find((t) => t.length >= 3 && t.length <= 5 && q.length >= 2 && editDistance(q, t) === 1);
+    if (shortHit) { shortFixes.push(q); continue; }
+    return false;
+  }
+  if (shortFixes.length > 1 || (shortFixes.length === 1 && exact < 2)) return false;
+  // An artist word AND a title word must both be in the query: an artist alone is not a track, and a
+  // title alone is not confirmed (it goes to the pick-list). Extra title words are fine, as in the strict check.
+  return usedArtist.size > 0 && usedTitle.size > 0;
+}
+
 /** How many of a title's words the query doesn't contain - 0 for the plain title, more for a remix/edit of it. */
 export function titleWordsMissingFromQuery(query: string, title: string): number {
   const qWords = words(normalize(query));

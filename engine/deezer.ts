@@ -2,7 +2,7 @@
 // related artists, and a BPM field that is 0 when unknown (which is most underground tracks).
 import { fetchJson } from "./http";
 import type { TrackIdentity } from "./types";
-import { queryIsJustTitle, queryMatchesTrack, sameArtist, titleWordsMissingFromQuery } from "./normalize";
+import { queryFuzzyMatchesTrack, queryIsJustTitle, queryMatchesTrack, sameArtist, titleWordsMissingFromQuery } from "./normalize";
 
 const BASE = "https://api.deezer.com";
 
@@ -74,7 +74,11 @@ export async function getArtist(id: number): Promise<DeezerArtist> {
  */
 export async function findVerifiedTracks(query: string): Promise<DeezerTrack[]> {
   const res = await deezer<{ data: DeezerTrack[] }>(`/search?q=${encodeURIComponent(query)}&limit=25`);
-  const verified = (res.data || []).filter((t) => queryMatchesTrack(query, t.artist.name, t.title));
+  const found = res.data || [];
+  let verified = found.filter((t) => queryMatchesTrack(query, t.artist.name, t.title));
+  // Nothing passed the strict check: look again, allowing misspellings and a different word order.
+  // Deezer already found these (its own search is forgiving) - this only decides whether we believe it.
+  if (verified.length === 0) verified = found.filter((t) => queryFuzzyMatchesTrack(query, t.artist.name, t.title));
   // Results whose whole title is in the query (not a remix of it) first, otherwise Deezer's order
   const extra = (t: DeezerTrack) => titleWordsMissingFromQuery(query, t.title);
   return verified.sort((a, b) => extra(a) - extra(b));
