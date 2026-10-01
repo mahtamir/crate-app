@@ -304,6 +304,8 @@ interface CodeRow {
   searches: number;
   saves: number;
   plays: number;
+  copies: number;
+  spotifyExits: number;
   quiet: boolean;
 }
 
@@ -765,6 +767,8 @@ export const AdminDashboard: React.FC = () => {
                       <span><span className="text-[#c99ee8] font-bold">{r.searches}</span> searches</span>
                       <span><span className="text-[#2ebd54] font-bold">{r.saves}</span> saves</span>
                       <span><span className="text-white font-bold">{r.plays}</span> plays</span>
+                      <span><span className="text-[#2ebd54] font-bold">{r.copies}</span> copies</span>
+                      <span><span className="text-[#A8A8B8] font-bold">{r.spotifyExits}</span> to Spotify</span>
                     </div>
                   )}
                   <div className="flex items-center justify-between gap-2 text-[10.5px] text-[#A8A8B8]">
@@ -823,6 +827,8 @@ export const AdminDashboard: React.FC = () => {
                     <th className="text-center px-3 py-2.5 text-[10px] uppercase tracking-wider text-[#A8A8B8] font-extrabold">Searches</th>
                     <th className="text-center px-3 py-2.5 text-[10px] uppercase tracking-wider text-[#A8A8B8] font-extrabold">Saves</th>
                     <th className="text-center px-3 py-2.5 text-[10px] uppercase tracking-wider text-[#A8A8B8] font-extrabold">Plays</th>
+                    <th className="text-center px-3 py-2.5 text-[10px] uppercase tracking-wider text-[#A8A8B8] font-extrabold">Copies</th>
+                    <th className="text-center px-3 py-2.5 text-[10px] uppercase tracking-wider text-[#A8A8B8] font-extrabold">To Spotify</th>
                     <th className="text-left px-4 py-2.5 text-[10px] uppercase tracking-wider text-[#A8A8B8] font-extrabold">Last active</th>
                     <th className="text-left px-4 py-2.5 text-[10px] uppercase tracking-wider text-[#A8A8B8] font-extrabold"></th>
                   </tr>
@@ -848,6 +854,8 @@ export const AdminDashboard: React.FC = () => {
                         <td className="px-3 py-2.5 text-center text-[#c99ee8] font-bold">{r.status !== 'not_started' ? r.searches : '—'}</td>
                         <td className="px-3 py-2.5 text-center text-[#2ebd54] font-bold">{r.status !== 'not_started' ? r.saves : '—'}</td>
                         <td className="px-3 py-2.5 text-center text-white font-bold">{r.status !== 'not_started' ? r.plays : '—'}</td>
+                        <td className="px-3 py-2.5 text-center text-[#2ebd54] font-bold">{r.status !== 'not_started' ? r.copies : '—'}</td>
+                        <td className="px-3 py-2.5 text-center text-[#A8A8B8] font-bold">{r.status !== 'not_started' ? r.spotifyExits : '—'}</td>
                         <td className="px-4 py-2.5 text-[#A8A8B8]">{r.lastActive ? timeAgo(r.lastActive) : '—'}</td>
                         <td className="px-4 py-2.5">
                           <div className="flex items-center gap-1.5 justify-end">
@@ -893,7 +901,7 @@ export const AdminDashboard: React.FC = () => {
                       </tr>
                       {copyFailedCode === r.code && (
                         <tr className={i !== overview.rows.length - 1 ? 'border-b border-[#47106B]/20' : ''}>
-                          <td colSpan={8} className="px-4 pb-3 -mt-1">
+                          <td colSpan={10} className="px-4 pb-3 -mt-1">
                             <div className="flex flex-col gap-1">
                               <span className="text-[10.5px] text-[#C96470]">Couldn't copy automatically - select the link below and copy it by hand.</span>
                               <input
@@ -910,7 +918,7 @@ export const AdminDashboard: React.FC = () => {
                     </React.Fragment>
                   ))}
                   {overview.rows.length === 0 && (
-                    <tr><td colSpan={8} className="px-4 py-6 text-center text-[#A8A8B8]">No codes yet.</td></tr>
+                    <tr><td colSpan={10} className="px-4 py-6 text-center text-[#A8A8B8]">No codes yet.</td></tr>
                   )}
                 </tbody>
               </table>

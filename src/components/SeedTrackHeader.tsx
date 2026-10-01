@@ -1,7 +1,8 @@
 import React from 'react';
-import { Disc, Activity, Play, Pause, ExternalLink, Loader2 } from 'lucide-react';
+import { Disc, Activity, Play, Pause, Loader2 } from 'lucide-react';
 import { SeedTrackData, Track } from '../types';
 import { cn } from '../lib/utils';
+import { CopyTrackButton } from './CopyTrackButton';
 
 interface SeedTrackHeaderProps {
   seedTrack: SeedTrackData;
@@ -109,7 +110,7 @@ export const SeedTrackHeader: React.FC<SeedTrackHeaderProps> = ({
             {seedTrack.artist}
           </p>
 
-          {/* Sonic Dimensions: BPM, Key, Energy Level & Spotify link */}
+          {/* Sonic Dimensions: BPM, Key & Copy */}
           <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
             {/* BPM */}
             <div className="flex items-center gap-1 px-1.5 py-0.5 rounded-[2px] bg-[#041208] border border-[#47106B] text-[10px] font-mono font-bold text-white">
@@ -129,20 +130,8 @@ export const SeedTrackHeader: React.FC<SeedTrackHeaderProps> = ({
             </div>
 
 
-            {/* External Spotify link */}
-            {seedTrack.spotify_url && (
-              <a
-                href={seedTrack.spotify_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={(e) => e.stopPropagation()}
-                className="flex items-center gap-1 px-1.5 py-0.5 rounded-[2px] bg-[#1F6131]/20 border border-[#1F6131] text-[9.5px] font-sans font-bold text-[#2ebd54] hover:bg-[#1F6131] hover:text-white transition-colors"
-                title="Open in Spotify"
-              >
-                <span>Spotify</span>
-                <ExternalLink className="w-2.5 h-2.5" />
-              </a>
-            )}
+            {/* Copy the searched track itself - the Spotify way out lives on the details screen. */}
+            <CopyTrackButton artist={seedTrack.artist} title={seedTrack.title} variant="chip" />
           </div>
         </div>
       </div>

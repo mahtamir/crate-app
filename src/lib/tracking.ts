@@ -16,9 +16,13 @@ function currentDeviceId(): string | null {
   }
 }
 
-export type TrackEventType = 'save' | 'unsave' | 'play' | 'like' | 'unlike' | 'dislike' | 'undislike';
+export type TrackEventType =
+  | 'save' | 'unsave' | 'play'
+  | 'like' | 'unlike' | 'dislike' | 'undislike'
+  /** Copied "artist - title" off a card, and tapped through to Spotify from the details screen. */
+  | 'copy_link' | 'spotify_exit';
 
-/** `detail` is only kept for votes: which search the track was a match for, and which track. */
+/** `detail` is kept for votes (which search, which track) and for copy/exit (which track). */
 export function logTrackEvent(eventType: TrackEventType, detail?: string): void {
   const deviceId = currentDeviceId();
   if (!deviceId) return;

@@ -412,10 +412,13 @@ async function startServer() {
     const deviceId = typeof req.body?.deviceId === "string" ? req.body.deviceId : "";
     const eventType = req.body?.eventType;
     const VOTE_EVENTS = ["like", "unlike", "dislike", "undislike"];
-    if (!deviceId || ![...["save", "unsave", "play"], ...VOTE_EVENTS].includes(eventType)) return res.status(400).end();
-    // Only a vote carries detail (which search it was a match for, and which track), and it is capped:
-    // this endpoint is open to any tester, so it must not be a way to write arbitrary text into the log.
-    const detail = VOTE_EVENTS.includes(eventType) && typeof req.body?.detail === "string"
+    // copy_link and spotify_exit measure the two ways out of a match: taking the name away, or
+    // leaving for Spotify. Both carry the track id so the dashboard can show which tracks get used.
+    const DETAIL_EVENTS = [...VOTE_EVENTS, "copy_link", "spotify_exit"];
+    if (!deviceId || ![...["save", "unsave", "play"], ...DETAIL_EVENTS].includes(eventType)) return res.status(400).end();
+    // Only these carry detail, and it is capped: this endpoint is open to any tester, so it must
+    // not be a way to write arbitrary text into the log.
+    const detail = DETAIL_EVENTS.includes(eventType) && typeof req.body?.detail === "string"
       ? req.body.detail.slice(0, 300)
       : undefined;
     access.logEvent(deviceId, eventType, detail);

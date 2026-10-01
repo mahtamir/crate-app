@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Play, Pause, ExternalLink, Disc, Loader2, VolumeX } from 'lucide-react';
+import { Play, Pause, Disc, Loader2, VolumeX } from 'lucide-react';
 import { Track } from '../types';
 import { audioEngine } from '../lib/audioEngine';
 import type { TrackSections, BandPeaks } from '../lib/audioAnalyzer';
@@ -7,6 +7,7 @@ import { WaveformPlayhead } from './WaveformPlayhead';
 import { useSegmentZoom } from '../lib/useSegmentZoom';
 import { Score } from './ScoreBadges';
 import { MatchVote } from './MatchVote';
+import { CopyTrackButton } from './CopyTrackButton';
 import { trackToSavedItem } from '../lib/collections';
 import { displayArtist } from '../lib/trackDisplay';
 import { missingSectionLabel, missingSectionNote } from '../lib/sectionNote';
@@ -66,8 +67,6 @@ export const TrackCard: React.FC<TrackCardProps> = ({
     track.previewUrl, sections, isPlaying ? auditionPhase : null, 110
   );
 
-  const visitUrl = track.spotify_url || track.full_track_url || `https://open.spotify.com/search/${encodeURIComponent(`${track.artist} ${track.title}`)}`;
-  const visitLabel = track.full_track_link || "Visit on Spotify";
   const artist = displayArtist(track.artist, track.title);
   // Some tracks genuinely have no preview clip licensed on the source catalog - shown upfront
   // instead of only failing with a toast after someone taps play.
@@ -211,24 +210,14 @@ export const TrackCard: React.FC<TrackCardProps> = ({
         />
       </div>
 
-      {/* Bottom Row: Intro / Drop / Outro Preview Buttons & Visit Button */}
+      {/* Bottom Row: Intro / Drop / Outro Preview Buttons & Copy Button */}
       <div
         onClick={(e) => e.stopPropagation()}
         className="flex items-center justify-between gap-1.5 pt-0.5"
       >
-        {/* Visit + Save */}
+        {/* Copy + Save */}
         <div className="flex items-center gap-1.5">
-          <a
-            href={visitUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={(e) => e.stopPropagation()}
-            className="min-h-[28px] px-2 rounded-[4px] text-[10px] font-sans font-bold uppercase tracking-wider transition-colors cursor-pointer border-[1.5px] border-[#1F6131]/60 bg-[#1F6131]/20 text-[#2ebd54] hover:bg-[#1F6131] hover:text-white flex items-center gap-1"
-            title={visitLabel}
-          >
-            <span>Spotify</span>
-            <ExternalLink className="w-2.5 h-2.5" />
-          </a>
+          <CopyTrackButton artist={artist.name} title={track.title} trackId={track.id} variant="card" />
           <MatchVote
             item={trackToSavedItem(track, undefined, searchQuery)}
             query={searchQuery}

@@ -9,7 +9,9 @@ import { useSegmentZoom } from '../lib/useSegmentZoom';
 import { Score } from './ScoreBadges';
 import { BookmarkButton } from './BookmarkButton';
 import { MatchVote } from './MatchVote';
+import { CopyTrackButton } from './CopyTrackButton';
 import { trackToSavedItem } from '../lib/collections';
+import { logTrackEvent } from '../lib/tracking';
 import { displayArtist } from '../lib/trackDisplay';
 import { cn } from '../lib/utils';
 
@@ -137,7 +139,7 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
   if (!isOpen || !track) return null;
 
   const visitUrl = track.spotify_url || track.full_track_url || `https://open.spotify.com/search/${encodeURIComponent(`${track.artist} ${track.title}`)}`;
-  const visitLabel = track.full_track_link || "Visit on Spotify";
+  const visitLabel = "Full song on Spotify";
 
   const confidentGenreTags = track.genre_tags && track.genre_tags.length >= 2 ? track.genre_tags : null;
   const artist = displayArtist(track.artist, track.title);
@@ -223,15 +225,19 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
           ) : (
             <MatchVote item={saveItem} query={searchQuery} artist={track.artist} title={track.title} size="md" />
           )}
+          <CopyTrackButton artist={artist.name} title={track.title} trackId={track.id} variant="details" />
+          {/* The one place a Spotify link survives: a quiet way out to the full song, not a button
+              competing with Copy. Still a 44px target so it's tappable on a phone. */}
           <a
             href={visitUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="h-11 min-w-[44px] px-3.5 rounded-[4px] bg-[#1F6131] text-white border-[1.5px] border-[#2ebd54]/40 font-sans font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 hover:bg-[#2ebd54] hover:text-black transition-colors"
+            onClick={() => logTrackEvent('spotify_exit', track.id)}
+            className="h-11 w-11 shrink-0 rounded-[4px] border-[1.5px] border-[#47106B] text-[#A8A8B8] flex items-center justify-center hover:text-[#2ebd54] hover:border-[#1F6131] transition-colors"
             title={visitLabel}
+            aria-label={visitLabel}
           >
-            <span>Spotify</span>
-            <ExternalLink className="w-3.5 h-3.5" />
+            <ExternalLink className="w-4 h-4" />
           </a>
         </div>
       </div>

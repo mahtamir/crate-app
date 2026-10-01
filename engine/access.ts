@@ -338,6 +338,9 @@ export interface AdminCodeRow {
   searches: number;
   saves: number;
   plays: number;
+  /** The two ways out of a match: copied the name, or left for Spotify. */
+  copies: number;
+  spotifyExits: number;
   quiet: boolean;
 }
 
@@ -374,11 +377,11 @@ export function adminOverview(): AdminOverview {
 
   // One query for every device's lifetime event counts, rather than one query per device per type.
   const eventCounts = db
-    .prepare("SELECT device_id, event_type, COUNT(*) as n FROM usage_events WHERE event_type IN ('search','save','unsave','play') GROUP BY device_id, event_type")
+    .prepare("SELECT device_id, event_type, COUNT(*) as n FROM usage_events WHERE event_type IN ('search','save','unsave','play','copy_link','spotify_exit') GROUP BY device_id, event_type")
     .all() as { device_id: string; event_type: string; n: number }[];
-  const countsByDevice = new Map<string, { search: number; save: number; unsave: number; play: number }>();
+  const countsByDevice = new Map<string, { search: number; save: number; unsave: number; play: number; copy_link: number; spotify_exit: number }>();
   for (const row of eventCounts) {
-    const entry = countsByDevice.get(row.device_id) ?? { search: 0, save: 0, unsave: 0, play: 0 };
+    const entry = countsByDevice.get(row.device_id) ?? { search: 0, save: 0, unsave: 0, play: 0, copy_link: 0, spotify_exit: 0 };
     (entry as any)[row.event_type] = row.n;
     countsByDevice.set(row.device_id, entry);
   }
@@ -394,7 +397,7 @@ export function adminOverview(): AdminOverview {
     if (c.redeemed_device_id) {
       const device = deviceById.get(c.redeemed_device_id);
       const lastActive = device?.last_seen_at ?? c.redeemed_at;
-      const counts = countsByDevice.get(c.redeemed_device_id) ?? { search: 0, save: 0, unsave: 0, play: 0 };
+      const counts = countsByDevice.get(c.redeemed_device_id) ?? { search: 0, save: 0, unsave: 0, play: 0, copy_link: 0, spotify_exit: 0 };
       return {
         code: c.code,
         label: c.redeemed_name ?? c.label,
@@ -408,6 +411,8 @@ export function adminOverview(): AdminOverview {
         searches: counts.search,
         saves: Math.max(0, counts.save - counts.unsave),
         plays: counts.play,
+        copies: counts.copy_link,
+        spotifyExits: counts.spotify_exit,
         quiet: !!lastActive && lastActive < quietCutoff,
       };
     }
@@ -424,6 +429,8 @@ export function adminOverview(): AdminOverview {
       searches: 0,
       saves: 0,
       plays: 0,
+      copies: 0,
+      spotifyExits: 0,
       quiet: false,
     };
   });
