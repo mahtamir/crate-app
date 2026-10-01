@@ -20,7 +20,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     icon: 'Zap',
     tag: 'Improved',
     title: 'You hear the drop first',
-    body: 'Tapping play used to start at the quiet part before the drop - sometimes 20 seconds of it. Now it opens on the loudest part, where you can actually tell.',
+    body: 'Tapping play used to open on the quiet part before the drop - sometimes 20 seconds of it \u{1F634}. Now it starts on the loudest part, where you can actually tell.',
   },
   {
     id: '2026-10-01-copy',
@@ -28,23 +28,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     icon: 'Copy',
     tag: 'Added',
     title: 'Copy the track, stay in Crate',
-    body: 'Every match has a COPY button: it puts "Artist - Title" on your clipboard, ready to paste wherever you buy or search. No more bouncing out to Spotify to read a name.',
-  },
-  {
-    id: '2026-10-01-copy-iphone',
-    date: '2026-10-01',
-    icon: 'Smartphone',
-    tag: 'Fixed',
-    title: 'Copy works on iPhone now',
-    body: 'It quietly did nothing on iPhone for a few hours. It copies properly now - and if a browser ever refuses, the button says so instead of pretending.',
-  },
-  {
-    id: '2026-10-01-saved-sync',
-    date: '2026-10-01',
-    icon: 'RefreshCw',
-    tag: 'Fixed',
-    title: 'Your crate follows your pass',
-    body: 'Saved tracks lived in one browser, so signing in on your phone showed an empty crate. They live with your pass now - same list everywhere. Nothing you already saved is lost.',
+    body: 'Every match has a COPY button - it puts "Artist - Title" on your clipboard, ready to paste wherever you get your music. Grab the FLAC from your usual place \u{1F3A7} and if you don\u2019t know where, tell me and I\u2019ll send it \u{1F603}',
   },
   {
     id: '2026-10-01-typo-search',
@@ -52,7 +36,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     icon: 'SearchCheck',
     tag: 'Improved',
     title: "Spelling doesn't have to be perfect",
-    body: '"jon hopkns open ey signl" finds it. So does putting the title before the artist. Junk still gets an honest "couldn\'t find this one".',
+    body: '"jon hopkns open ey signl" finds it \u{1F50D}. So does putting the title before the artist. Junk still gets an honest "couldn\'t find this one".',
   },
   {
     id: '2026-10-01-no-outro',
@@ -60,7 +44,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     icon: 'Scissors',
     tag: 'Fixed',
     title: '"Ends loud" made no sense',
-    body: 'That button now says "No outro", with a line telling you why: a 30-second clip that ends at its loudest part has no outro to play.',
+    body: 'That button says "No outro" now, with a line telling you why: a 30-second clip that ends at its loudest part has no outro left to play \u2702\uFE0F',
   },
   {
     id: '2026-10-01-thumbs',

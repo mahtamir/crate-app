@@ -1,9 +1,5 @@
 import React from 'react';
-import {
-  X, Gauge, BarChart3, KeyRound, Compass, Tag, Disc3, SlidersHorizontal, Waves, ThumbsUp, Play,
-  Sparkles, Copy, Smartphone, RefreshCw, SearchCheck, Scissors, Zap, Plus, Wrench, ArrowUp,
-  VolumeX, Volume2, Filter, Bookmark,
-} from 'lucide-react';
+import { X, Plus, Wrench, ArrowUp } from 'lucide-react';
 import { CHANGELOG, type ChangelogEntry } from '../content/changelog';
 import { markNewsSeen, unseenIds } from '../lib/whatsNew';
 
@@ -17,11 +13,6 @@ const TAG_STYLE: Record<ChangelogEntry['tag'], { color: string; label: string; B
   Added: { color: '#2ebd54', label: 'ADDED', Badge: Plus },
   Fixed: { color: '#C96470', label: 'FIXED', Badge: Wrench },
   Improved: { color: '#9b39df', label: 'BETTER', Badge: ArrowUp },
-};
-
-const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
-  Gauge, BarChart3, KeyRound, Compass, Tag, Disc3, SlidersHorizontal, Waves, ThumbsUp, Play,
-  Copy, Smartphone, RefreshCw, SearchCheck, Scissors, Zap, VolumeX, Volume2, Filter, Bookmark,
 };
 
 function formatDate(iso: string): string {
@@ -72,49 +63,25 @@ export const WhatsNewSheet: React.FC<WhatsNewSheetProps> = ({ onClose }) => {
                 <span className="flex-1 h-px bg-[#47106B]/40" />
               </div>
 
-              {group.entries.map((entry, i) => {
+              {group.entries.map((entry) => {
                 const style = TAG_STYLE[entry.tag];
-                const Icon = ICONS[entry.icon ?? ''] ?? Sparkles;
                 const Badge = style.Badge;
                 const isNew = unseen.has(entry.id);
-                const isLast = i === group.entries.length - 1;
                 return (
-                  <div key={entry.id} className="flex gap-3">
-                    {/* The rail: icon on a thread, so the whole list scans as one timeline */}
-                    <div className="flex flex-col items-center shrink-0 w-8">
-                      <span className="relative shrink-0">
-                        <span
-                          className="w-8 h-8 rounded-full flex items-center justify-center border-[1.5px]"
-                          style={{ backgroundColor: `${style.color}1f`, borderColor: style.color, color: style.color }}
-                        >
-                          <Icon className="w-4 h-4" />
-                        </span>
-                        {/* Unread sits on the icon, not beside the tag: the tag says what KIND of
-                            change it is, this says whether you have read it. */}
-                        {isNew && (
-                          <span
-                            className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#2ebd54] border-2 border-[#041208]"
-                            aria-label="Not read yet"
-                          />
-                        )}
+                  <div key={entry.id} className="pb-4">
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className="inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-wider px-1.5 py-[3px] rounded-[3px]"
+                        style={{ color: style.color, backgroundColor: `${style.color}22` }}
+                      >
+                        <Badge className="w-2.5 h-2.5" />
+                        {style.label}
                       </span>
-                      {!isLast && <span className="w-px flex-1 bg-[#47106B]/40 my-1" />}
+                      {isNew && <span className="w-1.5 h-1.5 rounded-full bg-[#2ebd54]" aria-label="Not read yet" />}
                     </div>
-
-                    <div className={isLast ? 'pb-1 min-w-0' : 'pb-5 min-w-0'}>
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span
-                          className="inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-wider px-1.5 py-[3px] rounded-[3px]"
-                          style={{ color: style.color, backgroundColor: `${style.color}22` }}
-                        >
-                          <Badge className="w-2.5 h-2.5" />
-                          {style.label}
-                        </span>
-                      </div>
-                      <div className="text-[13.5px] font-bold text-white mt-1.5 leading-snug">{entry.title}</div>
-                      <div className="text-[12px] text-[#A8A8B8] leading-relaxed mt-1">{entry.body}</div>
-                      {entry.credit && <div className="text-[10.5px] text-[#2ebd54] font-bold mt-1.5">{entry.credit}</div>}
-                    </div>
+                    <div className="text-[13.5px] font-bold text-white mt-1.5 leading-snug">{entry.title}</div>
+                    <div className="text-[12px] text-[#A8A8B8] leading-relaxed mt-1">{entry.body}</div>
+                    {entry.credit && <div className="text-[10.5px] text-[#2ebd54] font-bold mt-1.5">{entry.credit}</div>}
                   </div>
                 );
               })}

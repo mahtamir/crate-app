@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Play, Pause, ExternalLink, Disc, Volume2, VolumeX, Loader2, Search } from 'lucide-react';
+import { ExternalLink, Disc, Volume2, Search } from 'lucide-react';
 import { Track } from '../types';
 import { audioEngine } from '../lib/audioEngine';
 import { missingSectionLabel, missingSectionNote } from '../lib/sectionNote';
@@ -218,14 +218,9 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
           onTouchStart={(e) => e.stopPropagation()}
           onPointerDown={(e) => e.stopPropagation()}
         >
-          {/* The searched track itself keeps a plain save: "is this a good match" has no meaning for
-              the thing the matches are matched to. Every match gets the thumbs. */}
-          {isActiveSeed ? (
-            <BookmarkButton item={saveItem} size="md" />
-          ) : (
-            <MatchVote item={saveItem} query={searchQuery} artist={track.artist} title={track.title} size="md" />
-          )}
-          <CopyTrackButton artist={artist.name} title={track.title} trackId={track.id} variant="details" />
+          {/* The searched track has no match score to sit under, so its save stays up here. Every
+              match votes inside the score box instead, where the question "is this a match" belongs. */}
+          {isActiveSeed && <BookmarkButton item={saveItem} size="md" />}
           {/* The one place a Spotify link survives: a quiet way out to the full song, not a button
               competing with Copy. Still a 44px target so it's tappable on a phone. */}
           <a
@@ -283,9 +278,12 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
           <h2 className="text-lg font-black text-white tracking-tight truncate font-sans uppercase">
             {track.title}
           </h2>
-          <p className="text-[13px] text-[#A8A8B8] font-medium truncate mt-0.5 font-sans">
-            {artist.name}
-          </p>
+          <div className="flex items-center justify-center gap-1.5 mt-0.5 min-w-0">
+            <p className="text-[13px] text-[#A8A8B8] font-medium truncate font-sans">
+              {artist.name}
+            </p>
+            <CopyTrackButton artist={artist.name} title={track.title} trackId={track.id} variant="icon" />
+          </div>
           {(track.label || track.catalog_number) && (
             <p className="text-[11px] text-[#A8A8B8]/70 truncate mt-0.5 font-sans uppercase tracking-wider">
               {track.label} {track.catalog_number ? `• ${track.catalog_number}` : ''}
@@ -302,7 +300,23 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
         {/* Context: match score, or why this track is being viewed at all */}
         <div className="w-full mt-2.5">
           {typeof track.match_score === 'number' ? (
-            <Score size="md" label="Match" value={track.match_score} title={track.match_reasoning} />
+            <div className="flex items-stretch gap-2">
+              {/* Crate says it is a match; this asks whether you agree. Framed like the score beside
+                  it on purpose - two verdicts on the same track, side by side. */}
+              {!isActiveSeed && saveItem && (
+                <div className="flex items-center gap-2 bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[3px] px-2.5 py-1.5 shrink-0">
+                  <span className="text-[10px] font-sans font-bold uppercase tracking-wider text-[#A8A8B8]">
+                    You
+                  </span>
+                  <MatchVote item={saveItem} query={searchQuery} artist={track.artist} title={track.title} />
+                </div>
+              )}
+              <div className="flex-1 min-w-0 flex">
+                <div className="w-full">
+                  <Score size="md" label="Match" value={track.match_score} title={track.match_reasoning} />
+                </div>
+              </div>
+            </div>
           ) : track.savedFromQuery ? (
             <div className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] p-2.5 flex flex-col justify-center gap-0.5 min-w-0">
               <span className="text-[9px] font-bold uppercase tracking-wider text-[#A8A8B8] font-sans">
@@ -445,31 +459,6 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
         )}
       </div>
 
-      {/* Transport Controls Bottom Dock */}
-      <div className="p-4 bg-[#041208] border-t-[1.5px] border-[#47106B]/30 flex items-center justify-center shrink-0">
-        <button
-          type="button"
-          onClick={onTogglePlay}
-          disabled={!hasPreview}
-          className={cn(
-            "w-14 h-14 rounded-full text-white border-[2px] flex items-center justify-center shadow-lg transition-all",
-            hasPreview
-              ? "bg-[#1F6131] border-[#2ebd54] hover:scale-105 active:scale-95 cursor-pointer"
-              : "bg-[#1a1a2e] border-[#47106B]/40 text-[#A8A8B8]/60 cursor-default"
-          )}
-          aria-label={!hasPreview ? "No preview available" : isPlaying ? "Pause track audition" : "Play track audition"}
-        >
-          {!hasPreview ? (
-            <VolumeX className="w-6 h-6" />
-          ) : isLoading ? (
-            <Loader2 className="w-6 h-6 text-white animate-spin" />
-          ) : isPlaying ? (
-            <Pause className="w-6 h-6 fill-current text-white" />
-          ) : (
-            <Play className="w-6 h-6 fill-current text-white ml-0.5" />
-          )}
-        </button>
-      </div>
     </div>
   );
 };
