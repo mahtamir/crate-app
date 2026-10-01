@@ -15,6 +15,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-10-01-thumbs',
+    date: '2026-10-01',
+    icon: 'ThumbsUp',
+    tag: 'Added',
+    title: 'Thumbs on every match',
+    body: "Thumbs up saves it. Thumbs down tells me it missed. That's how the matches get better.",
+  },
+  {
+    id: '2026-10-01-player',
+    date: '2026-10-01',
+    icon: 'Play',
+    tag: 'Fixed',
+    title: 'The player was buried',
+    body: 'A fade was sitting right on top of it. Gone.',
+  },
+  {
     id: '2026-09-30-half-time',
     date: '2026-09-30',
     icon: 'Gauge',

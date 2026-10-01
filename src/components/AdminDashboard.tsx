@@ -357,6 +357,59 @@ interface PoolStats {
   topArtists: { artist: string; total: number; matchable: number }[];
 }
 
+interface VotedMatch { seed: string; artist: string; title: string; count: number }
+interface VoteSummary { likes: number; dislikes: number; topDisliked: VotedMatch[]; topLiked: VotedMatch[] }
+
+/** What testers said about matches: the thumbs, and which search each match was wrong or right for. */
+const MatchFeedbackPanel: React.FC<{ adminKey: string }> = ({ adminKey }) => {
+  const [votes, setVotes] = useState<VoteSummary | null>(null);
+
+  useEffect(() => {
+    axios
+      .get('/api/admin/votes', { headers: { 'x-admin-key': adminKey } })
+      .then((res) => setVotes(res.data))
+      .catch(() => setVotes(null));
+  }, [adminKey]);
+
+  if (!votes) return null;
+
+  const list = (title: string, rows: VotedMatch[], tone: string) => (
+    <div className="flex flex-col gap-2">
+      <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#A8A8B8]">{title}</div>
+      <div className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] p-4 flex flex-col gap-2">
+        {rows.length === 0 && <div className="text-[11.5px] text-[#A8A8B8]">Nothing yet.</div>}
+        {rows.map((r, i) => (
+          <div key={i} className="flex items-start justify-between gap-3 text-[11.5px]">
+            <div className="min-w-0">
+              <div className="truncate">{r.artist} — {r.title}</div>
+              <div className="truncate text-[10.5px] text-[#A8A8B8]">for "{r.seed}"</div>
+            </div>
+            <span className={`shrink-0 font-bold tabular-nums ${tone}`}>×{r.count}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#A8A8B8]">Match feedback</div>
+      <div className="grid grid-cols-2 gap-3.5">
+        <div className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] p-4">
+          <div className="text-[26px] font-black text-[#2ebd54]">{votes.likes}</div>
+          <div className="text-[11px] text-[#A8A8B8] uppercase tracking-wider mt-0.5">Matches that worked</div>
+        </div>
+        <div className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] p-4">
+          <div className="text-[26px] font-black text-[#C96470]">{votes.dislikes}</div>
+          <div className="text-[11px] text-[#A8A8B8] uppercase tracking-wider mt-0.5">Marked not related</div>
+        </div>
+      </div>
+      {list('Most "not related"', votes.topDisliked, 'text-[#C96470]')}
+      {list('Most liked', votes.topLiked, 'text-[#2ebd54]')}
+    </div>
+  );
+};
+
 /** The track library behind matching. Read-only: it reports, it never changes anything. */
 const LibraryPanel: React.FC<{ adminKey: string }> = ({ adminKey }) => {
   const [stats, setStats] = useState<PoolStats | null>(null);
@@ -452,6 +505,7 @@ const LibraryPanel: React.FC<{ adminKey: string }> = ({ adminKey }) => {
           ))}
         </div>
       </div>
+      <MatchFeedbackPanel adminKey={adminKey} />
     </div>
   );
 };

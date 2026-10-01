@@ -7,6 +7,7 @@ import { WaveformPlayhead } from './WaveformPlayhead';
 import { useSegmentZoom } from '../lib/useSegmentZoom';
 import { Score } from './ScoreBadges';
 import { BookmarkButton } from './BookmarkButton';
+import { MatchVote } from './MatchVote';
 import { trackToSavedItem } from '../lib/collections';
 import { displayArtist } from '../lib/trackDisplay';
 import { cn } from '../lib/utils';
@@ -214,7 +215,13 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
           onTouchStart={(e) => e.stopPropagation()}
           onPointerDown={(e) => e.stopPropagation()}
         >
-          <BookmarkButton item={saveItem} size="md" />
+          {/* The searched track itself keeps a plain save: "is this a good match" has no meaning for
+              the thing the matches are matched to. Every match gets the thumbs. */}
+          {isActiveSeed ? (
+            <BookmarkButton item={saveItem} size="md" />
+          ) : (
+            <MatchVote item={saveItem} query={searchQuery} artist={track.artist} title={track.title} size="md" />
+          )}
           <a
             href={visitUrl}
             target="_blank"

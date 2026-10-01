@@ -275,6 +275,56 @@ export function logEvent(deviceId: string, eventType: string, detail?: string): 
   }
 }
 
+export interface VotedMatch {
+  seed: string;
+  artist: string;
+  title: string;
+  count: number;
+}
+
+export interface VoteSummary {
+  likes: number;
+  dislikes: number;
+  topDisliked: VotedMatch[];
+  topLiked: VotedMatch[];
+}
+
+/**
+ * What testers said about matches. A vote is about a pair - this track as a match for that search -
+ * so the same track can be right for one seed and wrong for another. Undoing a vote is logged as its
+ * own event rather than deleting the first, so a tap-then-untap nets to zero here.
+ */
+export function voteSummary(): VoteSummary {
+  const net = (up: string, down: string) =>
+    (db.prepare(
+      `SELECT COALESCE(SUM(CASE event_type WHEN ? THEN 1 ELSE -1 END), 0) AS n
+       FROM usage_events WHERE event_type IN (?, ?)`
+    ).get(up, up, down) as { n: number }).n;
+
+  const top = (up: string, down: string): VotedMatch[] => {
+    const rows = db.prepare(
+      `SELECT detail, SUM(CASE event_type WHEN ? THEN 1 ELSE -1 END) AS n
+       FROM usage_events WHERE event_type IN (?, ?) AND detail IS NOT NULL
+       GROUP BY detail HAVING n > 0 ORDER BY n DESC, MAX(id) DESC LIMIT 15`
+    ).all(up, up, down) as { detail: string; n: number }[];
+    const out: VotedMatch[] = [];
+    for (const r of rows) {
+      try {
+        const d = JSON.parse(r.detail);
+        out.push({ seed: String(d.q ?? ""), artist: String(d.artist ?? ""), title: String(d.title ?? ""), count: r.n });
+      } catch { /* a malformed detail is skipped, not shown */ }
+    }
+    return out;
+  };
+
+  return {
+    likes: Math.max(0, net("like", "unlike")),
+    dislikes: Math.max(0, net("dislike", "undislike")),
+    topDisliked: top("dislike", "undislike"),
+    topLiked: top("like", "unlike"),
+  };
+}
+
 export interface AdminCodeRow {
   code: string;
   label: string;

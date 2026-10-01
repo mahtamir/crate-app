@@ -16,8 +16,11 @@ function currentDeviceId(): string | null {
   }
 }
 
-export function logTrackEvent(eventType: 'save' | 'unsave' | 'play'): void {
+export type TrackEventType = 'save' | 'unsave' | 'play' | 'like' | 'unlike' | 'dislike' | 'undislike';
+
+/** `detail` is only kept for votes: which search the track was a match for, and which track. */
+export function logTrackEvent(eventType: TrackEventType, detail?: string): void {
   const deviceId = currentDeviceId();
   if (!deviceId) return;
-  axios.post('/api/track-event', { deviceId, eventType }).catch(() => {});
+  axios.post('/api/track-event', { deviceId, eventType, detail }).catch(() => {});
 }

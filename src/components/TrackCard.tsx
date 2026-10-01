@@ -6,7 +6,7 @@ import type { TrackSections, BandPeaks } from '../lib/audioAnalyzer';
 import { WaveformPlayhead } from './WaveformPlayhead';
 import { useSegmentZoom } from '../lib/useSegmentZoom';
 import { Score } from './ScoreBadges';
-import { BookmarkButton } from './BookmarkButton';
+import { MatchVote } from './MatchVote';
 import { trackToSavedItem } from '../lib/collections';
 import { displayArtist } from '../lib/trackDisplay';
 import { cn } from '../lib/utils';
@@ -228,7 +228,12 @@ export const TrackCard: React.FC<TrackCardProps> = ({
             <span>Spotify</span>
             <ExternalLink className="w-2.5 h-2.5" />
           </a>
-          <BookmarkButton item={trackToSavedItem(track, undefined, searchQuery)} />
+          <MatchVote
+            item={trackToSavedItem(track, undefined, searchQuery)}
+            query={searchQuery}
+            artist={track.artist}
+            title={track.title}
+          />
         </div>
 
         {/* Audition Segment Buttons */}
