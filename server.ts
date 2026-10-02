@@ -78,12 +78,30 @@ async function startServer() {
         return res.status(403).json({ error: "Audio host not allowed" });
       }
 
+      // A Deezer preview link is signed and dies after a few hours, but a saved track keeps the link
+      // it was saved with - so opening the Saved list the next day meant every clip 403'd, which the
+      // app showed as "unavailable" sections that would not play. The signature expires; the path is
+      // the file's own hash and never changes, so an expired link still says which track it belongs
+      // to. Re-sign it here rather than at every call site: this proxy is the one door all audio goes
+      // through, and only a clip somebody actually plays costs a lookup.
+      let streamUrl = audioUrl;
+      if (deezer.previewExpired(audioUrl)) {
+        const known = db.findByPreviewPath(new URL(audioUrl).pathname);
+        if (known) {
+          const refreshed = await withPlayback(known);
+          if (refreshed.previewUrl && !deezer.previewExpired(refreshed.previewUrl)) {
+            streamUrl = refreshed.previewUrl;
+            console.log(`[AUDIO] refreshed expired preview for ${refreshed.artist} - ${refreshed.title}`);
+          }
+        }
+      }
+
       // Safari's <audio> element loads progressively via range requests, and expects a real 206
       // Partial Content reply - not forwarding the client's Range header (and always answering 200)
       // is exactly the kind of thing Safari on iOS silently refuses to play from, with no error
       // event fired: the element just never starts, which reads as "no sound" with nothing to debug.
       const range = req.headers.range;
-      const response = await axios.get(audioUrl, {
+      const response = await axios.get(streamUrl, {
         responseType: "stream",
         headers: {
           "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",

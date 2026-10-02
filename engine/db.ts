@@ -123,6 +123,18 @@ function findExisting(identity: TrackIdentity): AnalyzedTrack | null {
 }
 
 /** Finds a stored track that a free-text search query refers to. */
+/**
+ * Finds a track from one of its preview links, live or long dead. Deezer re-signs a preview on every
+ * lookup - the query string carries an expiry - but the path is the file's own hash and never moves,
+ * so the path is what identifies the track. This is how a saved track whose stored link expired hours
+ * ago can be traced back to its row and handed a fresh link.
+ */
+export function findByPreviewPath(path: string): AnalyzedTrack | null {
+  if (!path) return null;
+  const r = db.prepare("SELECT * FROM tracks WHERE preview_url LIKE ? LIMIT 1").get(`%${path}%`);
+  return r ? rowToTrack(r) : null;
+}
+
 export function findByQuery(query: string): AnalyzedTrack | null {
   const q = normalize(query);
   const qWords = q.split(" ").filter((w) => w.length > 1);
