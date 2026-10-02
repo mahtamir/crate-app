@@ -14,6 +14,7 @@
     "grow": "tsx scripts/grow.ts",
     "previews": "CRATE_GROW_MAX_SEEDS=0 tsx scripts/grow.ts",
     "shape": "node scripts/shape.cjs",
+    "schedule": "node scripts/schedule.cjs",
     "depth": "tsx scripts/depth.ts",
     "lint": "tsc --noEmit"
   },
