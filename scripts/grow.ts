@@ -8,6 +8,11 @@
 // Run it by hand to watch it work:    npm run grow
 // Or leave it to cron overnight:      0 4 * * *  cd ~/Crate && npm run grow >> ~/grow.log 2>&1
 //
+// `npm run previews` is the same job with the growing switched off, for when the library already
+// holds more tracks than it can play. A track stored without a preview clip is invisible to
+// matching, so a big unplayable backlog makes the pool smaller than its track count suggests, and
+// clearing it is worth far more than adding to it.
+//
 // It is deliberately slow and small. Deezer's quota is shared with live searches, so a run that
 // gobbles it would break the app for a tester mid-dig - which is why this belongs at 4am, pauses
 // between artists, stops the moment Deezer complains, and never does more than MAX_SEEDS a night.

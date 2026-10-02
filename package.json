@@ -12,6 +12,7 @@
     "start": "node dist/server.cjs",
     "clean": "rm -rf dist",
     "grow": "tsx scripts/grow.ts",
+    "previews": "CRATE_GROW_MAX_SEEDS=0 tsx scripts/grow.ts",
     "lint": "tsc --noEmit"
   },
   "dependencies": {
