@@ -65,10 +65,10 @@ row("used it on 5+ days", daysActive(5), pct(daysActive(5)));
 row("never did anything", devices - daysActive(1), pct(devices - daysActive(1)));
 
 console.log("\nHOW HARD THEY DIG  (per tester who searched at all)");
-const searches = n("SELECT COUNT(*) n FROM usage_events WHERE event_type='search' AND created_at >= ? AND ${COHORT}", since);
-const plays = n("SELECT COUNT(*) n FROM usage_events WHERE event_type='play' AND created_at >= ? AND ${COHORT}", since);
-const saves = n("SELECT COUNT(*) n FROM usage_events WHERE event_type='save' AND created_at >= ? AND ${COHORT}", since);
-const copies = n("SELECT COUNT(*) n FROM usage_events WHERE event_type='copy_link' AND created_at >= ? AND ${COHORT}", since);
+const searches = n(`SELECT COUNT(*) n FROM usage_events WHERE event_type='search' AND created_at >= ? AND ${COHORT}`, since);
+const plays = n(`SELECT COUNT(*) n FROM usage_events WHERE event_type='play' AND created_at >= ? AND ${COHORT}`, since);
+const saves = n(`SELECT COUNT(*) n FROM usage_events WHERE event_type='save' AND created_at >= ? AND ${COHORT}`, since);
+const copies = n(`SELECT COUNT(*) n FROM usage_events WHERE event_type='copy_link' AND created_at >= ? AND ${COHORT}`, since);
 const per = (x) => (searched ? (x / searched).toFixed(1) : "-");
 row("searches each", per(searches), `${searches} in all`);
 row("plays each", per(plays), `${plays} in all`);
