@@ -52,6 +52,42 @@ const BACKFILL_ROUNDS = Number(process.env.CRATE_GROW_BACKFILL_ROUNDS || 500);
 /** Shorter than the pause between artists: a preview is one small call, and quota is the real brake. */
 const BACKFILL_PAUSE_MS = Number(process.env.CRATE_GROW_BACKFILL_PAUSE_MS || 1000);
 
+/**
+ * Only one run at a time. Cron fires this every 30 minutes and a run takes about 11 minutes, so
+ * normally they never meet - but a slow night would have two processes asking Deezer about the same
+ * eight tracks, spending twice the quota for one result. The lock is a file holding the process id;
+ * a stale one (the process is gone, or it is older than the longest sane run) is taken over, so a
+ * crashed run cannot block every run after it.
+ */
+const LOCK_PATH = path.resolve(process.cwd(), "data", "grow.lock");
+const LOCK_STALE_MS = 60 * 60 * 1000;
+
+function takeLock(): boolean {
+  try {
+    const raw = fs.existsSync(LOCK_PATH) ? fs.readFileSync(LOCK_PATH, "utf8") : "";
+    const held = Number(raw.trim());
+    if (held && held !== process.pid) {
+      let alive = false;
+      try { process.kill(held, 0); alive = true; } catch { alive = false; }
+      const age = Date.now() - fs.statSync(LOCK_PATH).mtimeMs;
+      if (alive && age < LOCK_STALE_MS) return false;
+    }
+    fs.mkdirSync(path.dirname(LOCK_PATH), { recursive: true });
+    fs.writeFileSync(LOCK_PATH, String(process.pid));
+    return true;
+  } catch {
+    return true; // never let a lock problem stop the actual work
+  }
+}
+
+function releaseLock(): void {
+  try {
+    if (fs.existsSync(LOCK_PATH) && fs.readFileSync(LOCK_PATH, "utf8").trim() === String(process.pid)) {
+      fs.unlinkSync(LOCK_PATH);
+    }
+  } catch { /* nothing to release */ }
+}
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const stamp = () => new Date().toISOString().replace("T", " ").slice(0, 19);
 const log = (line: string) => console.log(`${stamp()}  ${line}`);
@@ -73,6 +109,10 @@ function shapeLine(label: string): string {
 }
 
 async function main(): Promise<void> {
+  if (!takeLock()) {
+    log("Another run is already working - leaving it to finish.");
+    return;
+  }
   const file = seedsPath();
   const seeds = readSeeds(file);
   if (seeds.length === 0) {
@@ -153,8 +193,12 @@ async function main(): Promise<void> {
 }
 
 main().then(
-  () => process.exit(0),
+  () => {
+    releaseLock();
+    process.exit(0);
+  },
   (e) => {
+    releaseLock();
     log(`Run failed: ${(e as Error).message}`);
     process.exit(1);
   }
