@@ -355,6 +355,21 @@ export function artistExpandedAt(deezerArtistId: number): Date | null {
   return r ? new Date(r.expanded_at) : null;
 }
 
+/**
+ * The two numbers that say whether the pool is actually widening: how many different artists are in
+ * it, and how much of it sits in one narrow tempo band. Track count alone hides the real problem -
+ * a thousand tracks from twenty-five artists is still one scene.
+ */
+export function libraryShape(): { tracks: number; artists: number; inCoreTempoBand: number } {
+  const row = db.prepare(`
+    SELECT COUNT(*) AS tracks,
+           COUNT(DISTINCT deezer_artist_id) AS artists,
+           SUM(CASE WHEN bpm BETWEEN 115 AND 135 THEN 1 ELSE 0 END) AS inCoreTempoBand
+    FROM tracks
+  `).get() as any;
+  return { tracks: row.tracks ?? 0, artists: row.artists ?? 0, inCoreTempoBand: row.inCoreTempoBand ?? 0 };
+}
+
 export function markArtistExpanded(deezerArtistId: number, artist: string): void {
   db.prepare("INSERT OR REPLACE INTO expanded_artists (deezer_artist_id, artist, expanded_at) VALUES (?, ?, ?)")
     .run(deezerArtistId, artist, new Date().toISOString());

@@ -11,6 +11,7 @@
     "build": "vite build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs",
     "start": "node dist/server.cjs",
     "clean": "rm -rf dist",
+    "grow": "tsx scripts/grow.ts",
     "lint": "tsc --noEmit"
   },
   "dependencies": {

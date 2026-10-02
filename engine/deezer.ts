@@ -113,6 +113,17 @@ export async function findArtistExact(name: string): Promise<DeezerArtist | null
   return (res.data || []).find((a) => sameArtist(a.name, name)) ?? null;
 }
 
+/**
+ * Finds an artist by a name that was typed by hand (the nightly seed list), so it accepts Deezer's
+ * own best guess when nothing matches exactly - a list is written from memory, and "Alix Perez" or
+ * an accent typed differently should still find the artist rather than silently skip them.
+ */
+export async function findArtistLoose(name: string): Promise<DeezerArtist | null> {
+  const res = await deezer<{ data: DeezerArtist[] }>(`/search/artist?q=${encodeURIComponent(name)}&limit=10`);
+  const found = res.data || [];
+  return found.find((a) => sameArtist(a.name, name)) ?? found[0] ?? null;
+}
+
 export async function getRelatedArtists(artistId: number, limit = 10): Promise<DeezerArtist[]> {
   const res = await deezer<{ data: DeezerArtist[] }>(`/artist/${artistId}/related?limit=${limit}`);
   return res.data || [];

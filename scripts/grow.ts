@@ -1,0 +1,109 @@
+// The nightly pool grower.
+//
+// Searching only ever grows the library in the shape of what testers search for, which is how the
+// pool ended up a thousand tracks from twenty-five artists - one scene, deep. This reads a plain
+// list of artists (data/seeds.txt, the only file anyone edits) and grows the library around the
+// scenes nobody searched for.
+//
+// Run it by hand to watch it work:    npm run grow
+// Or leave it to cron overnight:      0 4 * * *  cd ~/Crate && npm run grow >> ~/grow.log 2>&1
+//
+// It is deliberately slow and small. Deezer's quota is shared with live searches, so a run that
+// gobbles it would break the app for a tester mid-dig - which is why this belongs at 4am, pauses
+// between artists, stops the moment Deezer complains, and never does more than MAX_SEEDS a night.
+import fs from "fs";
+import path from "path";
+import "dotenv/config";
+import * as db from "../engine/db";
+import * as deezer from "../engine/deezer";
+import { growLibraryAroundArtistName } from "../engine/discover";
+
+// The list that ships with the code, and a server-only override. data/ is not in git (the live
+// database lives there), so a list edited straight on the server goes in data/seeds.txt and is never
+// touched by a deploy; otherwise the tracked seeds.txt is used.
+function seedsPath(): string {
+  if (process.env.CRATE_SEEDS_PATH) return process.env.CRATE_SEEDS_PATH;
+  const serverLocal = path.resolve(process.cwd(), "data", "seeds.txt");
+  return fs.existsSync(serverLocal) ? serverLocal : path.resolve(process.cwd(), "seeds.txt");
+}
+/** Artists per run. One measured at ~5s and ~150 tracks, so twenty is a couple of quiet minutes. */
+const MAX_SEEDS = Number(process.env.CRATE_GROW_MAX_SEEDS || 20);
+/** Breathing room between artists, so this never looks like a hammering to Deezer. */
+const PAUSE_MS = Number(process.env.CRATE_GROW_PAUSE_MS || 3000);
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const stamp = () => new Date().toISOString().replace("T", " ").slice(0, 19);
+const log = (line: string) => console.log(`${stamp()}  ${line}`);
+
+/** Artist names from the seed list: one per line, # starts a note, blanks ignored. */
+function readSeeds(file: string): string[] {
+  if (!fs.existsSync(file)) return [];
+  return fs
+    .readFileSync(file, "utf8")
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0 && !l.startsWith("#"));
+}
+
+function shapeLine(label: string): string {
+  const s = db.libraryShape();
+  const band = s.tracks ? ((100 * s.inCoreTempoBand) / s.tracks).toFixed(1) : "0.0";
+  return `${label}: ${s.tracks} tracks, ${s.artists} artists, ${band}% at 115-135 BPM`;
+}
+
+async function main(): Promise<void> {
+  const file = seedsPath();
+  const seeds = readSeeds(file);
+  if (seeds.length === 0) {
+    log(`No artists in ${file} - add some names, one per line, and run this again.`);
+    return;
+  }
+
+  log(shapeLine("Before"));
+  log(`${seeds.length} artists in the list, taking up to ${MAX_SEEDS} this run`);
+
+  let grown = 0;
+  let skipped = 0;
+  let addedTotal = 0;
+
+  for (const name of seeds) {
+    if (grown >= MAX_SEEDS) {
+      log(`Stopping at ${MAX_SEEDS} artists - the rest of the list waits for tomorrow`);
+      break;
+    }
+    if (deezer.isQuotaExhausted()) {
+      log(`Deezer quota is spent (${deezer.quotaCooldownSecondsLeft()}s cooldown) - stopping so searches keep working`);
+      break;
+    }
+
+    try {
+      const r = await growLibraryAroundArtistName(name);
+      if (r.skipped) {
+        skipped++;
+        log(`- ${name}: ${r.skipped}`);
+      } else {
+        grown++;
+        addedTotal += r.added;
+        log(
+          `+ ${name}: ${r.added} added (${r.addedPlayable} playable) from ${r.artistsConfirmed}/${r.artistsScanned} artists` +
+            (r.errors.length ? ` [${r.errors.length} errors: ${r.errors[0]}]` : "")
+        );
+      }
+    } catch (e) {
+      log(`! ${name}: ${(e as Error).message}`);
+    }
+
+    await sleep(PAUSE_MS);
+  }
+
+  log(`Done: ${grown} artists grown, ${skipped} skipped, ${addedTotal} tracks added`);
+  log(shapeLine("After"));
+}
+
+main().then(
+  () => process.exit(0),
+  (e) => {
+    log(`Run failed: ${(e as Error).message}`);
+    process.exit(1);
+  }
+);

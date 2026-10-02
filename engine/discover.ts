@@ -207,24 +207,58 @@ async function catalogFor(artist: DeezerArtist): Promise<ArtistCatalog | null> {
   return best ? { artist, tracks: best.tracks, deezerByTitle } : null;
 }
 
-export async function growLibraryAround(seed: AnalyzedTrack): Promise<GrowthReport> {
-  const report: GrowthReport = {
+function emptyReport(): GrowthReport {
+  return {
     artistsScanned: 0, artistsConfirmed: 0, tracksSeen: 0, alreadyStored: 0, added: 0, addedPlayable: 0, deferred: 0,
     withoutData: 0, errors: [],
   };
+}
 
+/** Grows around a track a tester searched for - the artist comes from the track's own identity. */
+export async function growLibraryAround(seed: AnalyzedTrack): Promise<GrowthReport> {
   let seedArtist: DeezerArtist | null = null;
   try {
     seedArtist = seed.deezerArtistId
       ? await deezer.getArtist(seed.deezerArtistId)
       : await deezer.findArtistExact(seed.artist);
   } catch (e) {
+    const report = emptyReport();
     report.errors.push(`Deezer artist lookup: ${(e as Error).message}`);
+    return report;
   }
   if (!seedArtist) {
+    const report = emptyReport();
     report.skipped = `artist "${seed.artist}" not found on Deezer`;
     return report;
   }
+  return growFromArtist(seedArtist);
+}
+
+/**
+ * Grows around an artist named in the nightly seed list (scripts/grow.ts), with no track to start
+ * from. Searching only ever grows the library in the shape of what testers search, which is how the
+ * pool ended up one scene deep; this is the way a scene nobody searched for gets in.
+ */
+export async function growLibraryAroundArtistName(name: string): Promise<GrowthReport> {
+  let seedArtist: DeezerArtist | null = null;
+  try {
+    seedArtist = await deezer.findArtistLoose(name);
+  } catch (e) {
+    const report = emptyReport();
+    report.errors.push(`Deezer artist lookup for "${name}": ${(e as Error).message}`);
+    return report;
+  }
+  if (!seedArtist) {
+    const report = emptyReport();
+    report.skipped = `artist "${name}" not found on Deezer`;
+    return report;
+  }
+  return growFromArtist(seedArtist);
+}
+
+/** The growth itself, once the starting artist is known either way. */
+async function growFromArtist(seedArtist: DeezerArtist): Promise<GrowthReport> {
+  const report = emptyReport();
 
   const last = db.artistExpandedAt(seedArtist.id);
   if (last && Date.now() - last.getTime() < REEXPAND_AFTER_DAYS * 86400_000) {
