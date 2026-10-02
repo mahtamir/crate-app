@@ -16,7 +16,7 @@ import path from "path";
 import "dotenv/config";
 import * as db from "../engine/db";
 import * as deezer from "../engine/deezer";
-import { growLibraryAroundArtistName } from "../engine/discover";
+import { backfillPreviews, growLibraryAroundArtistName } from "../engine/discover";
 
 // The list that ships with the code, and a server-only override. data/ is not in git (the live
 // database lives there), so a list edited straight on the server goes in data/seeds.txt and is never
@@ -26,10 +26,20 @@ function seedsPath(): string {
   const serverLocal = path.resolve(process.cwd(), "data", "seeds.txt");
   return fs.existsSync(serverLocal) ? serverLocal : path.resolve(process.cwd(), "seeds.txt");
 }
-/** Artists per run. One measured at ~5s and ~150 tracks, so twenty is a couple of quiet minutes. */
-const MAX_SEEDS = Number(process.env.CRATE_GROW_MAX_SEEDS || 20);
+/**
+ * Artists per run - deliberately small, and NOT limited by time. One artist measured at ~5 seconds
+ * but added 146 tracks of which only 32 arrived playable: the other 114 need a preview clip fetched
+ * from Deezer before matching can see them at all. Preview backfill is capped by Deezer's quota, so
+ * the honest limit is how many unplayable tracks a night can be made playable, not how fast artists
+ * can be scanned. Five artists is roughly 550 new tracks and ~450 previews to fetch, which a night
+ * can clear. Twenty would add a pile that never clears and the pool would grow while the matchable
+ * part of it stood still.
+ */
+const MAX_SEEDS = Number(process.env.CRATE_GROW_MAX_SEEDS || 5);
 /** Breathing room between artists, so this never looks like a hammering to Deezer. */
 const PAUSE_MS = Number(process.env.CRATE_GROW_PAUSE_MS || 3000);
+/** Preview batches to clear after growing. Each is 8 tracks; it stops early on quota regardless. */
+const BACKFILL_ROUNDS = Number(process.env.CRATE_GROW_BACKFILL_ROUNDS || 60);
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const stamp = () => new Date().toISOString().replace("T", " ").slice(0, 19);
@@ -96,7 +106,28 @@ async function main(): Promise<void> {
     await sleep(PAUSE_MS);
   }
 
-  log(`Done: ${grown} artists grown, ${skipped} skipped, ${addedTotal} tracks added`);
+  log(`Grown: ${grown} artists, ${skipped} skipped, ${addedTotal} tracks added`);
+
+  // Most of what growth adds arrives without a preview clip, and matching skips those entirely, so
+  // adding tracks without this would grow the library and not the matchable part of it. In the app
+  // this backfill only runs eight at a time behind a live search, which ties it to how much testers
+  // happen to search that day. At 4am nobody is waiting and the quota is untouched, so this is the
+  // right moment to clear the backlog properly.
+  let attached = 0;
+  let attempted = 0;
+  for (let round = 0; round < BACKFILL_ROUNDS; round++) {
+    const pv = await backfillPreviews();
+    attempted += pv.attempted;
+    attached += pv.attached;
+    if (pv.stoppedForQuota) {
+      log(`Previews: stopped for Deezer quota after ${attempted} tried`);
+      break;
+    }
+    if (pv.attempted === 0) break;
+    await sleep(PAUSE_MS);
+  }
+  if (attempted > 0) log(`Previews: ${attached} of ${attempted} tracks made playable`);
+
   log(shapeLine("After"));
 }
 
