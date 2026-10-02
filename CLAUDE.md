@@ -47,6 +47,16 @@ the wrong problem.
   there is server-local.
 - **SQLite runs in WAL mode**, so a background job and the running server can share the file.
 
+## Everything runs on the server
+
+The owner works on the VPS over ssh, always - `root@srv8359654402:~/Crate`. Their laptop has a
+checkout, but it is behind and has no database, no pm2 and no cron, so a command written for it
+fails in confusing ways. Write every command for the server, and when output shows a different
+prompt (`macbaby@Macie`), say so before debugging anything else.
+
+The server pulls over https with a read-only token already in its git remote, so `git pull origin
+<branch>` needs no credentials there.
+
 ## The owner is not an engineer
 
 Answers go in plain language, no jargon, and commands are copy-paste ready. Brief before changing
