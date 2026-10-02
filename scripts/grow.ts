@@ -43,8 +43,14 @@ function seedsPath(): string {
 const MAX_SEEDS = Number(process.env.CRATE_GROW_MAX_SEEDS || 5);
 /** Breathing room between artists, so this never looks like a hammering to Deezer. */
 const PAUSE_MS = Number(process.env.CRATE_GROW_PAUSE_MS || 3000);
-/** Preview batches to clear after growing. Each is 8 tracks; it stops early on quota regardless. */
-const BACKFILL_ROUNDS = Number(process.env.CRATE_GROW_BACKFILL_ROUNDS || 60);
+/**
+ * Preview batches to clear. Each is 8 tracks, and Deezer's quota stops the run long before this
+ * ceiling is reached - it is here only so a run cannot loop forever. Set high on purpose: the
+ * backlog is tens of thousands of tracks, and a run that gives up early just leaves them locked.
+ */
+const BACKFILL_ROUNDS = Number(process.env.CRATE_GROW_BACKFILL_ROUNDS || 500);
+/** Shorter than the pause between artists: a preview is one small call, and quota is the real brake. */
+const BACKFILL_PAUSE_MS = Number(process.env.CRATE_GROW_BACKFILL_PAUSE_MS || 1000);
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const stamp = () => new Date().toISOString().replace("T", " ").slice(0, 19);
@@ -120,18 +126,28 @@ async function main(): Promise<void> {
   // right moment to clear the backlog properly.
   let attached = 0;
   let attempted = 0;
+  let unavailable = 0;
+  const waiting = db.previewBacklog();
+  if (waiting > 0) log(`Previews: ${waiting} tracks have never been asked about - starting`);
   for (let round = 0; round < BACKFILL_ROUNDS; round++) {
     const pv = await backfillPreviews();
     attempted += pv.attempted;
     attached += pv.attached;
+    unavailable += pv.unavailable + pv.mismatched;
     if (pv.stoppedForQuota) {
-      log(`Previews: stopped for Deezer quota after ${attempted} tried`);
+      log(`Previews: Deezer is rate-limiting, stopping here. ${attached} unlocked this run.`);
       break;
     }
     if (pv.attempted === 0) break;
-    await sleep(PAUSE_MS);
+    // Printed as it goes: a silent run looks frozen, and this one can work for twenty minutes. The
+    // first version printed nothing until the end, which read as "it did nothing" and was believed.
+    if (attempted % 80 === 0) log(`  ... ${attached} unlocked, ${unavailable} had no clip, ${attempted} asked so far`);
+    await sleep(BACKFILL_PAUSE_MS);
   }
-  if (attempted > 0) log(`Previews: ${attached} of ${attempted} tracks made playable`);
+  if (attempted > 0) {
+    log(`Previews: ${attached} tracks unlocked, ${unavailable} had no clip on Deezer, ${attempted} asked`);
+    log(`Previews: ${db.previewBacklog()} still waiting - run it again, or leave it to cron`);
+  }
 
   log(shapeLine("After"));
 }

@@ -360,6 +360,13 @@ export function artistExpandedAt(deezerArtistId: number): Date | null {
  * it, and how much of it sits in one narrow tempo band. Track count alone hides the real problem -
  * a thousand tracks from twenty-five artists is still one scene.
  */
+/** Tracks that can still be asked about: no clip, an ISRC to ask with, and never asked before. */
+export function previewBacklog(): number {
+  return (db.prepare(
+    "SELECT COUNT(*) AS n FROM tracks WHERE preview_url IS NULL AND isrc IS NOT NULL AND preview_checked_at IS NULL"
+  ).get() as { n: number }).n;
+}
+
 export function libraryShape(): { tracks: number; artists: number; inCoreTempoBand: number } {
   const row = db.prepare(`
     SELECT COUNT(*) AS tracks,
