@@ -102,21 +102,45 @@ class AudioEngine {
   constructor() {
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState !== 'visible' || !this.activeOnInterrupt) return;
-        const handler = this.activeOnInterrupt;
-        this.stop();
-        handler();
+        if (document.visibilityState === 'hidden') this.releaseAudio();
       });
+      // iOS does not always fire visibilitychange when another app takes over, but it does fire
+      // pagehide - without this the audio session can stay claimed after leaving Crate.
+      window.addEventListener('pagehide', () => this.releaseAudio());
     }
   }
 
+  /**
+   * Hands the device's audio output back when Crate goes to the background. A running AudioContext
+   * holds the audio session even with nothing playing, which is why leaving Crate mid-track could
+   * stop Spotify from playing afterwards: Crate never let go. Suspending releases it; the next tap
+   * resumes through getContext().
+   */
+  private releaseAudio(): void {
+    // stop() clears this, so it has to be taken first - without it the UI is never told playback
+    // ended, keeps showing the track as playing, and the next tap reads as "stop" instead of "play".
+    const notifyUi = this.activeOnInterrupt;
+    this.stop();
+    if (this.audioCtx && this.audioCtx.state !== 'closed') {
+      this.audioCtx.suspend().catch(() => {});
+    }
+    notifyUi?.();
+  }
+
   private getContext(): AudioContext {
+    // A context can come back from the background closed, and a closed one can never play again -
+    // every later tap would be silent with no error. Build a fresh one instead.
+    if (this.audioCtx && this.audioCtx.state === 'closed') this.audioCtx = null;
     if (!this.audioCtx) {
       const AudioCtxClass = window.AudioContext || (window as any).webkitAudioContext;
       this.audioCtx = new AudioCtxClass();
     }
-    if (this.audioCtx.state === 'suspended') {
-      this.audioCtx.resume();
+    // 'interrupted' is WebKit's own state, used when iOS takes the audio session away (another app
+    // playing, a call, the app backgrounded). It is not in the spec's three states, so a check for
+    // 'suspended' alone leaves the context parked there and every tap after that plays nothing.
+    const state = this.audioCtx.state as string;
+    if (state === 'suspended' || state === 'interrupted') {
+      this.audioCtx.resume().catch(() => {});
     }
     return this.audioCtx;
   }

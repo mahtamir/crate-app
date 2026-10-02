@@ -1,4 +1,5 @@
 import express from "express";
+import compression from "compression";
 import path from "path";
 import { createServer as createViteServer } from "vite";
 import axios from "axios";
@@ -56,6 +57,10 @@ async function startServer() {
   // a hardcoded port would mean the deployed app never receives any requests.
   const PORT = Number(process.env.PORT) || 3000;
 
+  // The front end is 460KB of JavaScript and was going out uncompressed, which is most of what a
+  // tester on a VPN waits for on their first visit; gzipped it is about 133KB. Audio and images are
+  // already compressed formats and are skipped automatically, so this only touches text.
+  app.use(compression());
   app.use(express.json({ limit: "10mb" })); // feedback attachments (photo/voice) ride in as base64 JSON
 
   // Audio streaming proxy
