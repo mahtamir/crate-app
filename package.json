@@ -13,6 +13,8 @@
     "clean": "rm -rf dist",
     "grow": "tsx scripts/grow.ts",
     "previews": "CRATE_GROW_MAX_SEEDS=0 tsx scripts/grow.ts",
+    "shape": "node scripts/shape.cjs",
+    "depth": "tsx scripts/depth.ts",
     "lint": "tsc --noEmit"
   },
   "dependencies": {

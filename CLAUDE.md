@@ -1,0 +1,54 @@
+# Working on Crate
+
+## Never quote a number from the local database copy
+
+`data/crate.sqlite` in a dev checkout is a **stale copy**, usually days old and orders of
+magnitude smaller than the live one. On 2026-10-02 it held 1,028 tracks from 25 artists while the
+live server held 31,604 tracks from 1,123 artists. Three separate recommendations were built on
+those stale numbers and all three were wrong - including a whole nightly job designed to fix a
+narrow-pool problem the live server did not have.
+
+**Before stating any figure about the library - track count, artist count, tempo spread, how much
+is playable, how much has a genre or label - get it from the live server.** Either:
+
+- ask the owner to run `node scripts/shape.cjs` on the server and paste the output, or
+- read it from the admin dashboard's pool view (`/api/admin/pool`).
+
+If neither is available, say "I don't have live numbers" and stop. Do not substitute the local
+copy, and do not reason from a figure quoted earlier in the conversation without re-checking it -
+a number repeated from memory is how a stale figure survives for hours.
+
+Label any number that is not live, in the same sentence, every time: "on my local copy (stale)".
+
+## Check before recommending, not after
+
+Every wrong call in that session came from the same shape: a hypothesis stated as a finding, then
+built on. The library was "one scene deep" (it was not), the preview backlog was "20,000 tracks
+waiting to be unlocked" (the backlog was zero - they had all been asked about already, and Deezer
+has no clip for them).
+
+So: run the query first, then make the claim. One query is cheaper than a day of work pointed at
+the wrong problem.
+
+## Facts worth not re-deriving
+
+- **~40% of what library growth adds is usable.** Growth stores tracks without a preview clip, and
+  matching skips any track that has none. Measured: one artist added 154 tracks, ~68 ended up
+  playable. Judge growth by playable tracks added, never by rows added.
+- **A track with no preview clip is invisible to matching.** `preview_url IS NULL` means it can
+  never be returned as a match, whatever its features say.
+- **`preview_checked_at` means Deezer was already asked** and had no clip, or had a different
+  recording. Those tracks are not a backlog; re-asking yields nothing. The real backlog is
+  `preview_url IS NULL AND isrc IS NOT NULL AND preview_checked_at IS NULL`.
+- **Deezer's quota is shared with live searches** and its cooldown is 15 minutes, not daily. Any
+  background job must stop on `deezer.isQuotaExhausted()` so a tester mid-search still gets
+  answered.
+- **`data/` is gitignored** - it holds the live database. Nothing in it deploys, and a file put
+  there is server-local.
+- **SQLite runs in WAL mode**, so a background job and the running server can share the file.
+
+## The owner is not an engineer
+
+Answers go in plain language, no jargon, and commands are copy-paste ready. Brief before changing
+matching logic. State the real state of things - an honest "this is weak" is worth more than a
+hedge.
