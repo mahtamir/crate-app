@@ -93,6 +93,10 @@ class AudioEngine {
   private activeHtmlAudio: HTMLAudioElement | null = null;
   private activeClip: ActiveClipState | null = null;
 
+  // A looping silent clip, played from the tap itself - see claimAudioSession().
+  private sessionKeeper: HTMLAudioElement | null = null;
+  private silenceUrl: string | null = null;
+
   // Mobile browsers suspend the AudioContext when the app is backgrounded (e.g. switching to
   // Spotify and back) - whatever was scheduled before that is no longer trustworthy to resume
   // silently. Rather than risk the UI showing a "playing" progress bar with no sound, this fires
@@ -121,10 +125,84 @@ class AudioEngine {
     // ended, keeps showing the track as playing, and the next tap reads as "stop" instead of "play".
     const notifyUi = this.activeOnInterrupt;
     this.stop();
+    this.releaseAudioSession();
     if (this.audioCtx && this.audioCtx.state !== 'closed') {
       this.audioCtx.suspend().catch(() => {});
     }
     notifyUi?.();
+  }
+
+  /** A few hundred ms of digital silence, as a URL an <audio> element can load. */
+  private silenceClipUrl(): string {
+    if (this.silenceUrl) return this.silenceUrl;
+    const sampleRate = 8000;
+    const samples = sampleRate / 4; // a quarter second: short, but long enough for iOS to accept it
+    const bytes = new Uint8Array(44 + samples);
+    const view = new DataView(bytes.buffer);
+    const ascii = (offset: number, text: string) => {
+      for (let i = 0; i < text.length; i++) view.setUint8(offset + i, text.charCodeAt(i));
+    };
+    ascii(0, 'RIFF');
+    view.setUint32(4, 36 + samples, true);
+    ascii(8, 'WAVEfmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);        // PCM
+    view.setUint16(22, 1, true);        // mono
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate, true);
+    view.setUint16(32, 1, true);
+    view.setUint16(34, 8, true);        // 8-bit
+    ascii(36, 'data');
+    view.setUint32(40, samples, true);
+    bytes.fill(128, 44);                // 128 is the zero point for unsigned 8-bit audio
+    this.silenceUrl = URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' }));
+    return this.silenceUrl;
+  }
+
+  /**
+   * Takes over the phone's audio output, from inside the tap that asked for playback. This has to
+   * happen through a plain <audio> element, and it fixes two things the AudioContext alone cannot:
+   *
+   *  - The silent switch. An iPhone sorts every sound into a category. Web Audio output lands in
+   *    "ambient", which the physical switch mutes; audio an <audio> element starts from a real tap
+   *    lands in "playback", which ignores the switch. Keeping a silent clip looping in that
+   *    category for as long as Crate is playing puts the whole app in "playback", so a muted phone
+   *    still plays the track. (The old code had this exactly backwards - see the removed
+   *    routeThroughAudioContext, which piped the element's sound INTO the muted category.)
+   *  - Another app holding the audio. Stop Spotify and open Crate and the AudioContext is still
+   *    parked in WebKit's "interrupted" state; resume() alone does not get the output back, because
+   *    iOS only hands it over to a page that starts media from a gesture. This clip is that start.
+   *
+   * It must stay synchronous: anything after an await is no longer "inside the tap" to iOS.
+   */
+  private claimAudioSession(): void {
+    if (typeof Audio === 'undefined') return;
+    try {
+      if (!this.sessionKeeper) {
+        const keeper = new Audio(this.silenceClipUrl());
+        keeper.loop = true;
+        keeper.volume = 0.0001; // audibly nothing, but not muted - a muted element claims nothing
+        (keeper as any).playsInline = true;
+        keeper.setAttribute('playsinline', '');
+        this.sessionKeeper = keeper;
+      }
+      void this.sessionKeeper.play().catch(() => {
+        // Nothing to recover: the track itself still plays, just without the category change.
+      });
+    } catch {
+      // No Audio support - Web Audio alone still plays everywhere except a muted iPhone.
+    }
+  }
+
+  /** Lets go of the output, so another app (Spotify) can take it the moment Crate stops. */
+  private releaseAudioSession(): void {
+    if (!this.sessionKeeper) return;
+    try {
+      this.sessionKeeper.pause();
+      this.sessionKeeper.currentTime = 0;
+    } catch {
+      // Already gone
+    }
   }
 
   private getContext(): AudioContext {
@@ -143,6 +221,29 @@ class AudioEngine {
       this.audioCtx.resume().catch(() => {});
     }
     return this.audioCtx;
+  }
+
+  /**
+   * Waits for the context to actually be running before anything is scheduled on it.
+   *
+   * resume() is a promise, and the old code never waited for it. A browser test of leaving Crate
+   * and coming back showed the context still reading "suspended" at the moment the track's sound
+   * was scheduled - Chrome happened to catch up a moment later, so the bug stayed invisible there,
+   * but on an iPhone coming back from another app it does not catch up, and the track plays into a
+   * context that is not running: progress bar moving, no sound.
+   */
+  private async contextRunning(): Promise<AudioContext> {
+    const ctx = this.getContext();
+    for (let attempt = 0; attempt < 20 && (ctx.state as string) !== 'running'; attempt++) {
+      try {
+        await ctx.resume();
+      } catch {
+        // iOS refuses while another app still holds the output; the silent clip is what frees it
+      }
+      if ((ctx.state as string) === 'running') break;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    return ctx;
   }
 
   /**
@@ -303,6 +404,7 @@ class AudioEngine {
 
     this.isPlayingBlend = false;
     this.isPlayingAudition = false;
+    this.releaseAudioSession();
     this.activeOnInterrupt = null;
     // Invalidate the token on the object itself, not just this reference to it - a source we just
     // called .stop() on above still fires 'onended' asynchronously, and its closure holds its own
@@ -483,12 +585,13 @@ class AudioEngine {
     }
 
     this.stop();
-    // Unlock iOS Safari's audio output synchronously within this tap, before the async fetch/decode
-    // below - resuming the context after that delay can leave playback silent with no error.
-    const ctx = this.getContext();
+    // Claimed inside the tap itself - see claimAudioSession(). Anything after an await is too late.
+    this.claimAudioSession();
+    this.getContext();
 
     try {
       const buffer = await this.fetchAndDecodeAudio(url);
+      const ctx = await this.contextRunning();
       this.isPlayingAudition = true;
 
       const rate = 1 + (pitch / 100);
@@ -527,23 +630,6 @@ class AudioEngine {
     }
   }
 
-  /**
-   * A plain <audio> element plays through iOS's "ambient" sound category, which the physical
-   * silent switch mutes - unlike Web Audio API output, which iOS treats as real "playback" and
-   * never mutes. Routing the element's output through the (already-unlocked) AudioContext instead
-   * of letting it play directly makes it behave like Web Audio for that purpose, so the HTML5
-   * fallback path doesn't go silent on a muted iPhone even though the primary path never hits it.
-   */
-  private routeThroughAudioContext(audio: HTMLAudioElement): void {
-    try {
-      const ctx = this.getContext();
-      const source = ctx.createMediaElementSource(audio);
-      source.connect(ctx.destination);
-    } catch {
-      // Falls back to the element's own native output - still audible unless the switch is on.
-    }
-  }
-
   private playHtmlAudioFallback(
     url: string,
     options: SmartAuditionOptions = {}
@@ -554,7 +640,6 @@ class AudioEngine {
       // Try direct first, fallback to proxy
       const audio = new Audio(url);
       this.activeHtmlAudio = audio;
-      this.routeThroughAudioContext(audio);
 
       audio.onplay = () => {
         onProgress?.(null, 0);
@@ -576,7 +661,6 @@ class AudioEngine {
         const proxyUrl = `/api/audio-proxy?url=${encodeURIComponent(url)}`;
         const fallback = new Audio(proxyUrl);
         this.activeHtmlAudio = fallback;
-        this.routeThroughAudioContext(fallback);
 
         fallback.onplay = () => onProgress?.(null, 0);
         fallback.ontimeupdate = () => {
@@ -603,7 +687,6 @@ class AudioEngine {
         const proxyUrl = `/api/audio-proxy?url=${encodeURIComponent(url)}`;
         const fallback = new Audio(proxyUrl);
         this.activeHtmlAudio = fallback;
-        this.routeThroughAudioContext(fallback);
         fallback.play().catch(e => {
           this.stop();
           onError?.("Audio playback requires user interaction.");
@@ -634,9 +717,9 @@ class AudioEngine {
     }
 
     this.stop();
-    // Unlock iOS Safari's audio output synchronously within this tap, before the async fetch/decode
-    // below - resuming the context after that delay can leave playback silent with no error.
-    const ctx = this.getContext();
+    // Claimed inside the tap itself - see claimAudioSession(). Anything after an await is too late.
+    this.claimAudioSession();
+    this.getContext();
 
     let buffer: AudioBuffer;
     let segment: TrackSections[AuditionPhase];
@@ -662,6 +745,7 @@ class AudioEngine {
     }
 
     try {
+      await this.contextRunning();
       this.isPlayingAudition = true;
       this.activeOnInterrupt = () => onError?.("Playback stopped after leaving the app - tap play to resume.");
 
@@ -698,11 +782,10 @@ class AudioEngine {
     }
 
     this.stop();
-    // iOS Safari only unlocks audio output when the AudioContext is created/resumed synchronously
-    // within the tap that triggered it - resuming it after the fetch/decode below (which can take
-    // a couple of seconds) is too late, and playback silently produces no sound even though the
-    // progress bar still advances normally.
-    const ctx = this.getContext();
+    // Both of these have to happen inside the tap itself, before the fetch/decode below: iOS only
+    // hands over the audio output to a gesture, and anything after an await is no longer one.
+    this.claimAudioSession();
+    this.getContext();
 
     try {
       this.beginExplicitPlay();
@@ -717,6 +800,7 @@ class AudioEngine {
         this.endExplicitPlay();
       }
 
+      const ctx = await this.contextRunning();
       this.isPlayingAudition = true;
       this.activeOnInterrupt = () => onError?.("Playback stopped after leaving the app - tap play to resume.");
 
@@ -885,11 +969,13 @@ class AudioEngine {
     this.activeGainNodes.forEach((g) => { try { g.disconnect(); } catch {} });
     this.activeSources = [];
     this.activeGainNodes = [];
+    this.releaseAudioSession();
   }
 
   public resumeActiveClip(): void {
     const state = this.activeClip;
     if (!state || !state.isPaused) return;
+    this.claimAudioSession();
     this.startActiveClipSource(state.offsetSeconds);
   }
 
@@ -914,8 +1000,8 @@ class AudioEngine {
     }
 
     this.stop();
-    // Unlock iOS Safari's audio output synchronously within this tap, before the async fetch/decode
-    // below - resuming the context after that delay can leave playback silent with no error.
+    // Claimed inside the tap itself - see claimAudioSession(). Anything after an await is too late.
+    this.claimAudioSession();
     this.getContext();
 
     try {
@@ -926,6 +1012,7 @@ class AudioEngine {
       } finally {
         this.endExplicitPlay();
       }
+      await this.contextRunning();
       this.isPlayingAudition = true;
       this.activeOnInterrupt = () => onError?.("Playback stopped after leaving the app - tap play to resume.");
 
@@ -948,7 +1035,6 @@ class AudioEngine {
         this.isPlayingAudition = true;
         const audio = new Audio(url);
         this.activeHtmlAudio = audio;
-        this.routeThroughAudioContext(audio);
 
         audio.ontimeupdate = () => {
           if (!this.isPlayingAudition || !audio.duration) return;
@@ -965,7 +1051,6 @@ class AudioEngine {
           const proxyUrl = `/api/audio-proxy?url=${encodeURIComponent(url)}`;
           const fallback = new Audio(proxyUrl);
           this.activeHtmlAudio = fallback;
-          this.routeThroughAudioContext(fallback);
           fallback.ontimeupdate = () => {
             if (!this.isPlayingAudition || !fallback.duration) return;
             onProgress?.(fallback.currentTime / fallback.duration, fallback.currentTime, fallback.duration);
@@ -988,7 +1073,6 @@ class AudioEngine {
           const proxyUrl = `/api/audio-proxy?url=${encodeURIComponent(url)}`;
           const fallback = new Audio(proxyUrl);
           this.activeHtmlAudio = fallback;
-          this.routeThroughAudioContext(fallback);
           fallback.play().catch(() => {
             this.stop();
             onError?.("Audio playback requires user interaction.");
