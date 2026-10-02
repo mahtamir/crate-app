@@ -1,27 +1,66 @@
 # CRATE SEED LIST
 #
 # This is the only file you edit. One artist per line.
-# Every night the grow job takes a few names from here and adds their scene to the pool:
-# the artist, plus the ten artists Deezer says are closest to them, plus their tracks.
+# Every night the grow job takes the first few names it hasn't done recently and adds their scene
+# to the pool: the artist, plus the ten artists Deezer says are closest to them, plus their tracks.
 #
 # Rules:
-#   - A line starting with # is a note, not an artist. Use them to group scenes.
+#   - A line starting with # is a note, not an artist. The job never reads it.
 #   - Blank lines are ignored.
-#   - Spelling doesn't have to be perfect. It takes Deezer's best guess.
-#   - An artist already grown in the last 7 days is skipped, so nothing is wasted.
-#   - Order matters: it works down the list from the top, so put what you want most first.
+#   - Spelling doesn't have to be perfect, but it has to be close. A name too far off is rejected
+#     rather than guessed at, so a typo can't seed the wrong artist.
+#   - An artist grown in the last 7 days is skipped, so nothing is wasted by running it often.
+#   - Order matters: it works down from the top. Put what you want most first.
 #
-# Pick artists you would NOT normally search for. The pool is already deep in what you
-# search; this file is for the scenes that are missing. Aim for 8-10 names per scene.
+# Pick artists you would NOT normally search for. The pool is already deep in what you search.
 #
-# Replace the examples below with your own names.
+# ---------------------------------------------------------------------------------------------
+# ACTIVE - checked, exists on Deezer, has related artists to grow from
+# ---------------------------------------------------------------------------------------------
 
-# --- drum and bass ---
+# --- drum and bass (the only name here outside 4/4 - we need far more of this) ---
+Dimension
 
-# --- house ---
+# --- techno / tech house / minimal ---
+Josh Baker
+Jewel Kid
+LOTTEN
+Jeff Sorkowitz
 
-# --- breaks / electro ---
+# --- melodic / deep house ---
+Budakid
+Shadu
+Andor Gabriel
 
-# --- ambient / downtempo ---
+# --- afro house ---
+Bun Xapa
 
-# --- techno (already well covered - keep this short) ---
+# ---------------------------------------------------------------------------------------------
+# WAIT LIST - not being grown. Say the word and I move one up into ACTIVE.
+# ---------------------------------------------------------------------------------------------
+#
+# Needs a decision from you - these resolve fine, but not to the scene you're building:
+#   Gifta        7,268 fans, but Deezer files them as Reggae / Dancehall / Ragga, not electronic.
+#                Seeding them pulls in ten dancehall artists. Did you mean a different Gifta?
+#   Supernova   11,177 fans, filed as Alternative / Indie Pop / Games. Probably not the house duo
+#                you meant. Risky to seed as-is.
+#   Subsonic     2,538 fans, filed only as "Dance" - too vague to tell which Subsonic this is.
+#
+# Exist on Deezer, but Deezer lists NO related artists, so there is nothing to grow from.
+# Keeping them here so they're never searched twice:
+#   Hamel        121 fans, Electro
+#   Exult        15 fans
+#   Kayiri       7 fans   (from "KAYIR")
+#   Killey       3 fans
+#
+# Not usable at all:
+#   Ammil        on Deezer (3 fans) but not in the audio-features database, so no tracks can be read
+#   amml         not on Deezer - this was your guess at Ammil's spelling, and Ammil is the real one
+#
+# ---------------------------------------------------------------------------------------------
+# MISSING - scenes with nothing in them yet. This is where the next names should come from.
+# ---------------------------------------------------------------------------------------------
+# breaks / electro (real electro, not Deezer's catch-all tag)
+# ambient / downtempo
+# jungle / halftime
+# anything under 110 or over 150 BPM

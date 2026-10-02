@@ -2,7 +2,7 @@
 // related artists, and a BPM field that is 0 when unknown (which is most underground tracks).
 import { fetchJson } from "./http";
 import type { TrackIdentity } from "./types";
-import { queryFuzzyMatchesTrack, queryIsJustTitle, queryMatchesTrack, sameArtist, titleWordsMissingFromQuery } from "./normalize";
+import { nameIsExtensionOf, nameLooksLike, queryFuzzyMatchesTrack, queryIsJustTitle, queryMatchesTrack, sameArtist, titleWordsMissingFromQuery } from "./normalize";
 
 const BASE = "https://api.deezer.com";
 
@@ -121,7 +121,22 @@ export async function findArtistExact(name: string): Promise<DeezerArtist | null
 export async function findArtistLoose(name: string): Promise<DeezerArtist | null> {
   const res = await deezer<{ data: DeezerArtist[] }>(`/search/artist?q=${encodeURIComponent(name)}&limit=10`);
   const found = res.data || [];
-  return found.find((a) => sameArtist(a.name, name)) ?? found[0] ?? null;
+  // Short one-word names have namesakes, and Deezer does not put the well-known one first: a search
+  // for "Dimension" returned an artist with one fan, not the drum and bass producer. Among names that
+  // match, the biggest following is the one a DJ meant.
+  const byReach = (list: DeezerArtist[]) => list.sort((x, y) => (y.nb_fan ?? 0) - (x.nb_fan ?? 0))[0] ?? null;
+  const exact = byReach(found.filter((a) => sameArtist(a.name, name)));
+  if (exact) return exact;
+  // Deezer answers every search with something, so its best guess is only taken when the name really
+  // is the same artist spelled differently. Without this, "amml" came back as Amy Winehouse.
+  // A name the typed one simply runs into ("kayir" -> "Kayiri") is the same artist; one that differs
+  // by a swapped letter ("kayir" -> "Kayin") is a different one that happens to be close, and may
+  // well have the bigger following - so closeness decides before reach does.
+  const loose = found.filter((a) => nameLooksLike(name, a.name));
+  return loose.sort((x, y) => {
+    const ext = Number(nameIsExtensionOf(name, y.name)) - Number(nameIsExtensionOf(name, x.name));
+    return ext !== 0 ? ext : (y.nb_fan ?? 0) - (x.nb_fan ?? 0);
+  })[0] ?? null;
 }
 
 export async function getRelatedArtists(artistId: number, limit = 10): Promise<DeezerArtist[]> {

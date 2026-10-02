@@ -170,6 +170,29 @@ export function queryIsJustTitle(query: string, title: string): boolean {
   return normalize(query) === normalizeTitle(title);
 }
 
+/**
+ * True when a hand-typed artist name is close enough to a real one to be the same artist. For the
+ * nightly seed list, where names are written from memory: "kayir" is Kayiri, but "amml" is NOT Amy
+ * Winehouse - and Deezer's search happily returns her as its best guess for it. Taking a best guess
+ * unchecked seeded an entirely wrong scene off one typo, so a loose match has to clear this first.
+ */
+export function nameIsExtensionOf(typed: string, real: string): boolean {
+  const a = normalize(typed).replace(/\s+/g, "");
+  const b = normalize(real).replace(/\s+/g, "");
+  return a.length >= 4 && b.length >= 4 && (b.startsWith(a) || a.startsWith(b));
+}
+
+export function nameLooksLike(typed: string, real: string): boolean {
+  const a = normalize(typed).replace(/\s+/g, "");
+  const b = normalize(real).replace(/\s+/g, "");
+  if (!a || !b) return false;
+  if (a === b) return true;
+  // One name inside the other, as long as the shorter is substantial - catches "kayir"/"kayiri" and
+  // a dropped "dj"/"live" suffix, while "amml" inside nothing keeps Amy Winehouse out.
+  if (a.length >= 4 && (b.startsWith(a) || a.startsWith(b))) return true;
+  return editDistance(a, b) <= allowedEdits(Math.max(a.length, b.length));
+}
+
 export function sameArtist(a: string, b: string): boolean {
   return normalize(a) === normalize(b);
 }
