@@ -31,6 +31,13 @@ function orUndefined<T>(v: T | null): T | undefined {
  * a day, and tracks added from the ReccoBeats catalog get their Deezer link (by ISRC) the first time
  * they are shown. Returns the track unchanged if Deezer doesn't have it.
  */
+/** What one page of matches holds - what the app shows before anyone taps "dig deeper". */
+const PAGE_SIZE = 16;
+/** Pages sent in one search, so paging is instant instead of a round trip over a slow connection. */
+const MATCHES_SENT = PAGE_SIZE * 4;
+/** How deep to rank before counting. Beyond this the count reads "200+" and nobody digs that far. */
+const RANKED_CEILING = 400;
+
 async function withPlayback(t: AnalyzedTrack): Promise<AnalyzedTrack> {
   if (t.deezerId && !deezer.previewExpired(t.previewUrl)) return t;
   try {
@@ -531,7 +538,8 @@ async function startServer() {
         ? req.body.alreadyDug
             .map((v: unknown) => Number(String(v).replace(/^db-/, "")))
             .filter((n: number) => Number.isInteger(n) && n > 0)
-            .slice(0, 100)
+            // Enough for a dig that has paged through several batches, each excluding the last.
+            .slice(0, 500)
         : [];
       const deviceId = typeof req.body?.deviceId === "string" ? req.body.deviceId : null;
       if (deviceId) access.logEvent(deviceId, "search", query);
@@ -603,12 +611,23 @@ async function startServer() {
         }
       }).catch((e) => console.log(`   label error: ${e.message}`));
 
-      const matches = findMatches(seed, sortBy, matchPriority, 16, alreadyDug);
+      // The whole ranked list, not just the page being shown. The limit only trims findMatches'
+      // final loop - scoring costs the same either way - so this is free, and it is the only way to
+      // tell a DJ how deep the crate actually goes ("17-32 of 214") instead of just handing them 16.
+      const ranked = findMatches(seed, sortBy, matchPriority, RANKED_CEILING, alreadyDug);
+      const matches = ranked.slice(0, MATCHES_SENT);
       const librarySize = db.countTracks();
       console.log(`   seed: ${seed.artist} - ${seed.title} | ${seed.bpm} BPM | key ${toCamelot(seed.pitch, seed.mode) ?? "unknown"} | energy ${seed.energy ?? "unknown"} | source ${seed.source}`);
-      console.log(`   ${matches.length} matches from a library of ${librarySize} tracks`);
+      console.log(`   ${matches.length} matches sent of ${ranked.length} found, from a library of ${librarySize} tracks`);
 
-      const [seedTrackRow, ...matchRows] = await Promise.all([seed, ...matches.map((m) => m.track)].map(withPlayback));
+      // withPlayback can cost a Deezer call per track, so refreshing all 64 would make every search
+      // four times slower and eat the quota the preview job needs. Only the first page is refreshed
+      // up front; the rest travel with their stored clip, and the audio proxy re-signs an expired one
+      // if and when it is actually played. So sending four pages costs exactly what sending one did.
+      const [seedTrackRow, ...freshRows] = await Promise.all(
+        [seed, ...matches.slice(0, PAGE_SIZE).map((m) => m.track)].map(withPlayback)
+      );
+      const matchRows = [...freshRows, ...matches.slice(PAGE_SIZE).map((m) => m.track)];
 
       const results = matches.map((m, i) => {
         const t = matchRows[i];
@@ -677,6 +696,8 @@ async function startServer() {
         tracks: results,
         seed_track: seedTrack,
         total_matches: results.length,
+        total_found: ranked.length,
+        page_size: PAGE_SIZE,
         library_size: librarySize,
         message: results.length === 0
           ? "No matches yet for this one — try again shortly, or try another track 🤷‍♀️"

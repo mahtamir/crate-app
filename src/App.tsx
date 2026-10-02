@@ -96,6 +96,10 @@ function MainApp({ device }: { device: DeviceInfo }) {
   const [isSearching, setIsSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [tracks, setTracks] = useState<Track[]>([]);
+  // How many matches the engine found in all, not just the pages fetched - what "17-32 of 214" reads from.
+  const [totalFound, setTotalFound] = useState(0);
+  const [pageSize, setPageSize] = useState(16);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [seedTrack, setSeedTrack] = useState<SeedTrackData | null>(null);
   const [queryAnalysis, setQueryAnalysis] = useState<QueryAnalysis | null>(null);
   const [disambiguation, setDisambiguation] = useState<TitleCandidate[] | null>(null);
@@ -145,10 +149,42 @@ function MainApp({ device }: { device: DeviceInfo }) {
   // A ref rather than state: it feeds the next search, and changing it should not re-render.
   const dugTrail = useRef<string[]>([]);
 
+  /**
+   * Fetches the next batch of matches for the search already on screen, without disturbing it.
+   * The engine is asked again with everything already loaded excluded, so the new batch carries on
+   * where the last one stopped rather than repeating it. Appended, never replaced: pressing Back
+   * has to still reach the earlier pages.
+   */
+  const loadMoreMatches = useCallback(async () => {
+    const query = vibe.trim();
+    if (!query || isLoadingMore) return;
+    setIsLoadingMore(true);
+    try {
+      const seen = [...dugTrail.current];
+      for (const t of tracks) if (t.id && !seen.includes(t.id)) seen.push(t.id);
+      const res = await axios.post('/api/search', {
+        vibe: query,
+        deviceId: device.deviceId,
+        alreadyDug: seen,
+        filters: { followers: followerFilter, sort: sortBy, priority: matchPriority },
+      });
+      const more: Track[] = res.data.results || res.data.tracks || [];
+      if (more.length > 0) {
+        const have = new Set(tracks.map((t) => t.id));
+        setTracks((prev) => [...prev, ...more.filter((t) => !have.has(t.id))]);
+      }
+    } catch {
+      addToast("Couldn't load more matches - check your connection.", 'error');
+    } finally {
+      setIsLoadingMore(false);
+    }
+  }, [vibe, tracks, isLoadingMore, device.deviceId, followerFilter, sortBy, matchPriority]);
+
   const clearSearch = useCallback(() => {
     dugTrail.current = []; // back to the start screen is a fresh dig
     setVibe('');
     setTracks([]);
+    setTotalFound(0);
     setSeedTrack(null);
     setQueryAnalysis(null);
     setDisambiguation(null);
@@ -217,6 +253,7 @@ function MainApp({ device }: { device: DeviceInfo }) {
 
     // Reset previous search results immediately to ensure zero DOM lingering
     setTracks([]);
+    setTotalFound(0);
     setSeedTrack(null);
     setQueryAnalysis(null);
     setDisambiguation(null);
@@ -247,6 +284,8 @@ function MainApp({ device }: { device: DeviceInfo }) {
 
       // Update state with fresh new array and object references
       setTracks([...fetchedTracks]);
+      setTotalFound(typeof res.data.total_found === 'number' ? res.data.total_found : fetchedTracks.length);
+      if (typeof res.data.page_size === 'number') setPageSize(res.data.page_size);
       setSeedTrack(fetchedSeed ? { ...fetchedSeed } : null);
       setQueryAnalysis(res.data.queryAnalysis ? { ...res.data.queryAnalysis } : null);
 
@@ -537,6 +576,10 @@ function MainApp({ device }: { device: DeviceInfo }) {
                 setIsFullScreenPlayerOpen(true);
               }}
               onSelectPhase={(phase, track) => handleSelectPhase(phase, track)}
+              totalFound={totalFound}
+              pageSize={pageSize}
+              onLoadMore={loadMoreMatches}
+              isLoadingMore={isLoadingMore}
             />
           ) : (
             <SavedView

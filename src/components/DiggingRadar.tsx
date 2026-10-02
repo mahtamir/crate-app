@@ -29,6 +29,13 @@ interface DiggingRadarProps {
   onToggleSeedAudition?: (seed: SeedTrackData) => void;
   onOpenFullScreen: (track: Track) => void;
   onSelectPhase?: (phase: 'intro' | 'drop' | 'outro', track: Track) => void;
+  /** How many matches the engine found in total, not just the ones sent over. */
+  totalFound?: number;
+  /** Matches per page. The server sends several pages at once so paging never waits on the network. */
+  pageSize?: number;
+  /** Fetches the next batch when the last loaded page runs out and more exist. */
+  onLoadMore?: () => void;
+  isLoadingMore?: boolean;
 }
 
 export const DiggingRadar: React.FC<DiggingRadarProps> = ({
@@ -51,7 +58,17 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
   onToggleSeedAudition,
   onOpenFullScreen,
   onSelectPhase,
+  totalFound,
+  pageSize = 16,
+  onLoadMore,
+  isLoadingMore = false,
 }) => {
+  // Which page of the loaded matches is on screen. A DJ digs through a few hundred tracks that all
+  // score above 7 (rank 64 still averages 8.9), and showing only the first 16 of them hid the rest
+  // entirely. Paging keeps the screen one phone-length instead of growing to an unusable scroll.
+  const [page, setPage] = useState(0);
+  // A new search starts at the top; loading more does not, because the query has not changed.
+  useEffect(() => { setPage(0); }, [searchQuery]);
   // Filter by the artist's real Deezer fan count. A track whose fan count is unknown
   // is not assumed to be in any tier, so it only shows under "Any".
   const filteredTracks = useMemo(() => {
@@ -110,6 +127,30 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
     { title: "Minimal Techno Berlin", artist: "Basic Channel", track: "Phylyps Trak" },
     { title: "Deep House", artist: "Mr. Fingers", track: "Can You Feel It" }
   ];
+
+  // The filter can shrink the list under the current page (switch to "Underground" on page 3), which
+  // would otherwise leave the screen blank with a pager pointing nowhere.
+  const pageCount = Math.max(1, Math.ceil(sortedTracks.length / pageSize));
+  const safePage = Math.min(page, pageCount - 1);
+  const pageTracks = sortedTracks.slice(safePage * pageSize, safePage * pageSize + pageSize);
+  const firstShown = sortedTracks.length === 0 ? 0 : safePage * pageSize + 1;
+  const lastShown = safePage * pageSize + pageTracks.length;
+  // More exist on the server than have been fetched, so the last loaded page is not the end of the dig.
+  const moreOnServer = typeof totalFound === 'number' && totalFound > tracks.length;
+  const onLastLoadedPage = safePage >= pageCount - 1;
+  const canDigDeeper = !onLastLoadedPage || (moreOnServer && !!onLoadMore);
+
+  const digDeeper = () => {
+    if (!onLastLoadedPage) {
+      setPage(safePage + 1);
+      return;
+    }
+    // Out of loaded pages: fetch the next batch, and step forward so the new one lands in view.
+    if (moreOnServer && onLoadMore) {
+      onLoadMore();
+      setPage(safePage + 1);
+    }
+  };
 
   const isSeedPlaying = playingTrackId === 'seed-track-reference';
   const isSeedLoading = loadingTrackId === 'seed-track-reference';
@@ -247,13 +288,15 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
                 Matched Tracks
               </span>
               <span className="px-2 py-0.5 rounded-[2px] bg-[#1F6131]/20 border border-[#1F6131] text-[9.5px] font-mono font-bold text-[#2ebd54]">
-                {sortedTracks.length} MATCHES
+                {sortedTracks.length > pageSize
+                  ? `${firstShown}-${lastShown} OF ${totalFound && totalFound > sortedTracks.length ? totalFound : sortedTracks.length}`
+                  : `${sortedTracks.length} MATCHES`}
               </span>
             </div>
           )}
 
           {/* Render Track Cards */}
-          {sortedTracks.map((track, idx) => (
+          {pageTracks.map((track, idx) => (
             <TrackCard
               key={`${track.id || track.track_id || track.artist}-${track.title}-${track.bpm}-${idx}`}
               track={track}
@@ -267,6 +310,44 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
               onSelectPhase={(phase) => onSelectPhase?.(phase, track)}
             />
           ))}
+
+          {/* Dig deeper: the matches past rank 16. They score barely lower than the first page, so
+              the only thing that was ever hiding them was the size of the list. Back keeps every
+              page one tap away, which is why nothing has to be saved before moving on. */}
+          {sortedTracks.length > pageSize && (
+            <div className="pt-1 pb-2">
+              <div className="flex items-stretch gap-2">
+                <button
+                  onClick={() => setPage(Math.max(0, safePage - 1))}
+                  disabled={safePage === 0}
+                  className={`flex-1 py-3 rounded-[4px] text-[11px] font-sans font-black uppercase tracking-widest transition-colors ${
+                    safePage === 0
+                      ? 'bg-[#1a1a2e] text-[#5b5b6e] border border-[#47106B]/50 cursor-default'
+                      : 'bg-[#1a1a2e] text-[#c99ee8] border border-[#47106B] active:bg-[#47106B]/40'
+                  }`}
+                >
+                  ◀ Back
+                </button>
+                <button
+                  onClick={digDeeper}
+                  disabled={!canDigDeeper || isLoadingMore}
+                  className={`flex-[1.4] py-3 rounded-[4px] text-[11px] font-sans font-black uppercase tracking-widest text-white transition-opacity ${
+                    canDigDeeper && !isLoadingMore
+                      ? 'bg-gradient-to-r from-[#47106B] to-[#7424A9] active:opacity-80'
+                      : 'bg-[#1a1a2e] text-[#5b5b6e] border border-[#47106B]/50 cursor-default'
+                  }`}
+                >
+                  {isLoadingMore ? 'Digging…' : canDigDeeper ? 'Dig deeper ▶' : 'That\u2019s the lot'}
+                </button>
+              </div>
+              <p className="text-center text-[9.5px] font-sans text-[#A8A8B8] pt-2 tracking-wide">
+                Page {safePage + 1} of {pageCount}
+                {typeof totalFound === 'number' && totalFound > lastShown
+                  ? ` · ${totalFound - lastShown} more matches below this one`
+                  : ''}
+              </p>
+            </div>
+          )}
 
           {/* Empty filtered results indicator */}
           {sortedTracks.length === 0 && tracks.length > 0 && (
