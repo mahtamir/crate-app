@@ -10,57 +10,91 @@
 #   - Spelling doesn't have to be perfect, but it has to be close. A name too far off is rejected
 #     rather than guessed at, so a typo can't seed the wrong artist.
 #   - An artist grown in the last 7 days is skipped, so nothing is wasted by running it often.
-#   - Order matters: it works down from the top. Put what you want most first.
+#   - ORDER IS PRIORITY. It works down from the top, five a night. Nothing here is rejected -
+#     what sits lower simply waits its turn.
 #
-# Pick artists you would NOT normally search for. The pool is already deep in what you search.
+# Every name below was checked: it exists on Deezer, has related artists to grow from, and its
+# real measured tempo is noted. The order puts tempo variety first, because 68% of the pool sits
+# inside 115-135 BPM and more of that band changes nothing.
 #
-# ---------------------------------------------------------------------------------------------
-# ACTIVE - checked, exists on Deezer, has related artists to grow from
-# ---------------------------------------------------------------------------------------------
+# =============================================================================================
+# FIRST - these widen the tempo range, which is the pool's actual problem
+# =============================================================================================
 
-# --- drum and bass (the only name here outside 4/4 - we need far more of this) ---
+# ~174 BPM, drum and bass. The single most valuable name given so far.
 Dimension
 
-# --- techno / tech house / minimal ---
+# 140 BPM trance - above the band entirely
+David Forbes
+
+# 130-135 trance, 71k following, so it pulls the big trance names in with it
+Andrew Rayel
+
+# 89-100 BPM - below the band, which the pool has almost nothing of
+Jayc
+Sugar Hill
+
+# Measured across a huge spread on their own: 100-170 and 110-146
+VIOT
+Huxley
+
+# 95-126, straddles the bottom edge
+Karl8
+
+# =============================================================================================
+# THEN - good artists, but 115-135 BPM, the band already full. Queued behind the wideners.
+# =============================================================================================
 Josh Baker
 Jewel Kid
-LOTTEN
-Jeff Sorkowitz
-
-# --- melodic / deep house ---
+Low Steppa
+Dale Howard
+Dilby
+Carl Bee
+Angel Heredia
+Shaf Huse
+HotLap
+Ruze
+After midnight
+Braydon Terzo
+Crystal Clear
 Budakid
 Shadu
 Andor Gabriel
-
-# --- afro house ---
 Bun Xapa
+LOTTEN
+Jeff Sorkowitz
+hngT
 
-# ---------------------------------------------------------------------------------------------
-# WAIT LIST - not being grown. Say the word and I move one up into ACTIVE.
-# ---------------------------------------------------------------------------------------------
+# =============================================================================================
+# WAIT LIST - not being grown. Say the word and I move one up.
+# =============================================================================================
 #
-# Needs a decision from you - these resolve fine, but not to the scene you're building:
-#   Gifta        7,268 fans, but Deezer files them as Reggae / Dancehall / Ragga, not electronic.
-#                Seeding them pulls in ten dancehall artists. Did you mean a different Gifta?
-#   Supernova   11,177 fans, filed as Alternative / Indie Pop / Games. Probably not the house duo
-#                you meant. Risky to seed as-is.
-#   Subsonic     2,538 fans, filed only as "Dance" - too vague to tell which Subsonic this is.
+# Resolve fine, but Deezer files them outside electronic music - seeding one pulls ten artists
+# from that scene into the pool:
+#   Creatures    392 fans, 160 BPM, filed as Metal / Dance. The tempo is perfect, the genre may
+#                not be. Did you mean a drum and bass Creatures?
+#   Deco         353 fans, 149-190 BPM, filed as Pop / Indie Pop / Folk. Not electronic.
+#   Supernova    11,177 fans, Alternative / Indie Pop / Games. Probably not the house duo.
 #
 # Exist on Deezer, but Deezer lists NO related artists, so there is nothing to grow from.
-# Keeping them here so they're never searched twice:
+# Kept here so they are never looked up twice:
+#   Octavate     28 fans, 172-174 BPM - exactly the tempo we need, and no way in. Frustrating.
+#   AYVA         10 fans, filed as Rock
 #   Hamel        121 fans, Electro
 #   Exult        15 fans
 #   Kayiri       7 fans   (from "KAYIR")
 #   Killey       3 fans
 #
 # Not usable at all:
-#   Ammil        on Deezer (3 fans) but not in the audio-features database, so no tracks can be read
-#   amml         not on Deezer - this was your guess at Ammil's spelling, and Ammil is the real one
+#   Ammil        on Deezer (3 fans) but not in the audio-features database, so no tracks readable
+#   amml         not on Deezer - your guess at Ammil's spelling; Ammil is the real one
 #
-# ---------------------------------------------------------------------------------------------
-# MISSING - scenes with nothing in them yet. This is where the next names should come from.
-# ---------------------------------------------------------------------------------------------
-# breaks / electro (real electro, not Deezer's catch-all tag)
-# ambient / downtempo
-# jungle / halftime
-# anything under 110 or over 150 BPM
+# Removed at your request: Gifta, Subsonic
+#
+# =============================================================================================
+# STILL MISSING - where the next names should come from
+# =============================================================================================
+# More drum and bass. Dimension is still the only one, and one artist can't carry a scene.
+# Jungle / halftime.
+# Breaks and real electro (the 130-140 electro-funk kind, not Deezer's catch-all "Electro" tag).
+# Ambient / downtempo - anything under 90.
