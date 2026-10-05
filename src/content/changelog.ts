@@ -15,6 +15,38 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-10-05-dig-deeper',
+    date: '2026-10-05',
+    icon: 'ChevronsDown',
+    tag: 'Added',
+    title: 'Dig past the first 16',
+    body: 'Your search was finding hundreds of matches and showing you sixteen of them \u{1F605} There\u2019s a DIG DEEPER button under the list now. Back sits next to it, so nothing you scrolled past is gone.',
+  },
+  {
+    id: '2026-10-05-bigger-pool',
+    date: '2026-10-05',
+    icon: 'Library',
+    tag: 'Improved',
+    title: 'A lot more tracks to dig through',
+    body: 'Thousands of tracks were sitting in Crate with no audio, and matching skips anything it can\u2019t play \u{1F513} They\u2019re unlocked now, and more get added every night. Searches you\u2019ve done before will look different.',
+  },
+  {
+    id: '2026-10-05-silent-switch',
+    date: '2026-10-05',
+    icon: 'VolumeX',
+    tag: 'Fixed',
+    title: 'Phone on silent, no sound',
+    body: 'Crate was playing through the channel your silent switch mutes, so a muted phone got a moving progress bar and nothing else \u{1F507} Leave the switch on, it plays now.',
+  },
+  {
+    id: '2026-10-05-spotify-audio',
+    date: '2026-10-05',
+    icon: 'Headphones',
+    tag: 'Fixed',
+    title: 'Spotify was keeping the sound',
+    body: 'Stop Spotify, open Crate, tap play, silence. Crate was asking your phone for the sound politely and Spotify just kept it \u{1F3A7} It takes it properly now, and hands it straight back when you stop.',
+  },
+  {
     id: '2026-10-01-drop-first',
     date: '2026-10-01',
     icon: 'Zap',
