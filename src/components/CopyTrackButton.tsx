@@ -50,10 +50,17 @@ interface CopyTrackButtonProps {
   title: string;
   /** Logged with the copy_link event, so the dashboard can show which tracks get copied. */
   trackId?: string;
+  /**
+   * The search this track came up as a match for. Logged alongside the copy, because a copy is the
+   * strongest signal a tester ever gives - they are taking the track away - and without the seed it
+   * only says "this track was taken", never "this was a good match FOR that". With it, every copy
+   * becomes a labelled example the scoring can be measured against.
+   */
+  query?: string;
   variant?: CopyVariant;
 }
 
-export const CopyTrackButton: React.FC<CopyTrackButtonProps> = ({ artist, title, trackId, variant = 'card' }) => {
+export const CopyTrackButton: React.FC<CopyTrackButtonProps> = ({ artist, title, trackId, query, variant = 'card' }) => {
   // 'failed' matters as much as 'copied': the first version only reacted on success, so a browser
   // that refused the copy left the button looking dead and told nobody.
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
@@ -71,7 +78,13 @@ export const CopyTrackButton: React.FC<CopyTrackButtonProps> = ({ artist, title,
     e.preventDefault();
     // Called synchronously, inside the tap: iOS refuses a clipboard write that lost its gesture.
     void copyToClipboard(`${artist} - ${title}`).then((ok) => {
-      if (ok) logTrackEvent('copy_link', trackId);
+      // Capped field by field rather than slicing the JSON, so a long title can never cut it
+      // mid-string. The server caps the whole thing at 300 characters.
+      if (ok) {
+        logTrackEvent('copy_link', JSON.stringify({
+          id: trackId, q: (query ?? '').slice(0, 60), artist: artist.slice(0, 50), title: title.slice(0, 60),
+        }));
+      }
       setState(ok ? 'copied' : 'failed');
       if (timer.current !== null) window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => setState('idle'), COPIED_MS);

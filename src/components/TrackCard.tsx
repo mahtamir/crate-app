@@ -222,7 +222,7 @@ export const TrackCard: React.FC<TrackCardProps> = ({
       >
         {/* Copy + Save */}
         <div className="flex items-center gap-1.5">
-          <CopyTrackButton artist={artist.name} title={track.title} trackId={track.id} variant="card" />
+          <CopyTrackButton artist={artist.name} title={track.title} trackId={track.id} query={searchQuery} variant="card" />
           {/* Straight to Spotify from the list, next to COPY: the two ways to leave with the track.
               Desktop only. On a phone this row is already full, and a fourth button pushed the last
               section button off the screen edge - the phone keeps Spotify where it was, in the track's
@@ -235,7 +235,7 @@ export const TrackCard: React.FC<TrackCardProps> = ({
               rel="noopener noreferrer"
               onClick={(e) => {
                 e.stopPropagation();
-                logTrackEvent('spotify_exit', JSON.stringify({ artist: track.artist.slice(0, 60), title: track.title.slice(0, 80) }));
+                logTrackEvent('spotify_exit', JSON.stringify({ q: searchQuery.slice(0, 60), artist: track.artist.slice(0, 50), title: track.title.slice(0, 60) }));
               }}
               title="Open on Spotify"
               aria-label={`Open ${track.title} on Spotify`}

@@ -282,7 +282,7 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
             <p className="text-[13px] text-[#A8A8B8] font-medium truncate font-sans">
               {artist.name}
             </p>
-            <CopyTrackButton artist={artist.name} title={track.title} trackId={track.id} variant="icon" />
+            <CopyTrackButton artist={artist.name} title={track.title} trackId={track.id} query={searchQuery} variant="icon" />
           </div>
           {(track.label || track.catalog_number) && (
             <p className="text-[11px] text-[#A8A8B8]/70 truncate mt-0.5 font-sans uppercase tracking-wider">
