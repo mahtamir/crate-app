@@ -70,11 +70,39 @@ const plays = n(`SELECT COUNT(*) n FROM usage_events WHERE event_type='play' AND
 const saves = n(`SELECT COUNT(*) n FROM usage_events WHERE event_type='save' AND created_at >= ? AND ${COHORT}`, since);
 const copies = n(`SELECT COUNT(*) n FROM usage_events WHERE event_type='copy_link' AND created_at >= ? AND ${COHORT}`, since);
 const per = (x) => (searched ? (x / searched).toFixed(1) : "-");
-row("searches each", per(searches), `${searches} in all`);
+row("searches each", per(searches), `${searches} in all - an AVERAGE, see the list below`);
 row("plays each", per(plays), `${plays} in all`);
 row("saves each", per(saves), `${saves} in all`);
 row("copies each", per(copies), `${copies} in all`);
 console.log(`  ${"saves per search".padEnd(26)} ${(searches ? saves / searches : 0).toFixed(2).padStart(6)}  <- did the search earn anything`);
+
+// An average over a skew is a lie: 21 people "averaging 42 searches each" was a handful of testers
+// doing hundreds while most did two or three. The per-person list is what the averages above hide,
+// and it is the difference between "everyone digs" and "two people dig, nineteen looked once".
+console.log("\nWHO IS ACTUALLY DIGGING  (busiest first)");
+const people = db
+  .prepare(
+    `SELECT u.device_id,
+            COALESCE(d.name, '?') AS name,
+            COUNT(DISTINCT substr(u.created_at,1,10)) AS days,
+            SUM(u.event_type='search')    AS searches,
+            SUM(u.event_type='play')      AS plays,
+            SUM(u.event_type='save')      AS saves,
+            SUM(u.event_type='copy_link') AS copies
+     FROM usage_events u JOIN devices d ON d.device_id = u.device_id
+     WHERE u.created_at >= ?
+     GROUP BY u.device_id ORDER BY searches DESC, plays DESC LIMIT 12`
+  )
+  .all(since);
+console.log(`  ${"who".padEnd(16)} ${"days".padStart(5)} ${"search".padStart(7)} ${"play".padStart(6)} ${"save".padStart(5)} ${"copy".padStart(5)}`);
+for (const p of people) {
+  console.log(
+    `  ${String(p.name).slice(0, 16).padEnd(16)} ${String(p.days).padStart(5)} ${String(p.searches).padStart(7)} ` +
+      `${String(p.plays).padStart(6)} ${String(p.saves).padStart(5)} ${String(p.copies).padStart(5)}`
+  );
+}
+const quiet = devices - people.length;
+if (quiet > 0) console.log(`  ${`+ ${quiet} more who did nothing`.padEnd(16)}`);
 
 console.log("\nWHEN  (most recent first)");
 const byDay = db
