@@ -88,6 +88,9 @@ const OFF_TEMPO_PENALTY = 0.55;
 
 export interface ScoredMatch {
   track: AnalyzedTrack;
+  /** Each dimension's 0-1 similarity, so a diagnostic can see which ones actually separate matches
+   *  and which return the same number for every candidate. Nothing in the app reads this. */
+  parts?: { name: string; weight: number; similarity: number }[];
   score: number;             // 0-10: sonic closeness over the dimensions both tracks have
   confidence: number;        // 0-10: how much measured data backs that score
   bpmDelta: number;
@@ -189,6 +192,7 @@ export function scoreCandidate(seed: AnalyzedTrack, cand: AnalyzedTrack, priorit
 
   return {
     track: cand,
+    parts,
     score: Math.min(10, Math.round((similarity + scene.bonus) * 100) / 10),
     confidence: confidenceScore(totalWeight, [seed.source, cand.source]),
     bpmDelta,

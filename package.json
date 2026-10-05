@@ -18,6 +18,7 @@
     "schedule": "node scripts/schedule.cjs",
     "depth": "tsx scripts/depth.ts",
     "bands": "tsx scripts/bands.ts",
+    "why": "tsx scripts/why.ts",
     "lint": "tsc --noEmit"
   },
   "dependencies": {
