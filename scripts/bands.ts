@@ -16,7 +16,7 @@ import { findMatches } from "../engine/match";
 
 const SAMPLES = Number(process.argv[2] || 15);
 const PAGE = 16; // what one page of results holds - a seed below this cannot even fill the screen
-const STRONG = 7; // the score at and above which a match is worth a DJ's attention
+const DEPTH = 300; // how deep to rank before reading the curve off it
 
 const BANDS: [string, number, number][] = [
   ["under 100", 0, 100],
@@ -25,6 +25,14 @@ const BANDS: [string, number, number][] = [
   ["135-150", 136, 151],
   ["over 150", 151, 400],
 ];
+
+/** Median kept to one decimal, for scores rather than counts. */
+const median1 = (xs: number[]) => {
+  if (xs.length === 0) return 0;
+  const s = [...xs].sort((a, b) => a - b);
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+};
 
 const median = (xs: number[]) => {
   if (xs.length === 0) return 0;
@@ -35,7 +43,8 @@ const median = (xs: number[]) => {
 
 console.log(`\nDigging each tempo band, ${SAMPLES} real seeds per band\n`);
 console.log(
-  `  ${"band".padEnd(11)} ${"tracks".padStart(7)} ${"matches".padStart(8)} ${"7+".padStart(6)} ${"best".padStart(6)}  ${"can't fill a page"}`
+  `  ${"band".padEnd(11)} ${"tracks".padStart(7)} ${"matches".padStart(8)} ${"thin".padStart(5)}` +
+    `  ${"#1".padStart(5)} ${"#16".padStart(5)} ${"#100".padStart(5)} ${"last".padStart(5)} ${"spread".padStart(7)}`
 );
 
 for (const [label, lo, hi] of BANDS) {
@@ -49,27 +58,40 @@ for (const [label, lo, hi] of BANDS) {
   }
 
   const counts: number[] = [];
-  const strong: number[] = [];
-  const tops: number[] = [];
+  // The score at a few fixed depths, not just the best one. If rank 1 and rank 300 score the same,
+  // the number on the card is decoration: it cannot tell a tester which match to try first.
+  const at1: number[] = [];
+  const at16: number[] = [];
+  const at100: number[] = [];
+  const atLast: number[] = [];
   let thin = 0;
 
   for (const seed of seeds) {
-    const all = findMatches(seed, "score", "balanced", 300);
+    const all = findMatches(seed, "score", "balanced", DEPTH);
     counts.push(all.length);
-    strong.push(all.filter((m) => m.score >= STRONG).length);
-    tops.push(all.length ? all[0].score : 0);
+    if (all.length) {
+      at1.push(all[0].score);
+      at16.push(all[Math.min(PAGE - 1, all.length - 1)].score);
+      at100.push(all[Math.min(99, all.length - 1)].score);
+      atLast.push(all[all.length - 1].score);
+    }
     if (all.length < PAGE) thin++;
   }
 
   const thinPct = ((100 * thin) / seeds.length).toFixed(0);
+  const spread = median1(at1) - median1(atLast);
   console.log(
-    `  ${label.padEnd(11)} ${String(total).padStart(7)} ${String(median(counts)).padStart(8)} ` +
-      `${String(median(strong)).padStart(6)} ${median(tops).toFixed(1).padStart(6)}  ${thinPct}%`
+    `  ${label.padEnd(11)} ${String(total).padStart(7)} ${String(median(counts)).padStart(8)} ${(thinPct + "%").padStart(5)}` +
+      `  ${median1(at1).toFixed(1).padStart(5)} ${median1(at16).toFixed(1).padStart(5)} ${median1(at100).toFixed(1).padStart(5)} ` +
+      `${median1(atLast).toFixed(1).padStart(5)} ${spread.toFixed(1).padStart(7)}`
   );
 }
 
 console.log(`
-  matches / 7+ / best are MEDIANS across the sampled seeds, not totals.
-  "can't fill a page" is the share of seeds returning fewer than ${PAGE} matches - a tester
-  searching one of those sees a short, thin list, however many tracks the band holds.
+  All MEDIANS across the sampled seeds. "thin" is the share returning under ${PAGE} matches.
+  #1 / #16 / #100 / last are the score at that rank, and "spread" is #1 minus last.
+
+  Spread is the one to watch. A small spread means the top match and the three-hundredth
+  score nearly the same - so the number on the card cannot tell a tester which to try first,
+  and ordering the list by it is close to ordering it at random.
 `);
