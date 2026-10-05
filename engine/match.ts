@@ -86,11 +86,40 @@ function tempoMatch(seedBpm: number, candBpm: number): { delta: number; relation
 // A half-time match asks more of the DJ than a straight beatmatch, so it scores below one.
 const OFF_TEMPO_PENALTY = 0.55;
 
+/**
+ * Where the score's 0-10 actually lives.
+ *
+ * Measured on the live pool: the best match for a seed averages 0.90 similarity and the three
+ * hundredth still averages 0.79, because every dimension scores high for almost any pair - the
+ * tempo gate has already thrown out everything that cannot be mixed, so what reaches scoring is
+ * similar by construction. Printed straight as similarity x 10 that is a card reading 9.0 above
+ * one reading 7.9, and across the sixteen a tester can see, half a point in total. The number
+ * cannot say which to try first, which is the only thing it is there for.
+ *
+ * So the real working range is stretched over the full 0-10 instead. At or below FLOOR is a 0, at
+ * or above CEIL is a 10, and everything between spreads out in proportion. This is a monotonic
+ * mapping: the list order cannot change, only how far apart the numbers look.
+ *
+ * FLOOR sits well under the medians on purpose. Set to the median tail similarity, a single seed
+ * whose deeper matches fall further than most had everything past rank eighty reading 0.0 - and a
+ * zero on a track that "dig deeper" will happily serve is a worse lie than the inflated number it
+ * replaced. Low enough that the weakest match still reads as a small number, not as nothing.
+ */
+const SCORE_FLOOR = 0.45;
+const SCORE_CEIL = 0.95;
+
+function spreadScore(similarity: number): number {
+  const t = (similarity - SCORE_FLOOR) / (SCORE_CEIL - SCORE_FLOOR);
+  return Math.round(Math.min(1, Math.max(0, t)) * 100) / 10;
+}
+
 export interface ScoredMatch {
   track: AnalyzedTrack;
   /** Each dimension's 0-1 similarity, so a diagnostic can see which ones actually separate matches
    *  and which return the same number for every candidate. Nothing in the app reads this. */
   parts?: { name: string; weight: number; similarity: number }[];
+  /** The score before the range was stretched, kept so the two can be compared side by side. */
+  rawScore?: number;
   score: number;             // 0-10: sonic closeness over the dimensions both tracks have
   confidence: number;        // 0-10: how much measured data backs that score
   bpmDelta: number;
@@ -190,10 +219,12 @@ export function scoreCandidate(seed: AnalyzedTrack, cand: AnalyzedTrack, priorit
 
   if (relation !== "same") compared.push(`${relation}-time`);
 
+  const combined = similarity + scene.bonus;
   return {
     track: cand,
     parts,
-    score: Math.min(10, Math.round((similarity + scene.bonus) * 100) / 10),
+    rawScore: Math.min(10, Math.round(combined * 100) / 10),
+    score: spreadScore(combined),
     confidence: confidenceScore(totalWeight, [seed.source, cand.source]),
     bpmDelta,
     tempoRelation: relation,
