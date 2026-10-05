@@ -100,12 +100,16 @@ const OFF_TEMPO_PENALTY = 0.55;
  * or above CEIL is a 10, and everything between spreads out in proportion. This is a monotonic
  * mapping: the list order cannot change, only how far apart the numbers look.
  *
- * FLOOR sits well under the medians on purpose. Set to the median tail similarity, a single seed
+ * 0.65 / 0.99 is what `npm run calibrate` printed on the live pool across 42 seeds: the weakest
+ * typical tail (5th percentile of the 300th match) is 0.68 and the best top matches reach 0.98.
+ * An earlier 0.45 / 0.95, set from the dev copy, clipped - seven matches read 10.0.
+ *
+ * FLOOR sits under the medians on purpose. Set to the median tail similarity, a single seed
  * whose deeper matches fall further than most had everything past rank eighty reading 0.0 - and a
  * zero on a track that "dig deeper" will happily serve is a worse lie than the inflated number it
  * replaced. Low enough that the weakest match still reads as a small number, not as nothing.
  */
-const SCORE_FLOOR = 0.60;
+const SCORE_FLOOR = 0.65;
 const SCORE_CEIL = 0.99;
 
 function spreadScore(similarity: number): number {
