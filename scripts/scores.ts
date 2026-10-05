@@ -19,7 +19,25 @@ if (!seed) {
 }
 
 const matches = findMatches(seed, "score", "balanced", 300);
-console.log(`\nSEED  ${seed.artist} - ${seed.title}  (${Math.round(seed.bpm)} BPM)\n`);
+console.log(`\nSEED  ${seed.artist} - ${seed.title}  (${Math.round(seed.bpm)} BPM)`);
+
+// What was actually measured for this seed. A dimension the seed lacks cannot be scored for ANY
+// candidate, so it caps the whole list - a seed with no key tops out near 8 however good the matches
+// are. A fixed score range then reads that seed's best match as poor, which is a property of the
+// seed's data and not of the match. This line is how to tell the two apart.
+const has = (v: unknown) => v !== null && v !== undefined;
+const measured = {
+  key: has(seed.pitch) && has(seed.mode),
+  energy: has(seed.energy),
+  danceability: has(seed.danceability),
+  instrumentalness: has(seed.instrumentalness),
+  valence: has(seed.valence),
+};
+console.log(
+  `  measured: ${Object.entries(measured).map(([k, v]) => `${k} ${v ? "yes" : "NO"}`).join(" | ")}   (source: ${seed.source})`
+);
+if (matches[0]) console.log(`  top match compared on: ${matches[0].compared.join(", ")}`);
+console.log("");
 console.log(`  ${"#".padStart(3)}  ${"before".padStart(6)}  ${"after".padStart(6)}   track`);
 
 const show = (i: number) => {
