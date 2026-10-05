@@ -24,6 +24,16 @@ console.log(`  bpm ${Math.round(seed.bpm)}   energy ${f(seed.energy)}   dance ${
 const rel = db.relatedCoverage();
 const seedRelated = seed.deezerArtistId !== null ? db.relatedArtistIds(seed.deezerArtistId).size : 0;
 console.log(`  related artists known for this seed's artist: ${seedRelated}   (library covered: ${rel.asked} of ${rel.artists} artists asked)`);
+// Why the lift did or did not fire: where this artist's related artists are in the library
+if (seed.deezerArtistId !== null) {
+  const ids = [...db.relatedArtistIds(seed.deezerArtistId)];
+  const where = db.relatedPresence(ids, seed.bpm);
+  const withTempo = where.present.filter((p) => p.nearTempo > 0);
+  console.log(`  of those ${ids.length}: ${where.notInLibrary} have no tracks in the library at all, ${where.present.length - withTempo.length} have tracks but none playable near ${Math.round(seed.bpm)} BPM, ${withTempo.length} have some that could match`);
+  for (const p of where.present.slice(0, 8)) {
+    console.log(`      ${p.artist.slice(0, 30).padEnd(30)} ${String(p.tracks).padStart(4)} tracks  ${String(p.playable).padStart(4)} playable  ${String(p.nearTempo).padStart(3)} near tempo`);
+  }
+}
 console.log(`  of the top 30, lifted by "related artist": ${matches.slice(0, 30).filter((m) => m.compared.includes("related artist")).length}`);
 // The same search with the lift switched off, to show what it actually changes
 process.env.CRATE_NO_RELATED = "1";

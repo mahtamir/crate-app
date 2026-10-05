@@ -416,6 +416,31 @@ export function relatedArtistIds(artistId: number): Set<number> {
   return new Set(rows.map((r) => r.id));
 }
 
+/**
+ * Where a seed's related artists actually are in the library: for each one that has any tracks, how
+ * many, how many play, and how many sit near the seed's tempo. The lift can only act on a track that
+ * is in the candidate list, so a related artist with nothing playable at that tempo is invisible to it.
+ */
+export function relatedPresence(
+  artistIds: number[],
+  bpm: number,
+): { present: { artist: string; tracks: number; playable: number; nearTempo: number }[]; notInLibrary: number } {
+  if (artistIds.length === 0) return { present: [], notInLibrary: 0 };
+  const marks = artistIds.map(() => "?").join(",");
+  const lo = bpm * 0.93, hi = bpm * 1.07;
+  const rows = db.prepare(
+    `SELECT deezer_artist_id AS id, MIN(artist) AS artist, COUNT(*) AS tracks,
+            SUM(CASE WHEN preview_url IS NOT NULL AND preview_url != '' THEN 1 ELSE 0 END) AS playable,
+            SUM(CASE WHEN preview_url IS NOT NULL AND preview_url != '' AND bpm BETWEEN ? AND ? THEN 1 ELSE 0 END) AS nearTempo
+     FROM tracks WHERE deezer_artist_id IN (${marks})
+     GROUP BY deezer_artist_id ORDER BY nearTempo DESC, playable DESC`
+  ).all(lo, hi, ...artistIds) as { id: number; artist: string; tracks: number; playable: number; nearTempo: number }[];
+  return {
+    present: rows.map((r) => ({ artist: r.artist, tracks: r.tracks, playable: r.playable, nearTempo: r.nearTempo })),
+    notInLibrary: artistIds.length - rows.length,
+  };
+}
+
 /** How much of the library the related-artist signal can speak for. */
 export function relatedCoverage(): { artists: number; asked: number; withRelations: number } {
   const one = (sql: string) => (db.prepare(sql).get() as { n: number }).n;
