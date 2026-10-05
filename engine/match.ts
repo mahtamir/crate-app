@@ -83,6 +83,22 @@ function tempoMatch(seedBpm: number, candBpm: number): { delta: number; relation
   return best === halved ? { delta: halved, relation: "half" } : { delta: doubled, relation: "double" };
 }
 
+/**
+ * What stands in for the key when the seed has none.
+ *
+ * A seed analysed from a 30s preview has no key, and the key was the dimension that best told a good
+ * match from a bad one: the other four (energy, danceability, instrumentalness, valence) score almost
+ * every mellow track at a given tempo 0.85 or higher, so without it a jazz ballad and a downtempo
+ * electronic track looked equally close. Acousticness and loudness are stored for every track and
+ * were never used - and they are exactly what separates those two.
+ *
+ * They take over the key's share of the weight rather than adding to it, so a keyless seed is scored
+ * out of the same total as any other, and a seed WITH a key is scored exactly as before.
+ */
+const STAND_IN_SPLIT = { acousticness: 0.6, loudness: 0.4 };
+/** Decibels apart at which two tracks count as having nothing in common on loudness. */
+const LOUDNESS_RANGE_DB = 10;
+
 // A half-time match asks more of the DJ than a straight beatmatch, so it scores below one.
 const OFF_TEMPO_PENALTY = 0.55;
 
@@ -195,6 +211,17 @@ export function scoreCandidate(seed: AnalyzedTrack, cand: AnalyzedTrack, priorit
   const seedKey = toCamelot(seed.pitch, seed.mode);
   const candKey = toCamelot(cand.pitch, cand.mode);
   if (seedKey && candKey) parts.push({ name: "key", weight: w.key, similarity: camelotCompatibility(seedKey, candKey) });
+  // Only when the seed has no key. A candidate missing one of these just loses its points, as a
+  // candidate missing any other dimension the seed has would.
+  const standIn = !seedKey;
+  if (standIn && seed.acousticness !== null && cand.acousticness !== null)
+    parts.push({ name: "acousticness", weight: w.key * STAND_IN_SPLIT.acousticness, similarity: 1 - Math.abs(seed.acousticness - cand.acousticness) });
+  if (standIn && seed.loudness !== null && cand.loudness !== null)
+    parts.push({
+      name: "loudness",
+      weight: w.key * STAND_IN_SPLIT.loudness,
+      similarity: 1 - Math.min(1, Math.abs(seed.loudness - cand.loudness) / LOUDNESS_RANGE_DB),
+    });
   if (seed.energy !== null && cand.energy !== null)
     parts.push({ name: "energy", weight: w.energy, similarity: 1 - Math.abs(seed.energy - cand.energy) });
   if (seed.danceability !== null && cand.danceability !== null)
@@ -235,6 +262,8 @@ export function scoreCandidate(seed: AnalyzedTrack, cand: AnalyzedTrack, priorit
   const seedWeight =
     w.bpm +
     (seedKey ? w.key : 0) +
+    (standIn && seed.acousticness !== null ? w.key * STAND_IN_SPLIT.acousticness : 0) +
+    (standIn && seed.loudness !== null ? w.key * STAND_IN_SPLIT.loudness : 0) +
     (seed.energy !== null ? w.energy : 0) +
     (seed.danceability !== null ? w.danceability : 0) +
     (seed.instrumentalness !== null ? w.instrumentalness : 0) +
