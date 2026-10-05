@@ -15,6 +15,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-10-05-desktop',
+    date: '2026-10-05',
+    icon: 'Laptop',
+    tag: 'Added',
+    title: 'Crate on your laptop',
+    body: 'Same link, it just fits a big screen now \u{1F4BB} Cards get room to breathe, and Spotify sits right next to COPY.',
+  },
+  {
     id: '2026-10-05-dig-deeper',
     date: '2026-10-05',
     icon: 'ChevronsDown',
