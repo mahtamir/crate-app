@@ -224,8 +224,10 @@ export const TrackCard: React.FC<TrackCardProps> = ({
         <div className="flex items-center gap-1.5">
           <CopyTrackButton artist={artist.name} title={track.title} trackId={track.id} variant="card" />
           {/* Straight to Spotify from the list, next to COPY: the two ways to leave with the track.
-              The server always sends a usable link - the recording when it knows it, a search for the
-              artist and title when it doesn't - so this is never a dead end. */}
+              Desktop only. On a phone this row is already full, and a fourth button pushed the last
+              section button off the screen edge - the phone keeps Spotify where it was, in the track's
+              own screen. The server always sends a usable link (the recording when it knows it, an
+              artist-and-title search when it doesn't), so it is never a dead end. */}
           {track.spotify_url && (
             <a
               href={track.spotify_url}
@@ -237,7 +239,7 @@ export const TrackCard: React.FC<TrackCardProps> = ({
               }}
               title="Open on Spotify"
               aria-label={`Open ${track.title} on Spotify`}
-              className="min-h-[28px] px-2 flex items-center rounded-[4px] border-[1.5px] border-[#47106B]/60 text-[#A8A8B8] hover:text-white hover:border-[#47106B] transition-colors"
+              className="min-h-[28px] px-2 hidden md:flex items-center rounded-[4px] border-[1.5px] border-[#47106B]/60 text-[#A8A8B8] hover:text-white hover:border-[#47106B] transition-colors"
             >
               <ExternalLink className="w-3.5 h-3.5 stroke-[1.75]" />
             </a>
