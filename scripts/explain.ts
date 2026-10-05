@@ -21,8 +21,22 @@ const matches = findMatches(seed, "score", "balanced", 300);
 
 console.log(`\nSEED  ${seed.artist} - ${seed.title}`);
 console.log(`  bpm ${Math.round(seed.bpm)}   energy ${f(seed.energy)}   dance ${f(seed.danceability)}   instr ${f(seed.instrumentalness)}   valence ${f(seed.valence)}   acou ${f(seed.acousticness)}   loud ${seed.loudness === null ? "  - " : seed.loudness.toFixed(1)}   key ${seed.pitch === null ? "NONE" : "yes"}   (source: ${seed.source})`);
+const rel = db.relatedCoverage();
+const seedRelated = seed.deezerArtistId !== null ? db.relatedArtistIds(seed.deezerArtistId).size : 0;
+console.log(`  related artists known for this seed's artist: ${seedRelated}   (library covered: ${rel.asked} of ${rel.artists} artists asked)`);
+console.log(`  of the top 30, lifted by "related artist": ${matches.slice(0, 30).filter((m) => m.compared.includes("related artist")).length}`);
+// The same search with the lift switched off, to show what it actually changes
+process.env.CRATE_NO_RELATED = "1";
+const without = findMatches(seed, "score", "balanced", 300);
+delete process.env.CRATE_NO_RELATED;
+const ids = (list: typeof matches, n: number) => list.slice(0, n).map((m) => m.track.id);
+const newOnPage1 = ids(matches, 16).filter((id) => !ids(without, 16).includes(id)).length;
+const newInTop50 = ids(matches, 50).filter((id) => !ids(without, 50).includes(id)).length;
+const liftedShare = matches.length ? Math.round((100 * matches.filter((m) => m.compared.includes("related artist")).length) / matches.length) : 0;
+console.log(`  share of all ${matches.length} matches that got the lift: ${liftedShare}%   (a lift handed to most of the list separates nothing)`);
+console.log(`  with the lift vs without:  ${newOnPage1} of the first 16 are different tracks,  ${newInTop50} of the first 50`);
 console.log(`\nHOW EACH DIMENSION AGREED (1.00 = identical, 0 = opposite)\n`);
-console.log(`  ${"#".padStart(2)} ${"bpm".padStart(5)} ${"key".padStart(5)} ${"acou".padStart(5)} ${"loud".padStart(5)} ${"enrg".padStart(5)} ${"danc".padStart(5)} ${"inst".padStart(5)} ${"val".padStart(5)}   ${"score".padStart(5)}  track`);
+console.log(`  ${"#".padStart(2)} ${"bpm".padStart(5)} ${"key".padStart(5)} ${"acou".padStart(5)} ${"loud".padStart(5)} ${"enrg".padStart(5)} ${"danc".padStart(5)} ${"inst".padStart(5)} ${"val".padStart(5)}   ${"score".padStart(5)}  rel  track`);
 for (let i = 0; i < Math.min(12, matches.length); i++) {
   const m = matches[i];
   const sim = (n: string) => {
@@ -30,7 +44,7 @@ for (let i = 0; i < Math.min(12, matches.length); i++) {
     return p ? p.similarity.toFixed(2) : "  - ";
   };
   console.log(
-    `  ${String(i + 1).padStart(2)} ${sim("bpm").padStart(5)} ${sim("key").padStart(5)} ${sim("acousticness").padStart(5)} ${sim("loudness").padStart(5)} ${sim("energy").padStart(5)} ${sim("danceability").padStart(5)} ${sim("instrumentalness").padStart(5)} ${sim("valence").padStart(5)}   ${m.score.toFixed(1).padStart(5)}  ${m.track.artist} - ${m.track.title}`.slice(0, 118)
+    `  ${String(i + 1).padStart(2)} ${sim("bpm").padStart(5)} ${sim("key").padStart(5)} ${sim("acousticness").padStart(5)} ${sim("loudness").padStart(5)} ${sim("energy").padStart(5)} ${sim("danceability").padStart(5)} ${sim("instrumentalness").padStart(5)} ${sim("valence").padStart(5)}   ${m.score.toFixed(1).padStart(5)}  ${m.compared.includes("related artist") ? " yes" : "  - "}  ${m.track.artist} - ${m.track.title}`.slice(0, 124)
   );
 }
 

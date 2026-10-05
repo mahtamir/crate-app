@@ -46,6 +46,16 @@ row("has a genre", n("SELECT COUNT(*) n FROM tracks WHERE genres IS NOT NULL AND
 row("has a label", n("SELECT COUNT(*) n FROM tracks WHERE label IS NOT NULL AND label != ''"), pct(n("SELECT COUNT(*) n FROM tracks WHERE label IS NOT NULL AND label != ''")));
 row("has key", n("SELECT COUNT(*) n FROM tracks WHERE pitch IS NOT NULL AND mode IS NOT NULL"), pct(n("SELECT COUNT(*) n FROM tracks WHERE pitch IS NOT NULL AND mode IS NOT NULL")));
 
+console.log("\nRELATED ARTISTS  (Deezer's own 'listeners also play' links, used to lift matches)");
+try {
+  const artists = n("SELECT COUNT(DISTINCT deezer_artist_id) n FROM tracks WHERE deezer_artist_id IS NOT NULL AND preview_url IS NOT NULL AND preview_url != ''");
+  const asked = n("SELECT COUNT(*) n FROM artist_related_checked");
+  const linked = n("SELECT COUNT(*) n FROM artist_related_checked WHERE found > 0");
+  row("artists with playable", artists);
+  row("asked Deezer", asked, artists ? `${((100 * asked) / artists).toFixed(0)}% - the rest fill in overnight` : "");
+  row("have related artists", linked);
+} catch { row("related artists", "-", "not started yet"); }
+
 console.log("\nWHO USES IT");
 for (const t of ["devices", "invite_codes", "saved_tracks"]) {
   try { row(t, n(`SELECT COUNT(*) n FROM ${t}`)); } catch { row(t, "-", "table not present"); }

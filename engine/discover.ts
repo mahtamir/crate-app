@@ -272,6 +272,8 @@ async function growFromArtist(seedArtist: DeezerArtist): Promise<GrowthReport> {
   } catch (e) {
     report.errors.push(`Deezer related artists: ${(e as Error).message}`);
   }
+  // The link was fetched to grow the library and then dropped. Kept now, for ranking: it costs nothing.
+  if (related.length > 0) db.saveRelated(seedArtist.id, related.map((a) => a.id));
   const artists = [seedArtist, ...related];
   report.artistsScanned = artists.length;
 

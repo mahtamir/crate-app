@@ -13,6 +13,7 @@
     "clean": "rm -rf dist",
     "grow": "tsx scripts/grow.ts",
     "previews": "CRATE_GROW_MAX_SEEDS=0 tsx scripts/grow.ts",
+    "related": "CRATE_GROW_MAX_SEEDS=0 tsx scripts/grow.ts",
     "shape": "node scripts/shape.cjs",
     "engagement": "node scripts/engagement.cjs",
     "schedule": "node scripts/schedule.cjs",

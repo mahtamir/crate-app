@@ -360,6 +360,72 @@ export function artistExpandedAt(deezerArtistId: number): Date | null {
  * it, and how much of it sits in one narrow tempo band. Track count alone hides the real problem -
  * a thousand tracks from twenty-five artists is still one scene.
  */
+// Which artists Deezer calls related to which - "people who like X also like Y", built from what real
+// listeners play. The library is grown along these links but until now the link itself was thrown
+// away, so a track by an artist Deezer places right beside the seed's scored no better than one by a
+// stranger. Related is not symmetric (a small artist lists a big one, not always the reverse), so a
+// lookup reads both directions. artist_related_checked records who has been asked, including the ones
+// with no relations, so they are not asked again.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS artist_related (
+    artist_id  INTEGER NOT NULL,
+    related_id INTEGER NOT NULL,
+    PRIMARY KEY (artist_id, related_id)
+  );
+  CREATE INDEX IF NOT EXISTS idx_artist_related_rel ON artist_related(related_id);
+  CREATE TABLE IF NOT EXISTS artist_related_checked (
+    artist_id  INTEGER PRIMARY KEY,
+    checked_at TEXT NOT NULL,
+    found      INTEGER NOT NULL
+  );
+`);
+
+/** Stores an artist's related artists, replacing any earlier answer, and marks them as asked. */
+export function saveRelated(artistId: number, relatedIds: number[]): void {
+  const unique = [...new Set(relatedIds.filter((id) => Number.isInteger(id) && id > 0 && id !== artistId))];
+  db.exec("BEGIN");
+  try {
+    db.prepare("DELETE FROM artist_related WHERE artist_id = ?").run(artistId);
+    const ins = db.prepare("INSERT OR IGNORE INTO artist_related (artist_id, related_id) VALUES (?, ?)");
+    for (const id of unique) ins.run(artistId, id);
+    db.prepare("INSERT OR REPLACE INTO artist_related_checked (artist_id, checked_at, found) VALUES (?, ?, ?)")
+      .run(artistId, new Date().toISOString(), unique.length);
+    db.exec("COMMIT");
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
+}
+
+/** Artists with a playable track that nobody has asked Deezer about yet, busiest first. */
+export function relatedBacklog(limit: number): number[] {
+  return (db.prepare(
+    `SELECT deezer_artist_id AS id FROM tracks
+     WHERE deezer_artist_id IS NOT NULL AND preview_url IS NOT NULL AND preview_url != ''
+       AND deezer_artist_id NOT IN (SELECT artist_id FROM artist_related_checked)
+     GROUP BY deezer_artist_id ORDER BY COUNT(*) DESC LIMIT ?`
+  ).all(limit) as { id: number }[]).map((r) => r.id);
+}
+
+/** Every artist related to this one, in either direction. */
+export function relatedArtistIds(artistId: number): Set<number> {
+  const rows = db.prepare(
+    `SELECT related_id AS id FROM artist_related WHERE artist_id = ?
+     UNION SELECT artist_id AS id FROM artist_related WHERE related_id = ?`
+  ).all(artistId, artistId) as { id: number }[];
+  return new Set(rows.map((r) => r.id));
+}
+
+/** How much of the library the related-artist signal can speak for. */
+export function relatedCoverage(): { artists: number; asked: number; withRelations: number } {
+  const one = (sql: string) => (db.prepare(sql).get() as { n: number }).n;
+  return {
+    artists: one("SELECT COUNT(DISTINCT deezer_artist_id) AS n FROM tracks WHERE deezer_artist_id IS NOT NULL AND preview_url IS NOT NULL AND preview_url != ''"),
+    asked: one("SELECT COUNT(*) AS n FROM artist_related_checked"),
+    withRelations: one("SELECT COUNT(*) AS n FROM artist_related_checked WHERE found > 0"),
+  };
+}
+
 /** Tracks that can still be asked about: no clip, an ISRC to ask with, and never asked before. */
 export function previewBacklog(): number {
   return (db.prepare(

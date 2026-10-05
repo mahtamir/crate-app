@@ -49,6 +49,10 @@ const PAUSE_MS = Number(process.env.CRATE_GROW_PAUSE_MS || 3000);
  * backlog is tens of thousands of tracks, and a run that gives up early just leaves them locked.
  */
 const BACKFILL_ROUNDS = Number(process.env.CRATE_GROW_BACKFILL_ROUNDS || 500);
+/** Related-artist lookups: one small call each, taken in batches of ten until none are left. */
+const RELATED_ROUNDS = Number(process.env.CRATE_GROW_RELATED_ROUNDS || 400);
+const RELATED_PER_ARTIST = 25;
+const RELATED_PAUSE_MS = Number(process.env.CRATE_GROW_RELATED_PAUSE_MS || 250);
 /** Shorter than the pause between artists: a preview is one small call, and quota is the real brake. */
 const BACKFILL_PAUSE_MS = Number(process.env.CRATE_GROW_BACKFILL_PAUSE_MS || 1000);
 
@@ -187,6 +191,44 @@ async function main(): Promise<void> {
   if (attempted > 0) {
     log(`Previews: ${attached} tracks unlocked, ${unavailable} had no clip on Deezer, ${attempted} asked`);
     log(`Previews: ${db.previewBacklog()} still waiting - run it again, or leave it to cron`);
+  }
+
+  // Related artists: who Deezer says sits beside whom, so ranking can lift a track whose artist the
+  // seed's own listeners also play. One small call per artist, oldest question first, so it fills
+  // itself in over a night or two and then only has new artists to do. It stops the moment Deezer
+  // pushes back, like the previews above, and an artist that errors is left unasked to be retried.
+  const coverage0 = db.relatedCoverage();
+  if (coverage0.artists - coverage0.asked > 0) {
+    log(`Related artists: ${coverage0.artists - coverage0.asked} of ${coverage0.artists} artists not asked yet - starting`);
+  }
+  let relatedDone = 0;
+  let relatedFound = 0;
+  for (let round = 0; round < RELATED_ROUNDS; round++) {
+    if (deezer.isQuotaExhausted()) {
+      log(`Related artists: Deezer is rate-limiting, stopping here. ${relatedDone} asked this run.`);
+      break;
+    }
+    const batch = db.relatedBacklog(10);
+    if (batch.length === 0) break;
+    for (const id of batch) {
+      if (deezer.isQuotaExhausted()) break;
+      try {
+        const rel = await deezer.getRelatedArtists(id, RELATED_PER_ARTIST);
+        db.saveRelated(id, rel.map((a) => a.id));
+        relatedDone++;
+        if (rel.length > 0) relatedFound++;
+      } catch {
+        // Left unasked so the next run retries it.
+      }
+      await sleep(RELATED_PAUSE_MS);
+    }
+    if (relatedDone > 0 && relatedDone % 100 === 0) {
+      log(`  ... ${relatedDone} asked, ${relatedFound} had related artists`);
+    }
+  }
+  if (relatedDone > 0) {
+    const c = db.relatedCoverage();
+    log(`Related artists: ${relatedDone} asked this run, ${relatedFound} had some. Now ${c.asked} of ${c.artists} covered, ${c.withRelations} with links.`);
   }
 
   log(shapeLine("After"));

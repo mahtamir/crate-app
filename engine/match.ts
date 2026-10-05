@@ -197,7 +197,21 @@ function sceneBonus(seed: AnalyzedTrack, cand: AnalyzedTrack): { bonus: number; 
   return { bonus: 0, reason: null };
 }
 
-export function scoreCandidate(seed: AnalyzedTrack, cand: AnalyzedTrack, priority: MatchPriority = "balanced"): ScoredMatch | null {
+/**
+ * Lift for a track whose artist Deezer lists as related to the seed's artist. Smaller than the label
+ * bonus's 0.08 because it is a weaker claim - "listeners overlap" says less than "same label" - but
+ * it is the only signal here that knows what the music IS: tempo, energy and mood cannot tell
+ * mantra music from downtempo, and the people who play both can. It lifts, never penalises: most
+ * artists are simply unlisted, and a missing link is not evidence of a bad match.
+ */
+const RELATED_ARTIST_BONUS = 0.04;
+
+export function scoreCandidate(
+  seed: AnalyzedTrack,
+  cand: AnalyzedTrack,
+  priority: MatchPriority = "balanced",
+  relatedIds?: ReadonlySet<number>,
+): ScoredMatch | null {
   const window = tempoWindow(seed.bpm);
   const { delta: bpmDelta, relation } = tempoMatch(seed.bpm, cand.bpm);
   if (bpmDelta > window) return null;
@@ -247,8 +261,10 @@ export function scoreCandidate(seed: AnalyzedTrack, cand: AnalyzedTrack, priorit
   // never a penalty, because almost every pair of tracks is on different labels; scoring that as a
   // miss would drag the whole list down instead of lifting the few that genuinely belong together.
   const scene = sceneBonus(seed, cand);
+  const isRelated = !!relatedIds && cand.deezerArtistId !== null && relatedIds.has(cand.deezerArtistId);
   const compared = parts.map((p) => p.name);
   if (scene.reason) compared.push(scene.reason);
+  if (isRelated) compared.push("related artist");
 
   if (relation !== "same") compared.push(`${relation}-time`);
 
@@ -270,13 +286,14 @@ export function scoreCandidate(seed: AnalyzedTrack, cand: AnalyzedTrack, priorit
     (seed.valence !== null ? w.valence : 0);
   const reach = seedWeight / fullWeight;
 
-  const combined = similarity + scene.bonus;
+  const bonus = scene.bonus + (isRelated ? RELATED_ARTIST_BONUS : 0);
+  const combined = similarity + bonus;
   return {
     track: cand,
     parts,
     reach,
     rawScore: Math.min(10, Math.round(combined * 100) / 10),
-    score: spreadScore(similarity / reach + scene.bonus),
+    score: spreadScore(similarity / reach + bonus),
     confidence: confidenceScore(totalWeight, [seed.source, cand.source]),
     bpmDelta,
     tempoRelation: relation,
@@ -301,6 +318,13 @@ export function findMatches(
   const seedArtist = normalize(seed.artist);
   const seedTitle = normalizeTitle(seed.title);
   const dug = new Set(alreadyDug);
+  // Read once per search, not per candidate. Undefined when the seed's artist is not known to Deezer
+  // or has not been asked about yet, in which case nothing gets the lift and the ranking is unchanged.
+  // CRATE_NO_RELATED=1 switches the lift off: it is how the preview compares a list with and without
+  // it, and how to turn it off on the server without a deploy if it ever misbehaves.
+  const relatedIds = seed.deezerArtistId !== null && !process.env.CRATE_NO_RELATED
+    ? db.relatedArtistIds(seed.deezerArtistId)
+    : undefined;
 
   const scored = db.findByBpmWindow(seed.bpm, tempoWindow(seed.bpm))
     .filter((t) => t.id !== seed.id && !dug.has(t.id) && !(normalize(t.artist) === seedArtist && normalizeTitle(t.title) === seedTitle))
@@ -308,7 +332,7 @@ export function findMatches(
     // list (or at all) next to ones that play reads as broken, not as "a real match with no audio."
     // Filtered here, before the per-artist cap and limit, so "16 matches" means 16 playable ones.
     .filter((t) => !!t.previewUrl)
-    .map((t) => scoreCandidate(seed, t, priority))
+    .map((t) => scoreCandidate(seed, t, priority, relatedIds))
     .filter((m): m is ScoredMatch => m !== null)
     .sort((a, b) => b.score - a.score || a.bpmDelta - b.bpmDelta);
 
