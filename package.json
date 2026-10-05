@@ -21,6 +21,7 @@
     "why": "tsx scripts/why.ts",
     "scores": "tsx scripts/scores.ts",
     "calibrate": "tsx scripts/calibrate.ts",
+    "explain": "tsx scripts/explain.ts",
     "lint": "tsc --noEmit"
   },
   "dependencies": {
