@@ -20,6 +20,7 @@
     "bands": "tsx scripts/bands.ts",
     "why": "tsx scripts/why.ts",
     "scores": "tsx scripts/scores.ts",
+    "calibrate": "tsx scripts/calibrate.ts",
     "lint": "tsc --noEmit"
   },
   "dependencies": {

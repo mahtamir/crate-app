@@ -105,8 +105,8 @@ const OFF_TEMPO_PENALTY = 0.55;
  * zero on a track that "dig deeper" will happily serve is a worse lie than the inflated number it
  * replaced. Low enough that the weakest match still reads as a small number, not as nothing.
  */
-const SCORE_FLOOR = 0.45;
-const SCORE_CEIL = 0.95;
+const SCORE_FLOOR = 0.60;
+const SCORE_CEIL = 0.99;
 
 function spreadScore(similarity: number): number {
   const t = (similarity - SCORE_FLOOR) / (SCORE_CEIL - SCORE_FLOOR);

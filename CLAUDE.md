@@ -47,6 +47,14 @@ the wrong problem.
   there is server-local.
 - **SQLite runs in WAL mode**, so a background job and the running server can share the file.
 
+## Tuning constants are set from the live pool
+
+The score range (`SCORE_FLOOR` / `SCORE_CEIL` in `engine/match.ts`) was first set from the dev
+copy, which scores lower than the live pool: on the live server seven matches read 10.0 and the
+whole first page piled against the ceiling. Run `npm run calibrate` on the server and set such
+constants from its output, never from anything measured locally. The same goes for any threshold
+or weight that depends on how the pool is distributed.
+
 ## Everything runs on the server
 
 The owner works on the VPS over ssh, always - `root@srv8359654402:~/Crate`. Their laptop has a
