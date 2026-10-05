@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Play, Pause, Disc, Loader2, VolumeX } from 'lucide-react';
+import { Play, Pause, Disc, Loader2, VolumeX, ExternalLink } from 'lucide-react';
 import { Track } from '../types';
 import { audioEngine } from '../lib/audioEngine';
 import type { TrackSections, BandPeaks } from '../lib/audioAnalyzer';
@@ -10,6 +10,7 @@ import { MatchVote } from './MatchVote';
 import { CopyTrackButton } from './CopyTrackButton';
 import { trackToSavedItem } from '../lib/collections';
 import { displayArtist } from '../lib/trackDisplay';
+import { logTrackEvent } from '../lib/tracking';
 import { missingSectionLabel, missingSectionNote } from '../lib/sectionNote';
 import { cn } from '../lib/utils';
 
@@ -79,7 +80,7 @@ export const TrackCard: React.FC<TrackCardProps> = ({
     <div
       onClick={onCardTap}
       className={cn(
-        "group relative flex flex-col p-3 rounded-[4px] border-[1.5px] transition-all cursor-pointer bg-[#041208]",
+        "group relative flex flex-col p-3 md:p-4 md:gap-0.5 rounded-[4px] border-[1.5px] transition-all cursor-pointer bg-[#041208]",
         isPlaying
           ? "border-[#1F6131] bg-[#1a1a2e]/90 shadow-md"
           : "border-[#47106B] hover:border-[#7424A9] bg-[#041208]/80 hover:bg-[#1a1a2e]/50"
@@ -142,10 +143,10 @@ export const TrackCard: React.FC<TrackCardProps> = ({
 
         {/* Track Title, Artist, Label, and Status Badge in Sharp Geometric Sans */}
         <div className="flex-1 min-w-0 pr-1">
-          <h4 className="text-[13px] font-bold text-white tracking-tight truncate leading-tight font-sans">
+          <h4 className="text-[13px] md:text-[15px] font-bold text-white tracking-tight truncate leading-tight font-sans">
             {track.title}
           </h4>
-          <p className="text-[11.5px] text-[#A8A8B8] truncate mt-0.5 font-sans">
+          <p className="text-[11.5px] md:text-[12.5px] text-[#A8A8B8] truncate mt-0.5 font-sans">
             {artist.name}
           </p>
 
@@ -197,7 +198,7 @@ export const TrackCard: React.FC<TrackCardProps> = ({
       </div>
 
       {/* Waveform cutting through the full width of the card with no padding */}
-      <div className="-mx-3 my-2 w-[calc(100%+24px)] border-y-[1.5px] border-[#47106B]/20 overflow-hidden">
+      <div className="-mx-3 md:-mx-4 my-2 md:my-2.5 w-[calc(100%+24px)] md:w-[calc(100%+32px)] border-y-[1.5px] border-[#47106B]/20 overflow-hidden">
         <WaveformPlayhead
           progress={isPlaying ? auditionProgress : 0}
           isPlaying={isPlaying}
@@ -213,11 +214,34 @@ export const TrackCard: React.FC<TrackCardProps> = ({
       {/* Bottom Row: Intro / Drop / Outro Preview Buttons & Copy Button */}
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex items-center justify-between gap-1.5 pt-0.5"
+        // Wraps because the Spotify link made this row a button too wide on a phone: a card whose
+        // outro is missing says "NO OUTRO" rather than "OUTRO", and that one extra word pushed the
+        // last button off the screen edge. Wrapping drops the section buttons to their own line
+        // instead of cutting one in half.
+        className="flex flex-wrap items-center justify-between gap-1.5 gap-y-2 pt-0.5"
       >
         {/* Copy + Save */}
         <div className="flex items-center gap-1.5">
           <CopyTrackButton artist={artist.name} title={track.title} trackId={track.id} variant="card" />
+          {/* Straight to Spotify from the list, next to COPY: the two ways to leave with the track.
+              The server always sends a usable link - the recording when it knows it, a search for the
+              artist and title when it doesn't - so this is never a dead end. */}
+          {track.spotify_url && (
+            <a
+              href={track.spotify_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => {
+                e.stopPropagation();
+                logTrackEvent('spotify_exit', JSON.stringify({ artist: track.artist.slice(0, 60), title: track.title.slice(0, 80) }));
+              }}
+              title="Open on Spotify"
+              aria-label={`Open ${track.title} on Spotify`}
+              className="min-h-[28px] px-2 flex items-center rounded-[4px] border-[1.5px] border-[#47106B]/60 text-[#A8A8B8] hover:text-white hover:border-[#47106B] transition-colors"
+            >
+              <ExternalLink className="w-3.5 h-3.5 stroke-[1.75]" />
+            </a>
+          )}
           <MatchVote
             item={trackToSavedItem(track, undefined, searchQuery)}
             query={searchQuery}

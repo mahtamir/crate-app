@@ -499,7 +499,11 @@ function MainApp({ device }: { device: DeviceInfo }) {
   return (
     <div className="flex justify-center min-h-screen bg-[#020904] text-white antialiased font-sans">
       {/* 390px Mobile Viewport Container */}
-      <div className="w-full max-w-[390px] h-[100dvh] flex flex-col bg-[#041208] border-x-[1.5px] border-[#47106B] relative overflow-hidden shadow-2xl">
+      {/* 390px is the phone. On a laptop that left Crate as a narrow strip down the middle of an
+            empty screen - himan digs on a laptop and asked for a desktop version, and this is most of
+            what he meant. Widening by breakpoint keeps the phone layout untouched: nothing below md
+            moves at all. */}
+      <div className="w-full max-w-[390px] md:max-w-[680px] lg:max-w-[860px] h-[100dvh] flex flex-col bg-[#041208] border-x-[1.5px] border-[#47106B] relative overflow-hidden shadow-2xl">
         {/* Toast notifications */}
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
 
