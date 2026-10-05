@@ -367,6 +367,27 @@ export function previewBacklog(): number {
   ).get() as { n: number }).n;
 }
 
+/** Playable tracks whose tempo sits in [lo, hi) - the population a band's health is judged on. */
+export function countPlayableInBand(lo: number, hi: number): number {
+  return (db.prepare(
+    "SELECT COUNT(*) AS n FROM tracks WHERE preview_url IS NOT NULL AND preview_url != '' AND bpm >= ? AND bpm < ?"
+  ).get(lo, hi) as { n: number }).n;
+}
+
+/**
+ * A random handful of playable tracks from a tempo band, to use as test seeds. Random on purpose:
+ * the tracks stored first arrived together from the same few artists, so taking the first N would
+ * judge a band by its best-connected corner and flatter it.
+ */
+export function samplePlayableInBand(lo: number, hi: number, limit: number): AnalyzedTrack[] {
+  const rows = db.prepare(
+    `SELECT * FROM tracks
+     WHERE preview_url IS NOT NULL AND preview_url != '' AND bpm >= ? AND bpm < ?
+     ORDER BY RANDOM() LIMIT ?`
+  ).all(lo, hi, limit);
+  return (rows as any[]).map(rowToTrack);
+}
+
 export function libraryShape(): { tracks: number; artists: number; inCoreTempoBand: number } {
   const row = db.prepare(`
     SELECT COUNT(*) AS tracks,
