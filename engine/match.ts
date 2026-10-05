@@ -109,8 +109,8 @@ const OFF_TEMPO_PENALTY = 0.55;
  * zero on a track that "dig deeper" will happily serve is a worse lie than the inflated number it
  * replaced. Low enough that the weakest match still reads as a small number, not as nothing.
  */
-const SCORE_FLOOR = 0.65;
-const SCORE_CEIL = 0.99;
+export const SCORE_FLOOR = 0.65;
+export const SCORE_CEIL = 0.99;
 
 function spreadScore(similarity: number): number {
   const t = (similarity - SCORE_FLOOR) / (SCORE_CEIL - SCORE_FLOOR);
@@ -124,6 +124,8 @@ export interface ScoredMatch {
   parts?: { name: string; weight: number; similarity: number }[];
   /** The score before the range was stretched, kept so the two can be compared side by side. */
   rawScore?: number;
+  /** The share of the full weight this seed's own data could ever score (1 = fully measured). */
+  reach?: number;
   score: number;             // 0-10: sonic closeness over the dimensions both tracks have
   confidence: number;        // 0-10: how much measured data backs that score
   bpmDelta: number;
@@ -223,12 +225,29 @@ export function scoreCandidate(seed: AnalyzedTrack, cand: AnalyzedTrack, priorit
 
   if (relation !== "same") compared.push(`${relation}-time`);
 
+  // How much of the full weight THIS SEED could ever score. A dimension the seed lacks - no key, for
+  // anything analysed from a 30s preview - cannot be scored for any candidate, so it caps the whole
+  // list: "Ignez - I met you" tops out at 7.4 however good its matches are. Read against a range
+  // calibrated on fully measured seeds, that put its best match at 2.6 out of 10 and the 300th at 0.
+  // So the range is applied to the similarity as a share of what was reachable. It is a constant per
+  // seed, so it cannot reorder a list, and it is the seed's own gap only: a candidate missing a
+  // dimension the seed HAS still loses that dimension's points, as it should.
+  const seedWeight =
+    w.bpm +
+    (seedKey ? w.key : 0) +
+    (seed.energy !== null ? w.energy : 0) +
+    (seed.danceability !== null ? w.danceability : 0) +
+    (seed.instrumentalness !== null ? w.instrumentalness : 0) +
+    (seed.valence !== null ? w.valence : 0);
+  const reach = seedWeight / fullWeight;
+
   const combined = similarity + scene.bonus;
   return {
     track: cand,
     parts,
+    reach,
     rawScore: Math.min(10, Math.round(combined * 100) / 10),
-    score: spreadScore(combined),
+    score: spreadScore(similarity / reach + scene.bonus),
     confidence: confidenceScore(totalWeight, [seed.source, cand.source]),
     bpmDelta,
     tempoRelation: relation,

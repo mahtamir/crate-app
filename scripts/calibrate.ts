@@ -10,7 +10,7 @@
 // seeds - and what floor and ceiling they imply. Read-only, no network.
 import "dotenv/config";
 import * as db from "../engine/db";
-import { findMatches } from "../engine/match";
+import { findMatches, SCORE_FLOOR, SCORE_CEIL } from "../engine/match";
 
 const SAMPLES = Number(process.argv[2] || 40);
 const third = Math.ceil(SAMPLES / 3);
@@ -29,7 +29,8 @@ const rank1: number[] = [], rank16: number[] = [], rank100: number[] = [], rankL
 for (const seed of seeds) {
   const all = findMatches(seed, "score", "balanced", 300);
   if (all.length < 16) continue;
-  const raw = (i: number) => (all[Math.min(i, all.length - 1)].rawScore ?? 0) / 10;
+  // As a share of what the seed could reach, which is what the score range is applied to
+  const raw = (i: number) => (all[Math.min(i, all.length - 1)].rawScore ?? 0) / 10 / (all[0].reach ?? 1);
   rank1.push(raw(0));
   rank16.push(raw(15));
   rank100.push(raw(99));
@@ -53,7 +54,10 @@ const floor = Math.max(0, q(rankLast, 0.05) - 0.03);
 const ceil = Math.min(1, q(rank1, 0.95) + 0.01);
 const toScore = (v: number) => Math.round(Math.min(1, Math.max(0, (v - floor) / (ceil - floor))) * 100) / 10;
 
-console.log(`\n  Suggested range:  SCORE_FLOOR = ${floor.toFixed(2)}   SCORE_CEIL = ${ceil.toFixed(2)}`);
+console.log(`\n  Range in use:     SCORE_FLOOR = ${SCORE_FLOOR.toFixed(2)}   SCORE_CEIL = ${SCORE_CEIL.toFixed(2)}`);
+console.log(`  Suggested range:  SCORE_FLOOR = ${floor.toFixed(2)}   SCORE_CEIL = ${ceil.toFixed(2)}`);
+const drift = Math.max(Math.abs(floor - SCORE_FLOOR), Math.abs(ceil - SCORE_CEIL));
+console.log(drift > 0.03 ? `  -> differs by ${drift.toFixed(2)}: worth updating.` : `  -> within 0.03 of what is in use: leave it.`);
 console.log(`\n  A typical seed would then read:`);
 console.log(`    first match      ${toScore(q(rank1, 0.5)).toFixed(1)}`);
 console.log(`    16th (page 1)    ${toScore(q(rank16, 0.5)).toFixed(1)}`);
