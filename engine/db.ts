@@ -228,6 +228,19 @@ export function attachRelease(id: number, label: string | null, genres: string[]
     .run(label, genres.length ? genres.join("|") : null, new Date().toISOString(), id);
 }
 
+/**
+ * Stores one release's details on EVERY track of that album at once. A label belongs to the release,
+ * not to the track, so asking Deezer about the same album once per track spends a dozen calls on one
+ * answer - which is why label coverage never got anywhere while it rode along with live searches.
+ * Returns how many tracks it filled in.
+ */
+export function attachReleaseByAlbum(albumId: number, label: string | null, genres: string[]): number {
+  const res = db
+    .prepare("UPDATE tracks SET label = ?, genres = ?, release_checked_at = ? WHERE album_id = ? AND label IS NULL AND release_checked_at IS NULL")
+    .run(label, genres.length ? genres.join("|") : null, new Date().toISOString(), albumId);
+  return Number(res.changes ?? 0);
+}
+
 export function setAlbumId(id: number, albumId: number): void {
   db.prepare("UPDATE tracks SET album_id = COALESCE(album_id, ?) WHERE id = ?").run(albumId, id);
 }

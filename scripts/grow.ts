@@ -21,7 +21,7 @@ import path from "path";
 import "dotenv/config";
 import * as db from "../engine/db";
 import * as deezer from "../engine/deezer";
-import { backfillPreviews, growLibraryAroundArtistName } from "../engine/discover";
+import { backfillLabels, backfillPreviews, growLibraryAroundArtistName } from "../engine/discover";
 
 // The list that ships with the code, and a server-only override. data/ is not in git (the live
 // database lives there), so a list edited straight on the server goes in data/seeds.txt and is never
@@ -191,6 +191,32 @@ async function main(): Promise<void> {
   if (attempted > 0) {
     log(`Previews: ${attached} tracks unlocked, ${unavailable} had no clip on Deezer, ${attempted} asked`);
     log(`Previews: ${db.previewBacklog()} still waiting - run it again, or leave it to cron`);
+  }
+
+  // Labels: the one thing scoring has that knows what the music IS rather than what it sounds like.
+  // Tempo, energy and mood cannot tell a disco record from Turkish pop at the same BPM; "Cold
+  // Transmission" or "Apollo" can. It rode along with live searches six tracks at a time and never got
+  // anywhere, so it runs here instead - per album, which is where a label actually lives.
+  const labelsBefore = db.poolStats().withLabel;
+  const labelBacklog = db.poolStats().labelBacklog;
+  if (labelBacklog > 0) log(`Labels: ${labelBacklog} tracks have no label yet - starting`);
+  let lastLogged = 0;
+  const labels = await backfillLabels(undefined, undefined, (r) => {
+    if (r.albumsAsked - lastLogged >= 100) {
+      lastLogged = r.albumsAsked;
+      log(`  ... ${r.albumsAsked} albums asked, ${r.tracksLabelled} tracks labelled, ${r.tracksNoLabel} had no label`);
+    }
+  });
+  if (labels.albumsAsked > 0 || labels.isrcLookups > 0) {
+    log(
+      `Labels: ${labels.tracksLabelled} tracks labelled from ${labels.albumsAsked} albums` +
+        ` (${labels.tracksNoLabel} releases have no label, ${labels.isrcLookups} looked up by ISRC)` +
+        (labels.stoppedForQuota ? " - stopped early, Deezer is rate-limiting" : "")
+    );
+    const after = db.poolStats();
+    const pct = after.total ? ((100 * after.withLabel) / after.total).toFixed(1) : "0.0";
+    log(`Labels: coverage ${labelsBefore} -> ${after.withLabel} of ${after.total} tracks (${pct}%), ${after.labelBacklog} still to do`);
+    for (const err of labels.errors) log(`  label error: ${err}`);
   }
 
   // Related artists: who Deezer says sits beside whom, so ranking can lift a track whose artist the

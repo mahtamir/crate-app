@@ -161,6 +161,120 @@ export async function backfillReleases(batch = RELEASE_BATCH): Promise<ReleaseBa
   return report;
 }
 
+export interface LabelBackfillReport {
+  /** Distinct albums asked about - the real cost, since one answer fills every track on the release. */
+  albumsAsked: number;
+  /** Tracks that got a label out of it, and tracks whose release genuinely has none. */
+  tracksLabelled: number;
+  tracksNoLabel: number;
+  /** Album lookups by ISRC, for tracks stored without an album id. One call each, so they go last. */
+  isrcLookups: number;
+  stoppedForQuota?: boolean;
+  errors: string[];
+}
+
+/**
+ * The overnight label fill. Same job as backfillReleases, done per ALBUM rather than per track.
+ *
+ * A label belongs to the release, so a twelve-track album needs one answer, not twelve. Riding along
+ * with live searches six tracks at a time, that waste is why coverage sat at well under a tenth of the
+ * library while scoring's only "what IS this music" signal stayed blind. Grouping first turns the same
+ * quota into roughly an order of magnitude more tracks filled.
+ *
+ * Tracks stored without an album id are handled last and one at a time, since each needs its own ISRC
+ * lookup before it can be grouped at all. Everything stops the moment Deezer pushes back: a tester
+ * mid-search needs that quota far more than this does.
+ */
+export async function backfillLabels(
+  maxAlbums = Number(process.env.CRATE_LABEL_MAX_ALBUMS || 1200),
+  pauseMs = Number(process.env.CRATE_LABEL_PAUSE_MS || 300),
+  onProgress?: (r: LabelBackfillReport) => void,
+): Promise<LabelBackfillReport> {
+  const report: LabelBackfillReport = { albumsAsked: 0, tracksLabelled: 0, tracksNoLabel: 0, isrcLookups: 0, errors: [] };
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const seenAlbums = new Set<number>();
+
+  while (report.albumsAsked < maxAlbums) {
+    if (deezer.isQuotaExhausted()) {
+      report.stoppedForQuota = true;
+      return report;
+    }
+    // A wide slice, because the point is to find tracks that SHARE an album. tracksMissingRelease
+    // puts the ones that already know their album first, so ISRC lookups only start once those run out.
+    const pending = db.tracksMissingRelease(500);
+    if (pending.length === 0) return report;
+
+    const byAlbum = new Map<number, number>();
+    const needIsrc: AnalyzedTrack[] = [];
+    for (const t of pending) {
+      if (t.albumId) byAlbum.set(t.albumId, (byAlbum.get(t.albumId) ?? 0) + 1);
+      else needIsrc.push(t);
+    }
+    // An album already asked about this run that is still pending means its tracks could not be
+    // updated (a different album id on the row, say). Dropping it stops the loop spinning on it.
+    for (const id of seenAlbums) byAlbum.delete(id);
+
+    if (byAlbum.size === 0 && needIsrc.length === 0) return report;
+
+    // Biggest releases first: the most tracks filled per call.
+    const albums = [...byAlbum.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id);
+
+    for (const albumId of albums) {
+      if (report.albumsAsked >= maxAlbums) return report;
+      if (deezer.isQuotaExhausted()) {
+        report.stoppedForQuota = true;
+        return report;
+      }
+      seenAlbums.add(albumId);
+      try {
+        const release = await deezer.getRelease(albumId);
+        const filled = db.attachReleaseByAlbum(albumId, release.label, release.genres);
+        report.albumsAsked++;
+        if (release.label) report.tracksLabelled += filled;
+        else report.tracksNoLabel += filled;
+      } catch (e) {
+        const message = (e as Error).message;
+        // "no data" means Deezer does not have that album at all - a dead id that would otherwise be
+        // re-asked on every run forever. Recorded as checked so the quota is never spent on it again.
+        // Anything else (network, quota) is left pending on purpose, to be retried another night.
+        if (/no data/i.test(message)) {
+          report.tracksNoLabel += db.attachReleaseByAlbum(albumId, null, []);
+          report.albumsAsked++;
+        } else if (report.errors.length < 3) {
+          report.errors.push(`album ${albumId}: ${message}`);
+        }
+      }
+      onProgress?.(report);
+      await sleep(pauseMs);
+    }
+
+    // Only once no grouped work is left: these cost a call each just to learn the album.
+    if (albums.length === 0) {
+      for (const track of needIsrc.slice(0, 50)) {
+        if (deezer.isQuotaExhausted()) {
+          report.stoppedForQuota = true;
+          return report;
+        }
+        try {
+          const dz = track.isrc ? await deezer.getTrackByIsrc(track.isrc) : null;
+          report.isrcLookups++;
+          if (!dz?.album?.id) {
+            // Recorded as asked, so it is never asked about again.
+            db.attachRelease(track.id, null, []);
+            report.tracksNoLabel++;
+          } else {
+            db.setAlbumId(track.id, dz.album.id);
+          }
+        } catch (e) {
+          if (report.errors.length < 3) report.errors.push(`isrc ${track.isrc}: ${(e as Error).message}`);
+        }
+        await sleep(pauseMs);
+      }
+    }
+  }
+  return report;
+}
+
 export interface GrowthReport {
   skipped?: string;
   artistsScanned: number;
