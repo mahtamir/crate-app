@@ -187,6 +187,10 @@ const SHARED_GENRE_BONUS = 0.02; // ~0.2 - Deezer's tags are far too broad to co
  * until the backfill has worked through it. Never negative: an unknown label must not cost a track.
  */
 function sceneBonus(seed: AnalyzedTrack, cand: AnalyzedTrack): { bonus: number; reason: string | null } {
+  // CRATE_NO_SCENE=1 switches the label and genre lift off. It is how `npm run labellift` shows the
+  // same search with and without it, and how to turn it off on the server without a deploy if it
+  // ever starts pushing the wrong records up the page.
+  if (process.env.CRATE_NO_SCENE) return { bonus: 0, reason: null };
   if (seed.label && cand.label && normalize(seed.label) === normalize(cand.label)) {
     return { bonus: SAME_LABEL_BONUS, reason: "same label" };
   }

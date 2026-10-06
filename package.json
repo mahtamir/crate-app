@@ -25,7 +25,8 @@
     "explain": "tsx scripts/explain.ts",
     "lint": "tsc --noEmit",
     "notmatch": "tsx scripts/notmatch.ts",
-    "labels": "tsx scripts/labels.ts"
+    "labels": "tsx scripts/labels.ts",
+    "labellift": "tsx scripts/labellift.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
