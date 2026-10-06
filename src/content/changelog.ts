@@ -39,15 +39,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     body: 'Dug three tracks deep, hit back, landed on the home screen \u{1F624} Now it walks you back through every search you came from.',
   },
   {
-    id: '2026-10-06-copy-desktop',
-    date: '2026-10-06',
-    icon: 'Copy',
-    tag: 'Fixed',
-    title: 'Himan found a big one \u{1F3C6}',
-    body: 'COPY did nothing on laptop. Open a track, hit copy, get\u2026 nothing \u{1F480} Dead this whole time and nobody said a word. Fixed.',
-    credit: 'Caught by Himan \u2014 keep breaking things, it genuinely helps',
-  },
-  {
     id: '2026-10-05-desktop',
     date: '2026-10-05',
     icon: 'Laptop',
