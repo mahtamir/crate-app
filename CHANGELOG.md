@@ -9,7 +9,7 @@ Plain-language log of what changed, when, and why. Newest first.
 - **Added:** typing just an artist name now lists their whole catalogue instead of a handful of tracks, with sorting (popular / newest / by album) and a play button on every row so a clip can be heard before digging from it.
 - **Improved:** the two thumbs on a match are now a bookmark (save) and a flag (not a match). Flagging asks what was off — tempo, vibe, genre/scene or other — and those reasons are what matching gets tuned from.
 - **Fixed:** the browser Back button went to the home screen from anywhere inside a dig. It now steps back through each search you came from.
-- **Fixed:** COPY did nothing on a laptop when a track was opened full-screen — the drag-to-close area was swallowing the click. Also added a close button and Esc to that screen.
+- **Fixed:** (spotted by Himan) COPY did nothing on a laptop when a track was opened full-screen — the drag-to-close area was swallowing the click. Also added a close button and Esc to that screen.
 - **Fixed:** a live version or remaster of the track you searched could come back as a match for itself.
 - **Improved:** the same-label bonus no longer fires for the artist you searched, so a label lifts other artists rather than more of the same one.
 - **Improved:** pool growth now takes ~3x more tracks per artist, which reaches the slower and stranger album tracks instead of only each artist's club hits.

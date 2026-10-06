@@ -43,8 +43,9 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: '2026-10-06',
     icon: 'Copy',
     tag: 'Fixed',
-    title: 'COPY works on laptop',
-    body: 'Opened a track on desktop, hit copy, got nothing \u{1F480} It was properly broken. It isn\u2019t now.',
+    title: 'Himan found a big one \u{1F3C6}',
+    body: 'COPY did NOTHING on laptop. Save a track, open it, hit copy \u2014 nothing. You had to select the name and copy it by hand \u{1F480} Nobody had spotted it. Fixed, and the whole screen got a proper close button while I was in there. Keep breaking things, it genuinely helps.',
+    credit: 'Caught by Himan \u{1F3C6}',
   },
   {
     id: '2026-10-05-desktop',
