@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, Disc, Pause, Play } from 'lucide-react';
-import { TitleCandidate } from '../types';
+import { ArtistOption, TitleCandidate } from '../types';
 import { audioEngine } from '../lib/audioEngine';
 
 type ArtistSort = 'popular' | 'newest' | 'album';
@@ -10,10 +10,13 @@ const PREVIEW_COUNT_ARTIST = 10;
 
 interface Props {
   candidates: TitleCandidate[];
+  /** Artists the search text could mean - shown first, so a song with the same name never hides them. */
+  artistOptions?: ArtistOption[];
+  onSelectArtist?: (artist: ArtistOption) => void;
   onSelect: (candidate: TitleCandidate) => void;
 }
 
-export const CandidatePicker: React.FC<Props> = ({ candidates, onSelect }) => {
+export const CandidatePicker: React.FC<Props> = ({ candidates, artistOptions = [], onSelectArtist, onSelect }) => {
   const singleArtist =
     candidates.length > 0 && candidates[0].catalogArtist && candidates.every((c) => c.catalogArtist === candidates[0].catalogArtist)
       ? candidates[0].catalogArtist
@@ -87,11 +90,46 @@ export const CandidatePicker: React.FC<Props> = ({ candidates, onSelect }) => {
         <p className="leading-snug">
           {singleArtist ? (
             <>{candidates.length} tracks by <span className="font-bold text-white">{singleArtist}</span> · tap one to dig from</>
+          ) : artistOptions.length > 0 ? (
+            'Which did you mean?'
           ) : (
             'Pick the track you meant:'
           )}
         </p>
       </div>
+
+      {artistOptions.length > 0 && (
+        <div className="mb-3">
+          <p className="text-[10px] font-sans font-bold uppercase tracking-widest text-[#6f7f75] mb-1.5">Artists</p>
+          <div className="flex flex-col gap-1.5">
+            {artistOptions.map((a) => (
+              <button
+                key={a.id}
+                type="button"
+                onClick={() => onSelectArtist?.(a)}
+                className="group p-2.5 rounded-[4px] bg-[#1a1a2e] border-[1.5px] border-[#47106B] hover:border-[#1F6131] hover:bg-[#1F6131]/10 text-left transition-all cursor-pointer flex items-center gap-2.5 active:scale-[0.99]"
+              >
+                <div className="w-11 h-11 rounded-full overflow-hidden bg-[#041208] border-[1.5px] border-[#47106B] shrink-0 flex items-center justify-center">
+                  {a.picture ? (
+                    <img src={a.picture} alt="" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                  ) : (
+                    <Disc className="w-4 h-4 text-[#A8A8B8]" />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-sans font-bold text-white group-hover:text-[#2ebd54] transition-colors truncate">{a.name}</p>
+                  <p className="text-[10.5px] font-sans text-[#A8A8B8] truncate">
+                    {a.fans.toLocaleString()} fans{a.albums ? ` · ${a.albums} albums` : ''}
+                  </p>
+                </div>
+              </button>
+            ))}
+          </div>
+          {candidates.length > 0 && (
+            <p className="text-[10px] font-sans font-bold uppercase tracking-widest text-[#6f7f75] mt-3 -mb-0.5">Songs with this name</p>
+          )}
+        </div>
+      )}
 
       {singleArtist && (
         <div className="flex gap-1.5 mb-2 flex-wrap">

@@ -1,6 +1,6 @@
 import React, { useMemo, useEffect, useState } from 'react';
 import { Disc, AlertCircle, Sparkles } from 'lucide-react';
-import { Track, QueryAnalysis, SeedTrackData, TitleCandidate } from '../types';
+import { Track, QueryAnalysis, SeedTrackData, TitleCandidate, ArtistOption } from '../types';
 import { TrackCard } from './TrackCard';
 import { CandidatePicker } from './CandidatePicker';
 import { SeedTrackHeader } from './SeedTrackHeader';
@@ -17,6 +17,8 @@ interface DiggingRadarProps {
   isSearching: boolean;
   searchError: string | null;
   disambiguation: TitleCandidate[] | null;
+  artistOptions: ArtistOption[];
+  onSelectArtist: (artist: ArtistOption) => void;
   onSelectCandidate: (candidate: TitleCandidate) => void;
   followerFilter: FollowerFilterOption;
   sortBy: SortOption;
@@ -47,6 +49,8 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
   isSearching,
   searchError,
   disambiguation,
+  artistOptions,
+  onSelectArtist,
   onSelectCandidate,
   followerFilter,
   sortBy,
@@ -167,8 +171,8 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
       )}
 
       {/* Several songs share the searched title, or an artist was searched: pick the track instead of guessing */}
-      {disambiguation && disambiguation.length > 0 && (
-        <CandidatePicker candidates={disambiguation} onSelect={onSelectCandidate} />
+      {disambiguation && (disambiguation.length > 0 || artistOptions.length > 0) && (
+        <CandidatePicker candidates={disambiguation} artistOptions={artistOptions} onSelectArtist={onSelectArtist} onSelect={onSelectCandidate} />
       )}
 
       {/* Startup Flow: 5 Pre-Curated Genre Entry Points - also shown below a "not found" message so the page never goes empty */}

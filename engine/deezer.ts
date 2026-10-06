@@ -24,6 +24,7 @@ export interface DeezerArtist {
   name: string;
   nb_fan: number;
   nb_album?: number;
+  picture_medium?: string;
 }
 
 // Deezer's quota is shared by everything here, so background work can starve live searches: once it
@@ -139,6 +140,26 @@ export async function findArtistLoose(name: string): Promise<DeezerArtist | null
     const ext = Number(nameIsExtensionOf(name, y.name)) - Number(nameIsExtensionOf(name, x.name));
     return ext !== 0 ? ext : (y.nb_fan ?? 0) - (x.nb_fan ?? 0);
   })[0] ?? null;
+}
+
+/**
+ * Every artist a typed name could mean, for a search that is only a name. All the artists called
+ * exactly that (best-followed first - "Alignment" is one band and three near-empty namesakes); when
+ * none is called exactly that, the single closest spelling ("rodhad" for Rødhåd), same rule as
+ * findArtistLoose. Empty when nothing really matches, so a search never offers a random artist.
+ */
+export async function findArtistOptions(name: string, max = 4): Promise<DeezerArtist[]> {
+  const res = await deezer<{ data: DeezerArtist[] }>(`/search/artist?q=${encodeURIComponent(name)}&limit=10`);
+  const found = res.data || [];
+  // A profile with no albums has nothing to list (Deezer has an empty second "Daft Punk"), so it is
+  // never offered - it would turn the most obvious searches into a question.
+  const exact = found.filter((a) => sameArtist(a.name, name) && (a.nb_album ?? 1) > 0).sort((x, y) => (y.nb_fan ?? 0) - (x.nb_fan ?? 0));
+  if (exact.length > 0) return exact.slice(0, max);
+  const loose = found.filter((a) => nameLooksLike(name, a.name)).sort((x, y) => {
+    const ext = Number(nameIsExtensionOf(name, y.name)) - Number(nameIsExtensionOf(name, x.name));
+    return ext !== 0 ? ext : (y.nb_fan ?? 0) - (x.nb_fan ?? 0);
+  });
+  return loose.slice(0, 1);
 }
 
 export async function getRelatedArtists(artistId: number, limit = 10): Promise<DeezerArtist[]> {

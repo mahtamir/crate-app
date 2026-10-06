@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import axios from 'axios';
-import { Track, QueryAnalysis, SeedTrackData, TitleCandidate } from './types';
+import { Track, QueryAnalysis, SeedTrackData, TitleCandidate, ArtistOption } from './types';
 import { audioEngine } from './lib/audioEngine';
 import { TopSearchBar } from './components/TopSearchBar';
 import { addSearch } from './lib/searchHistory';
@@ -103,6 +103,8 @@ function MainApp({ device }: { device: DeviceInfo }) {
   const [seedTrack, setSeedTrack] = useState<SeedTrackData | null>(null);
   const [queryAnalysis, setQueryAnalysis] = useState<QueryAnalysis | null>(null);
   const [disambiguation, setDisambiguation] = useState<TitleCandidate[] | null>(null);
+  const [artistOptions, setArtistOptions] = useState<ArtistOption[]>([]);
+  useEffect(() => { if (!disambiguation) setArtistOptions([]); }, [disambiguation]);
 
   // Simplified DJ Horizontal Filters: Followers and Sort
   const [followerFilter, setFollowerFilter] = useState<FollowerFilterOption>('any');
@@ -240,7 +242,7 @@ function MainApp({ device }: { device: DeviceInfo }) {
   // Handle Search Flow
   // `continuingDig` is set only when following a match; typing a new search starts a fresh trail, so
   // an unrelated search is never filtered by where a previous dig happened to go.
-  const performSearch = useCallback(async (searchQuery: string, priorityOverride?: MatchPriorityOption, continuingDig = false) => {
+  const performSearch = useCallback(async (searchQuery: string, priorityOverride?: MatchPriorityOption, continuingDig = false, artistId?: number) => {
     const query = searchQuery.trim();
     if (!query) return;
     if (!continuingDig) dugTrail.current = [];
@@ -265,6 +267,7 @@ function MainApp({ device }: { device: DeviceInfo }) {
         vibe: query,
         deviceId: device.deviceId,
         alreadyDug: dugTrail.current,
+        artistId,
         filters: {
           followers: followerFilter,
           sort: sortBy,
@@ -289,8 +292,10 @@ function MainApp({ device }: { device: DeviceInfo }) {
       setSeedTrack(fetchedSeed ? { ...fetchedSeed } : null);
       setQueryAnalysis(res.data.queryAnalysis ? { ...res.data.queryAnalysis } : null);
 
-      if (res.data.disambiguation && res.data.disambiguation.length > 0) {
-        setDisambiguation(res.data.disambiguation);
+      const options: ArtistOption[] = res.data.artist_options || [];
+      if ((res.data.disambiguation && res.data.disambiguation.length > 0) || options.length > 0) {
+        setArtistOptions(options);
+        setDisambiguation(res.data.disambiguation || []);
       } else if (res.data.message) {
         setSearchError(res.data.message);
       }
@@ -312,6 +317,11 @@ function MainApp({ device }: { device: DeviceInfo }) {
   const handleSelectVibePreset = useCallback((presetVibe: string) => {
     setVibe(presetVibe);
     performSearch(presetVibe);
+  }, [performSearch]);
+
+  const handleSelectArtist = useCallback((artist: ArtistOption) => {
+    setVibe(artist.name);
+    performSearch(artist.name, undefined, false, artist.id);
   }, [performSearch]);
 
   const handleSelectCandidate = useCallback((candidate: TitleCandidate) => {
@@ -565,6 +575,8 @@ function MainApp({ device }: { device: DeviceInfo }) {
               isSearching={isSearching}
               searchError={searchError}
               disambiguation={disambiguation}
+              artistOptions={artistOptions}
+              onSelectArtist={handleSelectArtist}
               onSelectCandidate={handleSelectCandidate}
               followerFilter={followerFilter}
               sortBy={sortBy}

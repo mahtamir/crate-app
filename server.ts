@@ -4,7 +4,7 @@ import path from "path";
 import { createServer as createViteServer } from "vite";
 import axios from "axios";
 import dotenv from "dotenv";
-import { analyzeQuery, hasUpstreamError } from "./engine/analyze";
+import { analyzeArtistId, analyzeQuery, hasUpstreamError } from "./engine/analyze";
 import { backfillPreviews, backfillReleases, growLibraryAround } from "./engine/discover";
 import { describeSource, findMatches, toCamelot, toKeyName, trackConfidence, type MatchPriority } from "./engine/match";
 import * as db from "./engine/db";
@@ -545,7 +545,11 @@ async function startServer() {
       if (deviceId) access.logEvent(deviceId, "search", query);
 
       console.log(`\n[SEARCH] "${query}"`);
-      const outcome = await analyzeQuery(query);
+      // Tapping an artist in the "which did you mean" list names the artist outright - no guessing from the text.
+      const pickedArtistId = Number(req.body?.artistId);
+      const outcome = Number.isInteger(pickedArtistId) && pickedArtistId > 0
+        ? await analyzeArtistId(pickedArtistId)
+        : await analyzeQuery(query);
       for (const a of outcome.attempts) {
         console.log(`   ${a.step.padEnd(26)} ${a.outcome}${a.detail ? `  (${a.detail})` : ""}`);
       }
@@ -558,6 +562,7 @@ async function startServer() {
           seed_track: null,
           total_matches: 0,
           disambiguation: outcome.candidates,
+          artist_options: outcome.artistOptions ?? [],
           message: "Pick the track you meant:",
           analysis_attempts: outcome.attempts,
         });

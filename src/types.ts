@@ -112,6 +112,15 @@ export interface TitleCandidate {
   queryArtist?: string;
 }
 
+/** An artist a bare-name search could mean. */
+export interface ArtistOption {
+  id: number;
+  name: string;
+  fans: number;
+  albums: number | null;
+  picture: string | null;
+}
+
 export interface SearchResponse {
   results: Track[];
   tracks?: Track[];
@@ -121,6 +130,7 @@ export interface SearchResponse {
   message?: string;
   unresolved_query?: string;
   disambiguation?: TitleCandidate[];
+  artist_options?: ArtistOption[];
   filters_applied?: {
     followers?: string;
     sort?: string;

@@ -31,11 +31,20 @@ export interface TitleCandidate {
   queryArtist?: string;
 }
 
+/** An artist the search text could mean - shown with a photo and following so namesakes can be told apart. */
+export interface ArtistOption {
+  id: number;
+  name: string;
+  fans: number;
+  albums: number | null;
+  picture: string | null;
+}
+
 export type AnalysisOutcome =
   | { status: "analyzed"; track: AnalyzedTrack; fromCache: boolean; attempts: AnalysisAttempt[] }
   | { status: "not-found"; attempts: AnalysisAttempt[] }        // no source could identify the track
   | { status: "no-data"; artist: string; title: string; attempts: AnalysisAttempt[] }  // identified, but unmeasured
-  | { status: "ambiguous"; candidates: TitleCandidate[]; attempts: AnalysisAttempt[] }; // title alone matches several different artists
+  | { status: "ambiguous"; candidates: TitleCandidate[]; artistOptions?: ArtistOption[]; attempts: AnalysisAttempt[] }; // title alone matches several different artists
 
 function errText(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
@@ -74,6 +83,36 @@ async function identifyViaReccoBeats(query: string): Promise<{ artist: string; t
     }
   }
   return null;
+}
+
+/** An artist's tracks as a pick-list: popular first, then the catalogue. Null when Deezer has none. */
+async function catalogOutcome(artist: { id: number; name: string }, attempts: AnalysisAttempt[]): Promise<AnalysisOutcome | null> {
+  const catalog = await deezer.getArtistCatalog(artist.id, artist.name);
+  if (catalog.length === 0) return null;
+  attempts.push({ step: "identify:artist-only", outcome: "hit", detail: `${catalog.length} tracks from the catalogue` });
+  return {
+    status: "ambiguous",
+    candidates: catalog.map((c, i) => ({
+      artist: c.artists.join(", "), title: c.track.title, coverArt: c.cover, album: c.album || null, year: c.year,
+      preview: c.track.preview || null, released: c.released, rank: i,
+      catalogArtist: artist.name, queryArtist: c.track.artist.name,
+    })),
+    attempts,
+  };
+}
+
+/** The pick-list for one specific artist - what tapping an artist in the "which did you mean" list asks for. */
+export async function analyzeArtistId(artistId: number): Promise<AnalysisOutcome> {
+  const attempts: AnalysisAttempt[] = [];
+  try {
+    const artist = await deezer.getArtist(artistId);
+    const out = await catalogOutcome(artist, attempts);
+    if (out) return out;
+    attempts.push({ step: "identify:artist-only", outcome: "no-data" });
+  } catch (e) {
+    attempts.push({ step: "identify:artist-only", outcome: "error", detail: errText(e) });
+  }
+  return { status: "not-found", attempts };
 }
 
 export async function analyzeQuery(query: string): Promise<AnalysisOutcome> {
@@ -134,22 +173,51 @@ export async function analyzeQuery(query: string): Promise<AnalysisOutcome> {
       artist = found.artist;
       title = found.track.trackTitle;
     } else {
-      // A title with no artist in the query (e.g. just "Fatal Attraction") can genuinely belong to
-      // several different songs - rather than picking one, offer every distinct artist that has it.
+      // A bare name can be an artist, a song, or both ("Alignment" is a band and a song title). Look
+      // for both and never pick one on the person's behalf: a song title that happens to match used
+      // to hide the artist completely.
       let titleCandidates: DeezerTrack[] = [];
       try {
         titleCandidates = await deezer.findCandidatesByTitle(query);
       } catch (e) {
         attempts.push({ step: "identify:title-only", outcome: "error", detail: errText(e) });
       }
+      let artistMatches: Awaited<ReturnType<typeof deezer.findArtistOptions>> = [];
+      try {
+        artistMatches = await deezer.findArtistOptions(query);
+      } catch (e) {
+        attempts.push({ step: "identify:artist-only", outcome: "error", detail: errText(e) });
+      }
+
+      const asCandidates = (list: DeezerTrack[]): TitleCandidate[] =>
+        list.map((t) => ({ artist: t.artist.name, title: t.title, coverArt: deezer.coverOf(t) }));
+
+      if (artistMatches.length > 0 && (titleCandidates.length > 0 || artistMatches.length > 1)) {
+        attempts.push({ step: "identify:artist-or-song", outcome: "hit",
+          detail: `${artistMatches.length} artist(s) and ${titleCandidates.length} song(s) match - asking which` });
+        return {
+          status: "ambiguous",
+          candidates: asCandidates(titleCandidates),
+          artistOptions: artistMatches.map((a) => ({
+            id: a.id, name: a.name, fans: a.nb_fan ?? 0, albums: a.nb_album ?? null, picture: a.picture_medium ?? null,
+          })),
+          attempts,
+        };
+      }
+
+      if (artistMatches.length === 1) {
+        // Only an artist fits: offer their tracks to pick from, e.g. someone searching "Daft Punk".
+        try {
+          const out = await catalogOutcome(artistMatches[0], attempts);
+          if (out) return out;
+        } catch (e) {
+          attempts.push({ step: "identify:artist-only", outcome: "error", detail: errText(e) });
+        }
+      }
 
       if (titleCandidates.length > 1) {
         attempts.push({ step: "identify:title-only", outcome: "hit", detail: `${titleCandidates.length} artists share this title` });
-        return {
-          status: "ambiguous",
-          candidates: titleCandidates.map((t) => ({ artist: t.artist.name, title: t.title, coverArt: deezer.coverOf(t) })),
-          attempts,
-        };
+        return { status: "ambiguous", candidates: asCandidates(titleCandidates), attempts };
       }
 
       if (titleCandidates.length === 1) {
@@ -158,34 +226,6 @@ export async function analyzeQuery(query: string): Promise<AnalysisOutcome> {
         artist = deezerTrack.artist.name;
         title = deezerTrack.title;
       } else {
-        // No title match at all - the query might just be an artist's name with no track title,
-        // e.g. someone searching "Daft Punk". Offer their real top tracks to pick from.
-        let catalog: deezer.CatalogTrack[] = [];
-        let catalogArtist = "";
-        try {
-          // Loose: exact name first (the best-followed one if several share it), then a close spelling.
-          const artistMatch = await deezer.findArtistLoose(query);
-          if (artistMatch) {
-            catalogArtist = artistMatch.name;
-            catalog = await deezer.getArtistCatalog(artistMatch.id, artistMatch.name);
-          }
-        } catch (e) {
-          attempts.push({ step: "identify:artist-only", outcome: "error", detail: errText(e) });
-        }
-
-        if (catalog.length > 0) {
-          attempts.push({ step: "identify:artist-only", outcome: "hit", detail: `${catalog.length} tracks from the catalogue` });
-          return {
-            status: "ambiguous",
-            candidates: catalog.map((c, i) => ({
-              artist: c.artists.join(", "), title: c.track.title, coverArt: c.cover, album: c.album || null, year: c.year,
-              preview: c.track.preview || null, released: c.released, rank: i,
-              catalogArtist, queryArtist: c.track.artist.name,
-            })),
-            attempts,
-          };
-        }
-
         return { status: "not-found", attempts };
       }
     }
