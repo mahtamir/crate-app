@@ -193,6 +193,27 @@ export function nameLooksLike(typed: string, real: string): boolean {
   return editDistance(a, b) <= allowedEdits(Math.max(a.length, b.length));
 }
 
+/**
+ * Strips the markers that mean "the same recording, presented differently" - a live take, a remaster,
+ * a radio edit. A REMIX is deliberately not in this list: a remix is a different record a DJ may well
+ * want. Used to keep alternate versions of the searched track out of its own match list, where a
+ * 68 BPM ballad was being matched with its own 135 BPM live version.
+ */
+const SAME_RECORDING_SUFFIX =
+  /\s*[-–(\[]\s*(?:(?:19|20)\d\d\s+)?(?:live(?:\s+(?:version|at|from|in)\b.*)?|remaster(?:ed)?(?:\s+(?:19|20)\d\d)?|radio\s+edit|single\s+edit|single\s+version|mono(?:\s+version)?|stereo(?:\s+version)?|re-?recorded(?:\s+version)?)\s*[)\]]?\s*$/i;
+
+export function baseRecording(title: string): string {
+  let out = title;
+  // Twice, so "Song - Remastered 2011 - Live" collapses as well.
+  for (let i = 0; i < 2; i++) out = out.replace(SAME_RECORDING_SUFFIX, "");
+  return normalizeTitle(out);
+}
+
+/** True when two titles are the same recording, one of them merely a live take, remaster or edit. */
+export function sameRecording(a: string, b: string): boolean {
+  return baseRecording(a) === baseRecording(b);
+}
+
 export function sameArtist(a: string, b: string): boolean {
   return normalize(a) === normalize(b);
 }

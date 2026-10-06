@@ -2,7 +2,7 @@
 // a missing value is left out of the score, never filled in.
 import * as db from "./db";
 import { sourceReliability } from "./adapters";
-import { normalize, normalizeTitle } from "./normalize";
+import { artistsOverlap, normalize, normalizeTitle, sameRecording } from "./normalize";
 import type { AnalyzedTrack } from "./types";
 
 const MAX_PER_ARTIST = 3;
@@ -191,6 +191,12 @@ function sceneBonus(seed: AnalyzedTrack, cand: AnalyzedTrack): { bonus: number; 
   // same search with and without it, and how to turn it off on the server without a deploy if it
   // ever starts pushing the wrong records up the page.
   if (process.env.CRATE_NO_SCENE) return { bonus: 0, reason: null };
+  // Never between a track and its own artist. Crate is for digging up records you do not know, and an
+  // artist who self-releases has their own NAME in the label field - so "same label" quietly became
+  // "same artist" and spent its whole lift pushing the searched artist back up the page. A label earns
+  // its 2.4 points by connecting different artists (four Planeta Payner acts behind one Planeta Payner
+  // seed); it earns nothing for finding more of the act already on screen.
+  if (artistsOverlap(seed.artist, cand.artist)) return { bonus: 0, reason: null };
   if (seed.label && cand.label && normalize(seed.label) === normalize(cand.label)) {
     return { bonus: SAME_LABEL_BONUS, reason: "same label" };
   }
@@ -331,7 +337,11 @@ export function findMatches(
     : undefined;
 
   const scored = db.findByBpmWindow(seed.bpm, tempoWindow(seed.bpm))
-    .filter((t) => t.id !== seed.id && !dug.has(t.id) && !(normalize(t.artist) === seedArtist && normalizeTitle(t.title) === seedTitle))
+    // sameRecording, not an exact title: a live take or a remaster of the searched track is the
+    // searched track. "Everything I Know About Love - Live" slipped through as a separate song and
+    // then took the number two slot against the studio version it came from. A REMIX still counts as
+    // its own record and stays in the list.
+    .filter((t) => t.id !== seed.id && !dug.has(t.id) && !(artistsOverlap(t.artist, seed.artist) && sameRecording(t.title, seed.title)))
     // A track with no preview clip can't be auditioned in the app at all - showing it high in the
     // list (or at all) next to ones that play reads as broken, not as "a real match with no audio."
     // Filtered here, before the per-artist cap and limit, so "16 matches" means 16 playable ones.
