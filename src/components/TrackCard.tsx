@@ -11,7 +11,6 @@ import { CopyTrackButton } from './CopyTrackButton';
 import { trackToSavedItem } from '../lib/collections';
 import { displayArtist } from '../lib/trackDisplay';
 import { logTrackEvent } from '../lib/tracking';
-import { missingSectionLabel, missingSectionNote } from '../lib/sectionNote';
 import { cn } from '../lib/utils';
 
 interface TrackCardProps {
@@ -214,11 +213,8 @@ export const TrackCard: React.FC<TrackCardProps> = ({
       {/* Bottom Row: Intro / Drop / Outro Preview Buttons & Copy Button */}
       <div
         onClick={(e) => e.stopPropagation()}
-        // Wraps because the Spotify link made this row a button too wide on a phone: a card whose
-        // outro is missing says "NO OUTRO" rather than "OUTRO", and that one extra word pushed the
-        // last button off the screen edge. Wrapping drops the section buttons to their own line
-        // instead of cutting one in half.
-        className="flex flex-wrap items-center justify-between gap-1.5 gap-y-2 pt-0.5"
+        // One row on every card, never wrapped: a wrapped row is what made some cards taller than others.
+        className="flex items-center justify-between gap-1.5 pt-0.5"
       >
         {/* Copy + Save */}
         <div className="flex items-center gap-1.5">
@@ -253,25 +249,25 @@ export const TrackCard: React.FC<TrackCardProps> = ({
         </div>
 
         {/* Audition Segment Buttons */}
-        <div className="flex items-center gap-1.5">
-          {(['intro', 'drop', 'outro'] as const).map((segment) => {
+        <div className="flex items-center gap-1">
+          {/* A section the preview doesn't have is left out, not shown greyed with a hint under it.
+              A 30s clip that starts at its loudest part has no intro, and one that ends there has no
+              outro - normal for a short clip, not something to explain on every card - and the extra
+              label and note gave those cards a second row, so the list read as two different sizes
+              of card. With nothing drawn, every card is one row. */}
+          {(hasPreview
+            ? (['intro', 'drop', 'outro'] as const).filter((segment) => !(sections && sections[segment] === null))
+            : (['drop'] as const)
+          ).map((segment) => {
             const isActivePhase = isPlaying && auditionPhase === segment;
             const section = sections ? sections[segment] : undefined;
-            // Only disabled once analysis has shown the section isn't in the preview
-            const sectionMissing = section === null;
-            const isDisabled = !hasPreview || sectionMissing;
-            // A missing intro/outro just means the loudest part starts right away or runs to the
-            // end — expected for a short, punchy clip, not a broken button. The note under the row says so.
-            const label = !hasPreview ? 'No preview' : sectionMissing ? missingSectionLabel(segment) : segment;
+            const isDisabled = !hasPreview;
+            const label = !hasPreview ? 'No preview' : segment;
             const title = !hasPreview
               ? "No preview available for this track"
               : section
                 ? `Preview ${segment}: ${Math.round(section.start)}s–${Math.round(section.start + section.duration)}s of the clip`
-                : sectionMissing
-                  ? segment === 'intro'
-                    ? "No intro: this preview's loudest part starts right away"
-                    : "No outro: this preview's loudest part runs to the end"
-                  : `Preview ${segment}`;
+                : `Preview ${segment}`;
             return (
               <button
                 key={segment}
@@ -282,7 +278,7 @@ export const TrackCard: React.FC<TrackCardProps> = ({
                   onSelectPhase?.(segment);
                 }}
                 className={cn(
-                  "min-h-[28px] px-2.5 rounded-[4px] text-[9.5px] font-sans font-bold uppercase tracking-wider transition-colors border-[1.5px] whitespace-nowrap",
+                  "min-h-[28px] px-2 rounded-[4px] text-[9.5px] font-sans font-bold uppercase tracking-wider transition-colors border-[1.5px] whitespace-nowrap",
                   isDisabled
                     ? "bg-[#041208] text-[#A8A8B8]/60 border-[#47106B]/20 cursor-default"
                     : isActivePhase
@@ -297,9 +293,6 @@ export const TrackCard: React.FC<TrackCardProps> = ({
           })}
         </div>
       </div>
-      {hasPreview && missingSectionNote(sections) && (
-        <p className="text-[9.5px] text-[#A8A8B8]/80 font-sans mt-1.5 leading-snug">{missingSectionNote(sections)}</p>
-      )}
     </div>
   );
 };
