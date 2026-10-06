@@ -280,6 +280,8 @@ export interface VotedMatch {
   artist: string;
   title: string;
   count: number;
+  /** Reasons testers gave for flagging this match not a match (Tempo, Vibe...), with how many said each. */
+  reasons?: { reason: string; count: number }[];
 }
 
 export interface VoteSummary {
@@ -317,10 +319,29 @@ export function voteSummary(): VoteSummary {
     return out;
   };
 
+  // The reason a tester picked after flagging, per search + track, so the list can say why as well as how often
+  const reasonRows = db.prepare(
+    `SELECT detail FROM usage_events WHERE event_type = 'dislike_reason' AND detail IS NOT NULL ORDER BY id DESC LIMIT 2000`
+  ).all() as { detail: string }[];
+  const reasonsBy = new Map<string, Map<string, number>>();
+  for (const r of reasonRows) {
+    try {
+      const d = JSON.parse(r.detail);
+      const k = JSON.stringify([String(d.q ?? ""), String(d.artist ?? ""), String(d.title ?? "")]);
+      const m = reasonsBy.get(k) ?? new Map<string, number>();
+      m.set(String(d.reason ?? ""), (m.get(String(d.reason ?? "")) ?? 0) + 1);
+      reasonsBy.set(k, m);
+    } catch { /* skipped */ }
+  }
+  const topDisliked = top("dislike", "undislike").map((v) => {
+    const m = reasonsBy.get(JSON.stringify([v.seed, v.artist, v.title]));
+    return m ? { ...v, reasons: [...m].filter(([reason]) => reason).map(([reason, count]) => ({ reason, count })) } : v;
+  });
+
   return {
     likes: Math.max(0, net("like", "unlike")),
     dislikes: Math.max(0, net("dislike", "undislike")),
-    topDisliked: top("dislike", "undislike"),
+    topDisliked,
     topLiked: top("like", "unlike"),
   };
 }

@@ -23,7 +23,8 @@
     "scores": "tsx scripts/scores.ts",
     "calibrate": "tsx scripts/calibrate.ts",
     "explain": "tsx scripts/explain.ts",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "notmatch": "tsx scripts/notmatch.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

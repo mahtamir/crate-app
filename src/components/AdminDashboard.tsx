@@ -359,7 +359,7 @@ interface PoolStats {
   topArtists: { artist: string; total: number; matchable: number }[];
 }
 
-interface VotedMatch { seed: string; artist: string; title: string; count: number }
+interface VotedMatch { seed: string; artist: string; title: string; count: number; reasons?: { reason: string; count: number }[] }
 interface VoteSummary { likes: number; dislikes: number; topDisliked: VotedMatch[]; topLiked: VotedMatch[] }
 
 /** What testers said about matches: the thumbs, and which search each match was wrong or right for. */
@@ -385,6 +385,11 @@ const MatchFeedbackPanel: React.FC<{ adminKey: string }> = ({ adminKey }) => {
             <div className="min-w-0">
               <div className="truncate">{r.artist} — {r.title}</div>
               <div className="truncate text-[10.5px] text-[#A8A8B8]">for "{r.seed}"</div>
+              {r.reasons && r.reasons.length > 0 && (
+                <div className="text-[10.5px] text-[#C96470]">
+                  {r.reasons.map((x) => (x.count > 1 ? `${x.reason} ×${x.count}` : x.reason)).join(' · ')}
+                </div>
+              )}
             </div>
             <span className={`shrink-0 font-bold tabular-nums ${tone}`}>×{r.count}</span>
           </div>
