@@ -472,6 +472,18 @@ export function previewBacklog(): number {
 }
 
 /** Playable tracks whose tempo sits in [lo, hi) - the population a band's health is judged on. */
+/**
+ * Playable tracks analysed a particular way. "reccobeats-audio" is the interesting one: those were
+ * measured from a 30-second preview and have no key, which is what every seed a tester searches for
+ * becomes when ReccoBeats' catalog does not have the record.
+ */
+export function samplePlayableBySource(source: string, limit: number): AnalyzedTrack[] {
+  const rows = db
+    .prepare("SELECT * FROM tracks WHERE preview_url IS NOT NULL AND source = ? ORDER BY RANDOM() LIMIT ?")
+    .all(source, limit);
+  return rows.map(rowToTrack);
+}
+
 export function countPlayableInBand(lo: number, hi: number): number {
   return (db.prepare(
     "SELECT COUNT(*) AS n FROM tracks WHERE preview_url IS NOT NULL AND preview_url != '' AND bpm >= ? AND bpm < ?"
