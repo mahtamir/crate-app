@@ -117,6 +117,16 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
     setIsDragging(true);
   };
 
+  // Mouse drag-to-dismiss. It must leave presses on a button or link alone: capturing the pointer sends
+  // the following click to this zone instead of the button, so on a desktop the Copy icon (which sits
+  // inside the title zone), and anything else inside a drag zone, never received its click. A finger
+  // never hit this because touch uses the touch handlers above, not pointer capture.
+  const handlePointerDragStart = (e: React.PointerEvent<HTMLElement>) => {
+    if ((e.target as HTMLElement).closest('button, a, input, select, textarea, [role="button"]')) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    handleDragStart(e.clientY);
+  };
+
   const handleDragMove = (clientY: number) => {
     if (dragStartY.current === null) return;
     const delta = clientY - dragStartY.current;
@@ -177,7 +187,7 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
         onTouchStart={(e) => handleDragStart(e.touches[0].clientY)}
         onTouchMove={(e) => handleDragMove(e.touches[0].clientY)}
         onTouchEnd={handleDragEnd}
-        onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); handleDragStart(e.clientY); }}
+        onPointerDown={handlePointerDragStart}
         onPointerMove={(e) => isDragging && handleDragMove(e.clientY)}
         onPointerUp={handleDragEnd}
       >
@@ -190,7 +200,7 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
         onTouchStart={(e) => handleDragStart(e.touches[0].clientY)}
         onTouchMove={(e) => handleDragMove(e.touches[0].clientY)}
         onTouchEnd={handleDragEnd}
-        onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); handleDragStart(e.clientY); }}
+        onPointerDown={handlePointerDragStart}
         onPointerMove={(e) => isDragging && handleDragMove(e.clientY)}
         onPointerUp={handleDragEnd}
       >
@@ -247,7 +257,7 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
           onTouchStart={(e) => handleDragStart(e.touches[0].clientY)}
           onTouchMove={(e) => handleDragMove(e.touches[0].clientY)}
           onTouchEnd={handleDragEnd}
-          onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); handleDragStart(e.clientY); }}
+          onPointerDown={handlePointerDragStart}
           onPointerMove={(e) => isDragging && handleDragMove(e.clientY)}
           onPointerUp={handleDragEnd}
         >
