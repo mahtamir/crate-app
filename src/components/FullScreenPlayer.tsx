@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ExternalLink, Disc, Volume2, Search } from 'lucide-react';
+import { ExternalLink, Disc, Volume2, Search, X } from 'lucide-react';
 import { Track } from '../types';
 import { audioEngine } from '../lib/audioEngine';
 import { missingSectionLabel, missingSectionNote } from '../lib/sectionNote';
@@ -111,6 +111,14 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
       dragStartY.current = null;
     }
   }, [isOpen]);
+
+  // Esc closes it, which is what a keyboard reaches for first.
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
 
   const handleDragStart = (clientY: number) => {
     dragStartY.current = clientY;
@@ -228,6 +236,18 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
           onTouchStart={(e) => e.stopPropagation()}
           onPointerDown={(e) => e.stopPropagation()}
         >
+          {/* Dragging the sheet down is natural with a thumb and awkward with a mouse, so the way out
+              is also a plain button. Shown everywhere: on a phone it sits beside the drag handle
+              rather than replacing it. */}
+          <button
+            type="button"
+            onClick={onClose}
+            className="h-11 w-11 shrink-0 rounded-[4px] border-[1.5px] border-[#47106B] text-[#A8A8B8] flex items-center justify-center hover:text-white hover:border-[#7424A9] hover:bg-[#47106B]/30 transition-colors order-last"
+            title="Close (Esc)"
+            aria-label="Close this track"
+          >
+            <X className="w-4 h-4" />
+          </button>
           {/* The searched track has no match score to sit under, so its save stays up here. Every
               match votes inside the score box instead, where the question "is this a match" belongs. */}
           {isActiveSeed && <BookmarkButton item={saveItem} size="md" />}

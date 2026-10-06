@@ -182,8 +182,63 @@ function MainApp({ device }: { device: DeviceInfo }) {
     }
   }, [vibe, tracks, isLoadingMore, device.deviceId, followerFilter, sortBy, matchPriority]);
 
+  // Digging replaces one set of results with the next, so without this Back had nothing between the
+  // current results and the start screen: following three matches and pressing Back dropped you home
+  // instead of to where you came from. Each search stores the view it is replacing, and Back puts it
+  // straight back - no re-fetch, so it is instant and returns the SAME list, not a fresh one.
+  interface SearchSnapshot {
+    vibe: string;
+    tracks: Track[];
+    totalFound: number;
+    pageSize: number;
+    seedTrack: SeedTrackData | null;
+    queryAnalysis: QueryAnalysis | null;
+    disambiguation: TitleCandidate[] | null;
+    artistOptions: ArtistOption[];
+    searchError: string | null;
+    dugTrail: number[];
+  }
+  // Bounded: a long dig should not hold every list it ever showed in memory.
+  const MAX_BACK_STEPS = 10;
+  const searchStack = useRef<SearchSnapshot[]>([]);
+  // Only to make Back re-render when the stack changes; the stack itself lives in the ref.
+  const [backSteps, setBackSteps] = useState(0);
+
+  const snapshotRef = useRef<SearchSnapshot | null>(null);
+  snapshotRef.current = {
+    vibe, tracks, totalFound, pageSize, seedTrack, queryAnalysis, disambiguation, artistOptions, searchError,
+    dugTrail: [...dugTrail.current],
+  };
+
+  const pushSearchSnapshot = useCallback(() => {
+    const snap = snapshotRef.current;
+    // Nothing on screen yet is not a step worth returning to.
+    if (!snap || (snap.tracks.length === 0 && !snap.seedTrack && !snap.disambiguation)) return;
+    searchStack.current = [...searchStack.current, snap].slice(-MAX_BACK_STEPS);
+    setBackSteps(searchStack.current.length);
+  }, []);
+
+  const popSearchSnapshot = useCallback(() => {
+    const snap = searchStack.current[searchStack.current.length - 1];
+    if (!snap) return;
+    searchStack.current = searchStack.current.slice(0, -1);
+    setBackSteps(searchStack.current.length);
+    dugTrail.current = [...snap.dugTrail];
+    setVibe(snap.vibe);
+    setTracks(snap.tracks);
+    setTotalFound(snap.totalFound);
+    setPageSize(snap.pageSize);
+    setSeedTrack(snap.seedTrack);
+    setQueryAnalysis(snap.queryAnalysis);
+    setDisambiguation(snap.disambiguation);
+    setArtistOptions(snap.artistOptions);
+    setSearchError(snap.searchError);
+  }, []);
+
   const clearSearch = useCallback(() => {
     dugTrail.current = []; // back to the start screen is a fresh dig
+    searchStack.current = [];
+    setBackSteps(0);
     setVibe('');
     setTracks([]);
     setTotalFound(0);
@@ -204,6 +259,8 @@ function MainApp({ device }: { device: DeviceInfo }) {
   // Outermost first, so the last one is what Back closes first.
   const backLayers: (() => void)[] = [];
   if (seedTrack || tracks.length > 0 || disambiguation || searchError || vibe) backLayers.push(clearSearch);
+  // One layer per stored search, so Back walks the dig backwards before it reaches the start screen.
+  for (let i = 0; i < backSteps; i++) backLayers.push(popSearchSnapshot);
   if (activeView !== 'search') backLayers.push(() => setActiveView('search'));
   if (isInvitePanelOpen) backLayers.push(() => setIsInvitePanelOpen(false));
   if (isWhatsNewOpen) backLayers.push(() => setIsWhatsNewOpen(false));
@@ -245,6 +302,8 @@ function MainApp({ device }: { device: DeviceInfo }) {
   const performSearch = useCallback(async (searchQuery: string, priorityOverride?: MatchPriorityOption, continuingDig = false, artistId?: number) => {
     const query = searchQuery.trim();
     if (!query) return;
+    // Stored BEFORE anything is cleared, so Back can put this exact list back rather than re-running it.
+    pushSearchSnapshot();
     if (!continuingDig) dugTrail.current = [];
 
     addSearch(query);
@@ -307,7 +366,7 @@ function MainApp({ device }: { device: DeviceInfo }) {
     } finally {
       setIsSearching(false);
     }
-  }, [followerFilter, sortBy, matchPriority, addToast]);
+  }, [followerFilter, sortBy, matchPriority, addToast, pushSearchSnapshot]);
 
   const handleSearch = (e?: React.FormEvent) => {
     e?.preventDefault();
