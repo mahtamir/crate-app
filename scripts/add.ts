@@ -55,13 +55,14 @@ function existing(): Set<string> {
 async function main(): Promise<void> {
   const already = existing();
   const toWrite: string[] = [];
+  // Every name that resolved to a real artist, whether or not it was new to the list. --now works off
+  // this: asking to grow an artist already on the list is the normal case once the list is populated,
+  // and the first version did nothing at all in exactly that situation.
+  const resolved: string[] = [];
   console.log("");
 
   for (const name of names) {
-    if (already.has(normalize(name))) {
-      console.log(`  -  ${name.padEnd(28)} already on the list, skipped`);
-      continue;
-    }
+    const onList = already.has(normalize(name));
     let artist = null;
     try {
       artist = await deezer.findArtistLoose(name);
@@ -71,6 +72,11 @@ async function main(): Promise<void> {
     }
     if (!artist) {
       console.log(`  x  ${name.padEnd(28)} not found on Deezer - check the spelling, nothing added`);
+      continue;
+    }
+    resolved.push(artist.name);
+    if (onList) {
+      console.log(`  -  ${name.padEnd(28)} already on the list${GROW_NOW ? ", growing it now" : ", skipped"}`);
       continue;
     }
 
@@ -92,11 +98,12 @@ async function main(): Promise<void> {
     already.add(normalize(artist.name));
   }
 
-  if (toWrite.length === 0) {
+  if (toWrite.length === 0 && !(GROW_NOW && resolved.length > 0)) {
     console.log("\nNothing new to add.\n");
     return;
   }
 
+  if (toWrite.length > 0) {
   fs.mkdirSync(path.dirname(SEEDS), { recursive: true });
   const header = fs.existsSync(SEEDS)
     ? ""
@@ -106,18 +113,25 @@ async function main(): Promise<void> {
 
   console.log(`\n${toWrite.length} added to ${SEEDS}`);
   console.log(`The nightly job takes 5 artists a night, so these are in from tonight.`);
+  }
 
   if (GROW_NOW) {
-    console.log(`\nGrowing "${toWrite[0]}" now...\n`);
-    const r = await growLibraryAroundArtistName(toWrite[0]);
-    console.log(
-      r.skipped
-        ? `  ${r.skipped}`
-        : `  +${r.added} tracks (${r.addedPlayable} playable straight away) from ${r.artistsConfirmed} of ${r.artistsScanned} artists` +
-          `\n  The rest become playable when tonight's preview job runs.`
-    );
-    for (const e of r.errors.slice(0, 3)) console.log(`  error: ${e}`);
-  } else {
+    // Capped: pasting a long list with --now would spend the whole Deezer quota in one go and leave
+    // live searches unable to identify anything.
+    const now = resolved.slice(0, 3);
+    if (now.length < resolved.length) console.log(`\nGrowing the first ${now.length} of ${resolved.length} now - the rest wait for the nightly job.`);
+    for (const name of now) {
+      console.log(`\nGrowing "${name}" now...`);
+      const r = await growLibraryAroundArtistName(name);
+      console.log(
+        r.skipped
+          ? `  ${r.skipped}`
+          : `  +${r.added} tracks (${r.addedPlayable} playable straight away) from ${r.artistsConfirmed} of ${r.artistsScanned} artists` +
+            `\n  The rest become playable when tonight's preview job runs.`
+      );
+      for (const e of r.errors.slice(0, 3)) console.log(`  error: ${e}`);
+    }
+  } else if (toWrite.length > 0) {
     console.log(`To start one right now instead:  npm run add -- --now "${toWrite[0]}"`);
   }
   console.log("");
