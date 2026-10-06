@@ -19,6 +19,8 @@ function currentDeviceId(): string | null {
 export type TrackEventType =
   | 'save' | 'unsave' | 'play'
   | 'like' | 'unlike' | 'dislike' | 'undislike'
+  /** Which reason a tester gave after marking a match not a match. */
+  | 'dislike_reason'
   /** Copied "artist - title" off a card, and tapped through to Spotify from the details screen. */
   | 'copy_link' | 'spotify_exit';
 
