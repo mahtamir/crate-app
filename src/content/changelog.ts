@@ -44,8 +44,8 @@ export const CHANGELOG: ChangelogEntry[] = [
     icon: 'Copy',
     tag: 'Fixed',
     title: 'Himan found a big one \u{1F3C6}',
-    body: 'COPY did NOTHING on laptop. Save a track, open it, hit copy \u2014 nothing. You had to select the name and copy it by hand \u{1F480} Nobody had spotted it. Fixed, and the whole screen got a proper close button while I was in there. Keep breaking things, it genuinely helps.',
-    credit: 'Caught by Himan \u{1F3C6}',
+    body: 'COPY did nothing on laptop. Open a track, hit copy, get\u2026 nothing \u{1F480} Dead this whole time and nobody said a word. Fixed.',
+    credit: 'Caught by Himan \u2014 keep breaking things, it genuinely helps',
   },
   {
     id: '2026-10-05-desktop',
