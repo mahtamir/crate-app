@@ -90,7 +90,7 @@ for (const seed of seeds) {
   const lines: string[] = [];
   lines.push(`SEED  ${seed.artist} - ${seed.title}`);
   lines.push(`      ${Math.round(seed.bpm)} BPM  ·  label: ${seed.label}`);
-  lines.push(`      ${promoted.length} track${promoted.length > 1 ? "s" : ""} pulled onto page 1 by the label lift:`);
+  lines.push(`      ${promoted.length} track${promoted.length > 1 ? "s" : ""} pulled onto page 1 by the scene lift:`);
   for (const m of promoted.slice(0, 4)) {
     // Where the same track sat without the lift, so the size of the jump is visible
     const wasAt = without.findIndex((x) => x.track.id === m.track.id);
