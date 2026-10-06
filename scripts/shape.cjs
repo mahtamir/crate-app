@@ -46,6 +46,14 @@ row("has a genre", n("SELECT COUNT(*) n FROM tracks WHERE genres IS NOT NULL AND
 row("has a label", n("SELECT COUNT(*) n FROM tracks WHERE label IS NOT NULL AND label != ''"), pct(n("SELECT COUNT(*) n FROM tracks WHERE label IS NOT NULL AND label != ''")));
 row("has key", n("SELECT COUNT(*) n FROM tracks WHERE pitch IS NOT NULL AND mode IS NOT NULL"), pct(n("SELECT COUNT(*) n FROM tracks WHERE pitch IS NOT NULL AND mode IS NOT NULL")));
 
+// Only tracks a tester actually searched for can be analysed from a 30-second clip, and those are
+// the ones that come back without a key. Every other track in the library arrived through growth,
+// which reads the full catalogue. So this count is "how many searches land on the weak path".
+console.log("\nSEARCHES THAT LAND WITHOUT A KEY  (measured from a 30s clip, not the full track)");
+const noKey = n("SELECT COUNT(*) n FROM tracks WHERE source = 'reccobeats-audio'");
+row("tracks with no key", noKey, noKey > 0 ? "these rank on much weaker evidence" : "none");
+row("all stored tracks", n("SELECT COUNT(*) n FROM tracks"), `${((100 * noKey) / Math.max(1, n("SELECT COUNT(*) n FROM tracks"))).toFixed(1)}% of the library`);
+
 console.log("\nRELATED ARTISTS  (Deezer's own 'listeners also play' links, used to lift matches)");
 try {
   const artists = n("SELECT COUNT(DISTINCT deezer_artist_id) n FROM tracks WHERE deezer_artist_id IS NOT NULL AND preview_url IS NOT NULL AND preview_url != ''");
