@@ -105,6 +105,9 @@ export interface TitleCandidate {
   coverArt: string | null;
   album?: string | null;
   year?: string | null;
+  preview?: string | null;
+  released?: string | null;
+  rank?: number;
 }
 
 export interface SearchResponse {

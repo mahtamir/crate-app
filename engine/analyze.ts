@@ -22,6 +22,10 @@ export interface TitleCandidate {
   /** Set for an artist's catalogue listing, so the picker can show where each track is from. */
   album?: string | null;
   year?: string | null;
+  /** Artist catalogue listing only: a 30s clip to hear before digging, the full release date, and Deezer's popularity order. */
+  preview?: string | null;
+  released?: string | null;
+  rank?: number;
 }
 
 export type AnalysisOutcome =
@@ -166,8 +170,9 @@ export async function analyzeQuery(query: string): Promise<AnalysisOutcome> {
           attempts.push({ step: "identify:artist-only", outcome: "hit", detail: `${catalog.length} tracks from the catalogue` });
           return {
             status: "ambiguous",
-            candidates: catalog.map((c) => ({
+            candidates: catalog.map((c, i) => ({
               artist: c.track.artist.name, title: c.track.title, coverArt: c.cover, album: c.album || null, year: c.year,
+              preview: c.track.preview || null, released: c.released, rank: i,
             })),
             attempts,
           };

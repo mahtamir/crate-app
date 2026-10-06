@@ -155,6 +155,8 @@ export interface CatalogTrack {
   track: DeezerTrack;
   album: string;
   year: string | null;
+  /** Full release date when Deezer gives one - what "newest first" sorts on. */
+  released: string | null;
   cover: string | null;
 }
 
@@ -180,6 +182,7 @@ export async function getArtistCatalog(artistId: number, cap = 40, maxAlbums = 1
           track: { ...t, album: { id: al.id, title: al.title, cover_big: al.cover_big, cover_medium: al.cover_medium, release_date: al.release_date } },
           album: al.title,
           year: al.release_date ? String(al.release_date).slice(0, 4) : null,
+          released: al.release_date || null,
           cover: al.cover_big || al.cover_medium || null,
         }));
     } catch {
@@ -198,7 +201,7 @@ export async function getArtistCatalog(artistId: number, cap = 40, maxAlbums = 1
     out.push(c);
   };
   const byTitle = new Map(fromAlbums.flat().map((c) => [normalizeTitle(c.track.title), c]));
-  for (const t of top) take(byTitle.get(normalizeTitle(t.title)) ?? { track: t, album: t.album?.title ?? "", year: (t.album?.release_date ?? t.release_date ?? "").slice(0, 4) || null, cover: coverOf(t) });
+  for (const t of top) take(byTitle.get(normalizeTitle(t.title)) ?? { track: t, album: t.album?.title ?? "", year: (t.album?.release_date ?? t.release_date ?? "").slice(0, 4) || null, released: t.album?.release_date ?? t.release_date ?? null, cover: coverOf(t) });
   for (const c of fromAlbums.flat()) take(c);
   return out;
 }

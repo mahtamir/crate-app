@@ -2,6 +2,7 @@ import React, { useMemo, useEffect, useState } from 'react';
 import { Disc, AlertCircle, Sparkles } from 'lucide-react';
 import { Track, QueryAnalysis, SeedTrackData, TitleCandidate } from '../types';
 import { TrackCard } from './TrackCard';
+import { CandidatePicker } from './CandidatePicker';
 import { SeedTrackHeader } from './SeedTrackHeader';
 import { FollowerFilterOption, SortOption } from './CompactFilterBar';
 import { seedTrackToTrack } from '../lib/trackDisplay';
@@ -155,19 +156,6 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
   const isSeedPlaying = playingTrackId === 'seed-track-reference';
   const isSeedLoading = loadingTrackId === 'seed-track-reference';
 
-  const CANDIDATE_PREVIEW_COUNT = 6;
-  const [showAllCandidates, setShowAllCandidates] = useState(false);
-  useEffect(() => {
-    setShowAllCandidates(false);
-  }, [disambiguation]);
-  const visibleCandidates = showAllCandidates ? disambiguation : disambiguation?.slice(0, CANDIDATE_PREVIEW_COUNT);
-  const hiddenCandidateCount = disambiguation ? disambiguation.length - CANDIDATE_PREVIEW_COUNT : 0;
-  // An artist search lists one artist's tracks: say the name once up top and show where each track
-  // is from, instead of repeating the name on every row.
-  const singleArtist = disambiguation && disambiguation.length > 0 && disambiguation.every((c) => c.artist === disambiguation[0].artist)
-    ? disambiguation[0].artist
-    : null;
-
   return (
     <div className="flex-1 flex flex-col h-full bg-[#041208] overflow-y-auto px-3.5 py-2.5 select-none">
       {/* Search error notification */}
@@ -178,56 +166,9 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
         </div>
       )}
 
-      {/* Several different songs share the searched title - pick the right one instead of guessing */}
+      {/* Several songs share the searched title, or an artist was searched: pick the track instead of guessing */}
       {disambiguation && disambiguation.length > 0 && (
-        <div className="mb-3">
-          <div className="p-3 bg-[#1a1a2e] border-[1.5px] border-[#7424A9]/50 text-white/90 rounded-[4px] text-xs flex items-center gap-2 mb-2 font-sans">
-            <AlertCircle className="w-4 h-4 shrink-0 text-[#9b39df]" />
-            <p className="leading-snug">
-              {singleArtist ? <>{disambiguation?.length} tracks by <span className="font-bold text-white">{singleArtist}</span> · pick one to dig from</> : 'Pick the track you meant:'}
-            </p>
-          </div>
-          <div className="flex flex-col gap-1.5">
-            {visibleCandidates?.map((candidate, idx) => (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => onSelectCandidate(candidate)}
-                className="group p-2.5 rounded-[4px] bg-[#1a1a2e] border-[1.5px] border-[#47106B] hover:border-[#1F6131] hover:bg-[#1F6131]/10 text-left transition-all cursor-pointer flex items-center gap-2.5 shadow-sm active:scale-[0.99]"
-              >
-                <div className="w-10 h-10 rounded-[3px] overflow-hidden bg-[#041208] border-[1.5px] border-[#47106B] shrink-0 flex items-center justify-center">
-                  {candidate.coverArt ? (
-                    <img src={candidate.coverArt} alt="" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
-                  ) : (
-                    <Disc className="w-4 h-4 text-[#A8A8B8]" />
-                  )}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-sans font-bold text-white group-hover:text-[#2ebd54] transition-colors truncate">
-                    {candidate.artist}
-                  </p>
-                  <p className="text-[11px] font-sans text-white/80 truncate">
-                    {candidate.title}
-                  </p>
-                  {(candidate.album || candidate.year) && (
-                    <p className="text-[10px] font-sans text-[#A8A8B8] truncate">
-                      {candidate.album ? `from ${candidate.album}` : ''}{candidate.album && candidate.year ? ' · ' : ''}{candidate.year ? `released ${candidate.year}` : ''}
-                    </p>
-                  )}
-                </div>
-              </button>
-            ))}
-          </div>
-          {!showAllCandidates && hiddenCandidateCount > 0 && (
-            <button
-              type="button"
-              onClick={() => setShowAllCandidates(true)}
-              className="w-full mt-1.5 py-2 rounded-[4px] border-[1.5px] border-dashed border-[#47106B] text-[11px] font-sans font-bold uppercase tracking-wider text-[#A8A8B8] hover:text-white hover:border-[#7424A9] transition-colors"
-            >
-              Show {hiddenCandidateCount} more
-            </button>
-          )}
-        </div>
+        <CandidatePicker candidates={disambiguation} onSelect={onSelectCandidate} />
       )}
 
       {/* Startup Flow: 5 Pre-Curated Genre Entry Points - also shown below a "not found" message so the page never goes empty */}
