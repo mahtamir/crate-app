@@ -80,9 +80,10 @@ console.log("WHAT THEY SAID WAS OFF");
 for (const [reason, n] of [...byReason].sort((a, b) => b[1] - a[1])) console.log(`  ${reason.padEnd(18)} ${String(n).padStart(3)}`);
 
 // What the engine measured, per flag
-interface Measured { flag: Flag; rank: number | null; score: number | null; shortfall: { name: string; flagged: number; typical: number }[]; seedLabel: string; bpmGap: number | null }
+interface Measured { scene?: string; seedScene?: string; flag: Flag; rank: number | null; score: number | null; shortfall: { name: string; flagged: number; typical: number }[]; seedLabel: string; bpmGap: number | null }
 const measured: Measured[] = [];
-const topCache = new Map<string, { list: ReturnType<typeof findMatches>; seedLabel: string } | null>();
+const topCache = new Map<string, { list: ReturnType<typeof findMatches>; seedLabel: string; scene: string } | null>();
+const sceneOf = (t: { label?: string | null; genres?: string[] }) => `${t.label || "no label"}${t.genres && t.genres.length ? " · " + t.genres.slice(0, 3).join(", ") : " · no genre"}`;
 
 for (const f of flags) {
   if (!topCache.has(f.q)) {
@@ -90,7 +91,7 @@ for (const f of flags) {
     if (!seed) topCache.set(f.q, null);
     else {
       const bpm = seed.bpm ? `${Math.round(seed.bpm)} BPM` : "BPM unknown";
-      topCache.set(f.q, { list: findMatches(seed, "score", "balanced", 400), seedLabel: `${seed.artist} - ${seed.title} (${bpm})` });
+      topCache.set(f.q, { list: findMatches(seed, "score", "balanced", 400), seedLabel: `${seed.artist} - ${seed.title} (${bpm})`, scene: sceneOf(seed) });
     }
   }
   const entry = topCache.get(f.q);
@@ -100,7 +101,7 @@ for (const f of flags) {
   const m = entry.list[idx];
   const typical = (name: string) => avg(entry.list.slice(0, TOP).map((x) => x.parts?.find((p) => p.name === name)?.similarity).filter((v): v is number => typeof v === "number"));
   const shortfall = (m.parts ?? []).map((p) => ({ name: p.name, flagged: p.similarity, typical: typical(p.name) })).sort((a, b) => (b.typical - b.flagged) - (a.typical - a.flagged));
-  measured.push({ flag: f, rank: idx + 1, score: m.score, shortfall, seedLabel: entry.seedLabel, bpmGap: m.bpmDelta });
+  measured.push({ scene: sceneOf(m.track), seedScene: entry.scene, flag: f, rank: idx + 1, score: m.score, shortfall, seedLabel: entry.seedLabel, bpmGap: m.bpmDelta });
 }
 
 console.log(`\nONE BY ONE  (newest first, up to 25)\n`);
@@ -109,6 +110,7 @@ for (const x of measured.slice(0, 25)) {
   console.log(`  ${f.name} · ${ago(f.at)} · ${f.reason ?? "no reason given"}`);
   console.log(`    searched   ${x.seedLabel}`);
   console.log(`    flagged    ${f.artist} - ${f.title}${x.rank ? `   (now #${x.rank}, score ${x.score!.toFixed(1)}${x.bpmGap !== null ? `, ${Math.abs(x.bpmGap).toFixed(0)} BPM apart` : ""})` : "   (not in this search's list any more)"}`);
+  if (x.scene) console.log(`    scene      seed: ${x.seedScene}   |   flagged: ${x.scene}`);
   if (x.shortfall.length) {
     const worst = x.shortfall.slice(0, 2).filter((s) => s.typical - s.flagged > 0.1);
     console.log(`    measured   ${worst.length
