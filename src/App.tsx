@@ -315,7 +315,8 @@ function MainApp({ device }: { device: DeviceInfo }) {
   }, [performSearch]);
 
   const handleSelectCandidate = useCallback((candidate: TitleCandidate) => {
-    const query = `${candidate.artist} - ${candidate.title}`;
+    // An artist's list shows every credited name, but the track is found under its main artist.
+    const query = `${candidate.queryArtist ?? candidate.artist} - ${candidate.title}`;
     setVibe(query);
     performSearch(query);
   }, [performSearch]);

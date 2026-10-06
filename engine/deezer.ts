@@ -153,6 +153,8 @@ export async function getArtistTopTracks(artistId: number, limit = 10): Promise<
 
 export interface CatalogTrack {
   track: DeezerTrack;
+  /** Everyone credited, the searched artist first - Deezer files a collab under its main artist only. */
+  artists: string[];
   album: string;
   year: string | null;
   /** Full release date when Deezer gives one - what "newest first" sorts on. */
@@ -166,20 +168,37 @@ export interface CatalogTrack {
  * entry per title (singles reappear on albums and EPs). One call for the albums plus one per album,
  * so it is capped; the picker only shows it, nothing here is stored.
  */
-export async function getArtistCatalog(artistId: number, cap = 40, maxAlbums = 10): Promise<CatalogTrack[]> {
+export async function getArtistCatalog(artistId: number, artistName: string, cap = 40, maxAlbums = 10): Promise<CatalogTrack[]> {
   const top = await getArtistTopTracks(artistId, 15).catch(() => [] as DeezerTrack[]);
   const albums = ((await deezer<{ data: any[] }>(`/artist/${artistId}/albums?limit=100`).catch(() => ({ data: [] }))).data || [])
     .filter((a) => a?.id)
     .sort((a, b) => String(b.release_date || "").localeCompare(String(a.release_date || "")))
     .slice(0, maxAlbums);
 
+  // Names credited on a track, the searched artist first. Tracks Deezer files under a collaborator
+  // ("VERMILLION 01" is Ignez's, with Rødhåd credited beside her) would otherwise show no trace of
+  // the artist whose list this is.
+  const credit = (main: string, others: { id?: number; name: string }[] = []): string[] => {
+    const all = [{ id: undefined as number | undefined, name: main }, ...others];
+    const names = [artistName];
+    for (const c of all) if (c.id !== artistId && !names.some((n) => sameArtist(n, c.name))) names.push(c.name);
+    return names;
+  };
+
   const fromAlbums = await Promise.all(albums.map(async (al): Promise<CatalogTrack[]> => {
     try {
-      const res = await deezer<{ data: DeezerTrack[] }>(`/album/${al.id}/tracks?limit=100`);
-      return (res.data || [])
-        .filter((t) => t.artist?.id === artistId)
+      // The album itself, not just its track list: only the album carries the co-credits.
+      const full = await deezer<any>(`/album/${al.id}`);
+      const tracks: DeezerTrack[] = full?.tracks?.data || [];
+      const albumCredits: { id: number; name: string }[] = full?.contributors || [];
+      const heIsCoCredit = albumCredits.some((c) => c.id === artistId) && full?.artist?.id !== artistId && !/various artists/i.test(full?.artist?.name || "");
+      return tracks
+        // His own tracks - or, on a release credited to someone else with him beside them, all of it.
+        // A DJ mix or compilation credited to him is not: its tracks belong to other artists.
+        .filter((t) => t.artist?.id === artistId || heIsCoCredit)
         .map((t) => ({
           track: { ...t, album: { id: al.id, title: al.title, cover_big: al.cover_big, cover_medium: al.cover_medium, release_date: al.release_date } },
+          artists: credit(t.artist?.name ?? "", albumCredits.filter((c) => c.id !== artistId && c.name !== t.artist?.name)),
           album: al.title,
           year: al.release_date ? String(al.release_date).slice(0, 4) : null,
           released: al.release_date || null,
@@ -201,7 +220,12 @@ export async function getArtistCatalog(artistId: number, cap = 40, maxAlbums = 1
     out.push(c);
   };
   const byTitle = new Map(fromAlbums.flat().map((c) => [normalizeTitle(c.track.title), c]));
-  for (const t of top) take(byTitle.get(normalizeTitle(t.title)) ?? { track: t, album: t.album?.title ?? "", year: (t.album?.release_date ?? t.release_date ?? "").slice(0, 4) || null, released: t.album?.release_date ?? t.release_date ?? null, cover: coverOf(t) });
+  for (const t of top) {
+    // Top tracks come with each track's own credits, which are the better ones to show.
+    const names = credit(t.artist.name, (t.contributors ?? []) as { id?: number; name: string }[]);
+    const base = byTitle.get(normalizeTitle(t.title)) ?? { track: t, album: t.album?.title ?? "", year: (t.album?.release_date ?? t.release_date ?? "").slice(0, 4) || null, released: t.album?.release_date ?? t.release_date ?? null, cover: coverOf(t) };
+    take({ ...base, artists: names });
+  }
   for (const c of fromAlbums.flat()) take(c);
   return out;
 }

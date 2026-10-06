@@ -8,14 +8,6 @@ type ArtistSort = 'popular' | 'newest' | 'album';
 const PREVIEW_COUNT_TITLES = 6;
 const PREVIEW_COUNT_ARTIST = 10;
 
-/** Remix, version, dub, edit... named in brackets or after a dash - "(Original Mix)" is not a remix. */
-function isRemix(title: string): boolean {
-  const notes = [...title.matchAll(/[(\[]([^)\]]*)[)\]]/g)].map((m) => m[1]);
-  const dash = title.split(' - ').slice(1).join(' ');
-  if (dash) notes.push(dash);
-  return notes.some((n) => !/^\s*original(\s+mix)?\s*$/i.test(n) && /remix|\bmix\b|version|\bedit\b|\bdub\b|rework|bootleg|\bvip\b/i.test(n));
-}
-
 interface Props {
   candidates: TitleCandidate[];
   onSelect: (candidate: TitleCandidate) => void;
@@ -23,12 +15,11 @@ interface Props {
 
 export const CandidatePicker: React.FC<Props> = ({ candidates, onSelect }) => {
   const singleArtist =
-    candidates.length > 0 && candidates.every((c) => c.artist === candidates[0].artist) && candidates.some((c) => c.rank !== undefined)
-      ? candidates[0].artist
+    candidates.length > 0 && candidates[0].catalogArtist && candidates.every((c) => c.catalogArtist === candidates[0].catalogArtist)
+      ? candidates[0].catalogArtist
       : null;
 
   const [sort, setSort] = useState<ArtistSort>('popular');
-  const [hideRemixes, setHideRemixes] = useState(false);
   const [showAll, setShowAll] = useState(false);
 
   // One clip at a time, through the app's own audio engine (the one with the phone-audio fixes).
@@ -46,7 +37,6 @@ export const CandidatePicker: React.FC<Props> = ({ candidates, onSelect }) => {
 
   useEffect(() => {
     setSort('popular');
-    setHideRemixes(false);
     setShowAll(false);
     stop();
   }, [candidates]);
@@ -70,7 +60,7 @@ export const CandidatePicker: React.FC<Props> = ({ candidates, onSelect }) => {
 
   const list = useMemo(() => {
     if (!singleArtist) return candidates;
-    let out = candidates.map((c, i) => ({ c, i })).filter(({ c }) => !(hideRemixes && isRemix(c.title)));
+    let out = candidates.map((c, i) => ({ c, i }));
     if (sort === 'newest') {
       out = [...out].sort((a, b) => (b.c.released ?? '').localeCompare(a.c.released ?? '') || a.i - b.i);
     } else if (sort === 'album') {
@@ -79,7 +69,7 @@ export const CandidatePicker: React.FC<Props> = ({ candidates, onSelect }) => {
       out = [...out].sort((a, b) => (order.get(a.c.album ?? '')! - order.get(b.c.album ?? '')!) || a.i - b.i);
     }
     return out.map(({ c }) => c);
-  }, [candidates, singleArtist, sort, hideRemixes]);
+  }, [candidates, singleArtist, sort]);
 
   const previewCount = singleArtist ? PREVIEW_COUNT_ARTIST : PREVIEW_COUNT_TITLES;
   const visible = showAll ? list : list.slice(0, previewCount);
@@ -108,7 +98,6 @@ export const CandidatePicker: React.FC<Props> = ({ candidates, onSelect }) => {
           <button type="button" className={chip(sort === 'popular')} onClick={() => setSort('popular')}>Popular</button>
           <button type="button" className={chip(sort === 'newest')} onClick={() => setSort('newest')}>Newest</button>
           <button type="button" className={chip(sort === 'album')} onClick={() => setSort('album')}>By album</button>
-          <button type="button" className={chip(hideRemixes)} onClick={() => setHideRemixes((v) => !v)}>No remixes</button>
         </div>
       )}
 
@@ -161,9 +150,6 @@ export const CandidatePicker: React.FC<Props> = ({ candidates, onSelect }) => {
             </div>
           );
         })}
-        {singleArtist && list.length === 0 && (
-          <p className="text-[11px] font-sans text-[#A8A8B8] py-3 text-center">Everything here is a remix - turn "No remixes" off to see it.</p>
-        )}
       </div>
 
       {!showAll && hidden > 0 && (

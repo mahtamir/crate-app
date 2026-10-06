@@ -108,6 +108,8 @@ export interface TitleCandidate {
   preview?: string | null;
   released?: string | null;
   rank?: number;
+  catalogArtist?: string;
+  queryArtist?: string;
 }
 
 export interface SearchResponse {
