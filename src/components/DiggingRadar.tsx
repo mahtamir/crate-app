@@ -162,6 +162,11 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
   }, [disambiguation]);
   const visibleCandidates = showAllCandidates ? disambiguation : disambiguation?.slice(0, CANDIDATE_PREVIEW_COUNT);
   const hiddenCandidateCount = disambiguation ? disambiguation.length - CANDIDATE_PREVIEW_COUNT : 0;
+  // An artist search lists one artist's tracks: say the name once up top and show where each track
+  // is from, instead of repeating the name on every row.
+  const singleArtist = disambiguation && disambiguation.length > 0 && disambiguation.every((c) => c.artist === disambiguation[0].artist)
+    ? disambiguation[0].artist
+    : null;
 
   return (
     <div className="flex-1 flex flex-col h-full bg-[#041208] overflow-y-auto px-3.5 py-2.5 select-none">
@@ -178,7 +183,9 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
         <div className="mb-3">
           <div className="p-3 bg-[#1a1a2e] border-[1.5px] border-[#7424A9]/50 text-white/90 rounded-[4px] text-xs flex items-center gap-2 mb-2 font-sans">
             <AlertCircle className="w-4 h-4 shrink-0 text-[#9b39df]" />
-            <p className="leading-snug">Pick the track you meant:</p>
+            <p className="leading-snug">
+              {singleArtist ? <>Tracks by <span className="font-bold text-white">{singleArtist}</span> · pick one to dig from</> : 'Pick the track you meant:'}
+            </p>
           </div>
           <div className="flex flex-col gap-1.5">
             {visibleCandidates?.map((candidate, idx) => (
@@ -197,10 +204,12 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-sans font-bold text-white group-hover:text-[#2ebd54] transition-colors truncate">
-                    {candidate.artist}
+                    {singleArtist ? candidate.title : candidate.artist}
                   </p>
                   <p className="text-[10.5px] font-sans text-[#A8A8B8] truncate">
-                    {candidate.title}
+                    {singleArtist
+                      ? [candidate.album, candidate.year].filter(Boolean).join(' · ')
+                      : candidate.title}
                   </p>
                 </div>
               </button>

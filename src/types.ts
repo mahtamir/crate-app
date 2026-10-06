@@ -103,6 +103,8 @@ export interface TitleCandidate {
   artist: string;
   title: string;
   coverArt: string | null;
+  album?: string | null;
+  year?: string | null;
 }
 
 export interface SearchResponse {

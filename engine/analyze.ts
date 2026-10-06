@@ -19,6 +19,9 @@ export interface TitleCandidate {
   artist: string;
   title: string;
   coverArt: string | null;
+  /** Set for an artist's catalogue listing, so the picker can show where each track is from. */
+  album?: string | null;
+  year?: string | null;
 }
 
 export type AnalysisOutcome =
@@ -150,19 +153,22 @@ export async function analyzeQuery(query: string): Promise<AnalysisOutcome> {
       } else {
         // No title match at all - the query might just be an artist's name with no track title,
         // e.g. someone searching "Daft Punk". Offer their real top tracks to pick from.
-        let artistTracks: DeezerTrack[] = [];
+        let catalog: deezer.CatalogTrack[] = [];
         try {
-          const artistMatch = await deezer.findArtistExact(query);
-          if (artistMatch) artistTracks = await deezer.getArtistTopTracks(artistMatch.id, 15);
+          // Loose: exact name first (the best-followed one if several share it), then a close spelling.
+          const artistMatch = await deezer.findArtistLoose(query);
+          if (artistMatch) catalog = await deezer.getArtistCatalog(artistMatch.id);
         } catch (e) {
           attempts.push({ step: "identify:artist-only", outcome: "error", detail: errText(e) });
         }
 
-        if (artistTracks.length > 0) {
-          attempts.push({ step: "identify:artist-only", outcome: "hit", detail: `${artistTracks.length} top tracks` });
+        if (catalog.length > 0) {
+          attempts.push({ step: "identify:artist-only", outcome: "hit", detail: `${catalog.length} tracks from the catalogue` });
           return {
             status: "ambiguous",
-            candidates: artistTracks.map((t) => ({ artist: t.artist.name, title: t.title, coverArt: deezer.coverOf(t) })),
+            candidates: catalog.map((c) => ({
+              artist: c.track.artist.name, title: c.track.title, coverArt: c.cover, album: c.album || null, year: c.year,
+            })),
             attempts,
           };
         }

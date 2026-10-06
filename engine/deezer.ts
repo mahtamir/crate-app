@@ -2,7 +2,7 @@
 // related artists, and a BPM field that is 0 when unknown (which is most underground tracks).
 import { fetchJson } from "./http";
 import type { TrackIdentity } from "./types";
-import { nameIsExtensionOf, nameLooksLike, queryFuzzyMatchesTrack, queryIsJustTitle, queryMatchesTrack, sameArtist, titleWordsMissingFromQuery } from "./normalize";
+import { normalizeTitle, nameIsExtensionOf, nameLooksLike, queryFuzzyMatchesTrack, queryIsJustTitle, queryMatchesTrack, sameArtist, titleWordsMissingFromQuery } from "./normalize";
 
 const BASE = "https://api.deezer.com";
 
@@ -23,6 +23,7 @@ export interface DeezerArtist {
   id: number;
   name: string;
   nb_fan: number;
+  nb_album?: number;
 }
 
 // Deezer's quota is shared by everything here, so background work can starve live searches: once it
@@ -110,7 +111,8 @@ export async function findCandidatesByTitle(query: string, limit = 25): Promise<
 
 export async function findArtistExact(name: string): Promise<DeezerArtist | null> {
   const res = await deezer<{ data: DeezerArtist[] }>(`/search/artist?q=${encodeURIComponent(name)}&limit=10`);
-  return (res.data || []).find((a) => sameArtist(a.name, name)) ?? null;
+  // Namesakes are common ("Andy Martin" has at least two), and Deezer does not list the real one first.
+  return (res.data || []).filter((a) => sameArtist(a.name, name)).sort((x, y) => (y.nb_fan ?? 0) - (x.nb_fan ?? 0))[0] ?? null;
 }
 
 /**
@@ -147,6 +149,58 @@ export async function getRelatedArtists(artistId: number, limit = 10): Promise<D
 export async function getArtistTopTracks(artistId: number, limit = 10): Promise<DeezerTrack[]> {
   const res = await deezer<{ data: DeezerTrack[] }>(`/artist/${artistId}/top?limit=${limit}`);
   return res.data || [];
+}
+
+export interface CatalogTrack {
+  track: DeezerTrack;
+  album: string;
+  year: string | null;
+  cover: string | null;
+}
+
+/**
+ * An artist's whole catalogue, not just Deezer's "top tracks" - which for a small artist is five
+ * songs out of eleven albums. The popular ones come first, then everything else newest-first, one
+ * entry per title (singles reappear on albums and EPs). One call for the albums plus one per album,
+ * so it is capped; the picker only shows it, nothing here is stored.
+ */
+export async function getArtistCatalog(artistId: number, cap = 40, maxAlbums = 10): Promise<CatalogTrack[]> {
+  const top = await getArtistTopTracks(artistId, 15).catch(() => [] as DeezerTrack[]);
+  const albums = ((await deezer<{ data: any[] }>(`/artist/${artistId}/albums?limit=100`).catch(() => ({ data: [] }))).data || [])
+    .filter((a) => a?.id)
+    .sort((a, b) => String(b.release_date || "").localeCompare(String(a.release_date || "")))
+    .slice(0, maxAlbums);
+
+  const fromAlbums = await Promise.all(albums.map(async (al): Promise<CatalogTrack[]> => {
+    try {
+      const res = await deezer<{ data: DeezerTrack[] }>(`/album/${al.id}/tracks?limit=100`);
+      return (res.data || [])
+        .filter((t) => t.artist?.id === artistId)
+        .map((t) => ({
+          track: { ...t, album: { id: al.id, title: al.title, cover_big: al.cover_big, cover_medium: al.cover_medium, release_date: al.release_date } },
+          album: al.title,
+          year: al.release_date ? String(al.release_date).slice(0, 4) : null,
+          cover: al.cover_big || al.cover_medium || null,
+        }));
+    } catch {
+      return [];
+    }
+  }));
+
+  const seen = new Set<string>();
+  const out: CatalogTrack[] = [];
+  const take = (c: CatalogTrack) => {
+    const key = normalizeTitle(c.track.title);
+    // Drumless/karaoke editions and studio outtakes repeat a whole album under other names.
+    if (/drumless|karaoke|outtake/i.test(c.track.title)) return;
+    if (seen.has(key) || out.length >= cap) return;
+    seen.add(key);
+    out.push(c);
+  };
+  const byTitle = new Map(fromAlbums.flat().map((c) => [normalizeTitle(c.track.title), c]));
+  for (const t of top) take(byTitle.get(normalizeTitle(t.title)) ?? { track: t, album: t.album?.title ?? "", year: (t.album?.release_date ?? t.release_date ?? "").slice(0, 4) || null, cover: coverOf(t) });
+  for (const c of fromAlbums.flat()) take(c);
+  return out;
 }
 
 // Distributors and aggregators appear in Deezer's label field just like a real imprint does, but they
