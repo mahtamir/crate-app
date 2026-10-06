@@ -1,0 +1,126 @@
+// Adds artists to the seed list, checking each one against Deezer first.
+//
+//   npm run add -- "Burial" "Objekt" "Shanti Celeste"
+//   npm run add -- "Anetha - Watch us glow"        (a track works too - the artist is taken from it)
+//   npm run add -- --now "Burial"                  (grow it immediately instead of waiting for tonight)
+//
+// Every name is looked up before it is written down, so a typo or a namesake is caught here rather
+// than silently seeding the wrong scene at 2am. What gets added goes to data/seeds.txt, which is
+// server-local and never touched by a deploy.
+//
+// Growing an artist means: that artist, plus the ten artists Deezer says sit closest to them, plus
+// their catalogs. So one good name is really eleven artists' worth of music.
+import fs from "fs";
+import path from "path";
+import "dotenv/config";
+import * as deezer from "../engine/deezer";
+import { growLibraryAroundArtistName } from "../engine/discover";
+import { normalize } from "../engine/normalize";
+
+const GROW_NOW = process.argv.includes("--now");
+const names = process.argv
+  .slice(2)
+  .filter((a) => a !== "--" && a !== "--now")
+  // "Anetha - Watch us glow" is a track; the artist is the part before the dash.
+  .map((a) => a.split(" - ")[0].trim())
+  .filter(Boolean);
+
+if (names.length === 0) {
+  console.log(`
+Usage:  npm run add -- "Artist One" "Artist Two"
+
+  Each name is checked on Deezer before anything is written.
+  Add --now to grow the first one straight away instead of waiting for tonight.
+`);
+  process.exit(1);
+}
+
+// The same file grow.ts reads, resolved the same way: an override if one is set, otherwise the
+// server-local data/seeds.txt, which a deploy never touches.
+const SEEDS = process.env.CRATE_SEEDS_PATH || path.resolve(process.cwd(), "data", "seeds.txt");
+
+function existing(): Set<string> {
+  const files = [SEEDS, path.resolve(process.cwd(), "seeds.txt")];
+  const out = new Set<string>();
+  for (const f of files) {
+    if (!fs.existsSync(f)) continue;
+    for (const l of fs.readFileSync(f, "utf8").split("\n")) {
+      const t = l.trim();
+      if (t && !t.startsWith("#")) out.add(normalize(t));
+    }
+  }
+  return out;
+}
+
+async function main(): Promise<void> {
+  const already = existing();
+  const toWrite: string[] = [];
+  console.log("");
+
+  for (const name of names) {
+    if (already.has(normalize(name))) {
+      console.log(`  -  ${name.padEnd(28)} already on the list, skipped`);
+      continue;
+    }
+    let artist = null;
+    try {
+      artist = await deezer.findArtistLoose(name);
+    } catch (e) {
+      console.log(`  !  ${name.padEnd(28)} Deezer error: ${(e as Error).message}`);
+      continue;
+    }
+    if (!artist) {
+      console.log(`  x  ${name.padEnd(28)} not found on Deezer - check the spelling, nothing added`);
+      continue;
+    }
+
+    // Growth works outward through Deezer's related artists. An artist with none is a dead end: the
+    // seed's own catalog still goes in, but there is no scene behind them to pull.
+    let related = 0;
+    try {
+      related = (await deezer.getRelatedArtists(artist.id, 10)).length;
+    } catch { /* leave as unknown */ }
+
+    const found = artist.name.toLowerCase() === name.toLowerCase() ? "" : `  (matched "${artist.name}")`;
+    const warn = related === 0 ? "  <- Deezer lists NO related artists, so only their own tracks come in" : "";
+    console.log(
+      `  +  ${name.padEnd(28)} ${String(artist.nb_fan ?? 0).padStart(8)} fans, ${String(artist.nb_album ?? 0).padStart(3)} albums, ` +
+        `${String(related).padStart(2)} related${found}${warn}`
+    );
+    toWrite.push(artist.name);
+    already.add(normalize(name));
+    already.add(normalize(artist.name));
+  }
+
+  if (toWrite.length === 0) {
+    console.log("\nNothing new to add.\n");
+    return;
+  }
+
+  fs.mkdirSync(path.dirname(SEEDS), { recursive: true });
+  const header = fs.existsSync(SEEDS)
+    ? ""
+    : "# Artists added from the server with: npm run add -- \"Name\"\n# One per line. The nightly job works down this list.\n";
+  const stamp = new Date().toISOString().slice(0, 10);
+  fs.appendFileSync(SEEDS, `${header}\n# added ${stamp}\n${toWrite.join("\n")}\n`);
+
+  console.log(`\n${toWrite.length} added to ${SEEDS}`);
+  console.log(`The nightly job takes 5 artists a night, so these are in from tonight.`);
+
+  if (GROW_NOW) {
+    console.log(`\nGrowing "${toWrite[0]}" now...\n`);
+    const r = await growLibraryAroundArtistName(toWrite[0]);
+    console.log(
+      r.skipped
+        ? `  ${r.skipped}`
+        : `  +${r.added} tracks (${r.addedPlayable} playable straight away) from ${r.artistsConfirmed} of ${r.artistsScanned} artists` +
+          `\n  The rest become playable when tonight's preview job runs.`
+    );
+    for (const e of r.errors.slice(0, 3)) console.log(`  error: ${e}`);
+  } else {
+    console.log(`To start one right now instead:  npm run add -- --now "${toWrite[0]}"`);
+  }
+  console.log("");
+}
+
+main().then(() => process.exit(0), (e) => { console.log(`Failed: ${(e as Error).message}`); process.exit(1); });

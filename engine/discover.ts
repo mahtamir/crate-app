@@ -29,7 +29,15 @@ const RELEASE_BATCH = 6;
 // the work done on it. Capping these keeps every related artist - the scene coverage - while slowing
 // the part that actually costs. The seed's own artist is exempt, and the tracks left out are not lost:
 // the artist is revisited after REEXPAND_AFTER_DAYS and the next few are taken then.
-const EXTRAS_PER_RELATED_ARTIST = 8;
+//
+// Raised from 8 once the backlog that justified it was gone (21,865 waiting then, 403 now - the
+// overnight job clears far more in a night than this adds). The low cap had a side effect worth
+// naming: the tracks that "arrive playable" are the artist's Deezer TOP 15, which for a producer are
+// their club records at their usual tempo. Everything slower, longer or stranger is an album track,
+// and album tracks were exactly what the cap threw away - so the pool kept thickening at 115-135 BPM
+// and stayed thin at the edges, no matter who was seeded. Env-settable so it can be tuned on the
+// server without a deploy.
+const EXTRAS_PER_RELATED_ARTIST = Number(process.env.CRATE_EXTRAS_PER_ARTIST || 25);
 
 export interface PreviewBackfillReport {
   attempted: number;
