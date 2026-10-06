@@ -15,6 +15,38 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-10-06-artist-search',
+    date: '2026-10-06',
+    icon: 'Search',
+    tag: 'Added',
+    title: 'Type just an artist name',
+    body: 'You used to get a handful of their tracks \u{1F644} Now it\u2019s the whole catalogue \u2014 sort by popular, newest or album, and tap play to hear any of them before you dig.',
+  },
+  {
+    id: '2026-10-06-save-flag',
+    date: '2026-10-06',
+    icon: 'Flag',
+    tag: 'Improved',
+    title: 'Save it, or flag it',
+    body: 'Two thumbs made no sense \u{1F937} Bookmark saves a track. The flag means \u201Cthis is not a match\u201D \u2014 tap it when something\u2019s off and pick why. That\u2019s the stuff I actually fix matching with.',
+  },
+  {
+    id: '2026-10-06-back',
+    date: '2026-10-06',
+    icon: 'ArrowLeft',
+    tag: 'Fixed',
+    title: 'Back actually goes back',
+    body: 'Dug three tracks deep, hit back, landed on the home screen \u{1F624} Now it walks you back through every search you came from.',
+  },
+  {
+    id: '2026-10-06-copy-desktop',
+    date: '2026-10-06',
+    icon: 'Copy',
+    tag: 'Fixed',
+    title: 'COPY works on laptop',
+    body: 'Opened a track on desktop, hit copy, got nothing \u{1F480} It was properly broken. It isn\u2019t now.',
+  },
+  {
     id: '2026-10-05-desktop',
     date: '2026-10-05',
     icon: 'Laptop',
