@@ -312,6 +312,38 @@ export function scoreCandidate(
 }
 
 /**
+ * Deezer's genre sits on the album and is set by whoever uploaded it to the distributor - not by the
+ * label, and not by anyone who listened to it. So it is wrong in both directions, and this only acts
+ * on the direction we can verify.
+ *
+ * Measured on the live pool: of tagged playable tracks, 38% at 100-115 BPM and 51% under 100 carry a
+ * genre that is not club music at all. A sample of 30 that this guard blocks held Slipknot, Alter
+ * Bridge, Koffi Olomide, three Turkish pop records on Sony Music Turkey, a track tagged "Kids" and
+ * one tagged "Sports" - all of them reachable as matches for a techno seed today.
+ *
+ * Two deliberate holes, both there to avoid throwing out real records:
+ *  - An untagged track is never blocked. 39% of the thin band has no genre at all, and the best match
+ *    on a real search (Mønic/Burial) was one of them. No evidence is not evidence against.
+ *  - A title that marks a club version wins over the tag. A distributor can file a record under Pop;
+ *    nobody writes "Club Mix" on a folk song. In that same sample this rescues Damon Jee's "Gauntlet -
+ *    Original Mix" (filed as Disco) and "İstersen (Kougan Ray Club Mix)" (filed as Pop).
+ */
+const DANCE_GENRE = /electro|dance|techno|house|disco|trance|dubstep|drum\s*&?\s*bass|garage|breakbeat|jungle|ambient/i;
+const NOT_CLUB_GENRE = /\b(pop|rock|metal|jazz|blues|folk|country|rap|hip hop|r&b|soul|reggae|latin|african|asian|indian|brazilian|classical|kids|children|sports|comedy|spoken|film scores?|games?)\b/i;
+/** Written on the record by someone who meant it for a dancefloor. */
+const CLUB_VERSION = /\b(original mix|club mix|remix|rework|re-?edit|extended|dub mix|vip mix|12" mix|dancefloor)\b/i;
+
+/** True when the stored genre says this is not club music, and nothing on the record argues otherwise. */
+export function blockedByGenre(t: AnalyzedTrack): boolean {
+  if (!process.env.CRATE_GENRE_GUARD) return false;
+  if (t.genres.length === 0) return false;               // untagged: no evidence either way
+  const tags = t.genres.join(" ");
+  if (DANCE_GENRE.test(tags)) return false;              // tagged as club music somewhere
+  if (!NOT_CLUB_GENRE.test(tags)) return false;          // an unfamiliar tag is not a reason to drop it
+  return !CLUB_VERSION.test(t.title);
+}
+
+/**
  * `alreadyDug` are tracks already used as a seed in this digging session. Matching works both ways,
  * so the track someone just came from scores near the top of its own match's list - following a match
  * handed back the previous song as the best result and most of the previous list with it, which reads
@@ -346,6 +378,8 @@ export function findMatches(
     // list (or at all) next to ones that play reads as broken, not as "a real match with no audio."
     // Filtered here, before the per-artist cap and limit, so "16 matches" means 16 playable ones.
     .filter((t) => !!t.previewUrl)
+    // Pop, rock, metal and world records sitting at the same tempo. Off unless CRATE_GENRE_GUARD=1.
+    .filter((t) => !blockedByGenre(t))
     .map((t) => scoreCandidate(seed, t, priority, relatedIds))
     .filter((m): m is ScoredMatch => m !== null)
     .sort((a, b) => b.score - a.score || a.bpmDelta - b.bpmDelta);
