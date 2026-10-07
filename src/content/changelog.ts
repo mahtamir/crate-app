@@ -15,6 +15,31 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-10-07-previews',
+    date: '2026-10-07',
+    icon: 'Play',
+    tag: 'Fixed',
+    title: 'Previews play straight through',
+    body: 'Rafan clocked that the intro/drop timings didn\u2019t add up \u{1F440} He was right. Play now runs the 30 seconds in order, and clips with no real drop get one Full clip button instead of three pretending.',
+    credit: 'Spotted by Rafan',
+  },
+  {
+    id: '2026-10-07-genre-guard',
+    date: '2026-10-07',
+    icon: 'Filter',
+    tag: 'Improved',
+    title: 'No more metal in your techno',
+    body: 'Search techno, get Slipknot. Or jazz. Or Turkish pop \u{1F480} Gone. If it can\u2019t be mixed, it doesn\u2019t show.',
+  },
+  {
+    id: '2026-10-07-pool',
+    date: '2026-10-07',
+    icon: 'Disc3',
+    tag: 'Added',
+    title: 'Thousands more tracks unlocked',
+    body: '2,529 tracks had no preview so matching couldn\u2019t touch them. Playable now. Crate\u2019s at 45k.',
+  },
+  {
     id: '2026-10-06-artist-search',
     date: '2026-10-06',
     icon: 'Search',

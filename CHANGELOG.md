@@ -4,6 +4,12 @@ Plain-language log of what changed, when, and why. Newest first.
 
 ---
 
+## 2026-10-07
+
+- **Fixed:** (spotted by Rafan) the intro/drop/outro timings on a preview didn't add up. Play was running the clip out of order — loudest stretch first, then back to the start — and on a clip with no real internal shape the split points were near-arbitrary. Previews now play the 30 seconds straight through, and a clip with no real drop in it offers one "Full clip" button instead of three sections that aren't there.
+- **Improved:** tracks whose genre says they aren't club music — pop, rock, metal, jazz, rap, R&B — no longer come back as matches. Untagged tracks are left alone, and a title marking a club version (Original Mix, Club Mix, Remix, Rework) overrides the tag.
+- **Added:** 2,529 tracks that had no preview clip were unlocked, so matching can reach them. The library is at 45,062 tracks.
+
 ## 2026-10-06
 
 - **Added:** typing just an artist name now lists their whole catalogue instead of a handful of tracks, with sorting (popular / newest / by album) and a play button on every row so a clip can be heard before digging from it.
