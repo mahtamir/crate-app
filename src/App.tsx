@@ -400,10 +400,13 @@ function MainApp({ device }: { device: DeviceInfo }) {
     }
   }, [vibe, seedTrack, tracks.length, performSearch]);
 
-  // Audio Playback: Full Audition for match tracks. 'segments' is the quick intro/drop/outro
-  // auto-cycle used from the list; 'continuous' plays the whole preview straight through and is
-  // only used for the searched (seed) reference track, which has no segment buttons of its own.
-  const toggleAudition = useCallback(async (track: Track, mode: 'segments' | 'continuous' = 'segments') => {
+  // Audio Playback: Full Audition for match tracks. 'continuous' plays the whole 30-second preview
+  // straight through and is the default everywhere, for the seed and for matches alike. 'segments'
+  // is the drop -> intro -> outro auto-cycle, now only reached by tapping a section button: it
+  // plays the clip OUT OF ORDER (loudest stretch first, then back to the start), which on a clip
+  // with no real internal shape meant two audible jump-cuts at points chosen by a coin toss. That
+  // is what testers were reporting as a misplaced drop.
+  const toggleAudition = useCallback(async (track: Track, mode: 'segments' | 'continuous' = 'continuous') => {
     if (playingTrackId === track.id) {
       // Continuous playback has a real pause/resume (position is preserved); segmented playback
       // doesn't, so tapping it again just stops. Whether it's actually playing continuous or
@@ -710,13 +713,18 @@ function MainApp({ device }: { device: DeviceInfo }) {
             if (currentTrack?.id === 'seed-track-reference' && seedTrack) {
               toggleSeedAudition(seedTrack);
             } else if (currentTrack) {
-              // Plays/pauses whichever section is currently loaded (the drop by default), same as
-              // tapping that section's own button below.
-              handleSelectPhase(auditionPhase ?? 'drop', currentTrack);
+              // Plays/pauses whichever section is currently loaded; with nothing loaded it plays
+              // the clip start to finish, which is what a play button should mean.
+              if (auditionPhase) handleSelectPhase(auditionPhase, currentTrack);
+              else toggleAudition(currentTrack, 'continuous');
             }
           }}
           onSeek={handleSeek}
           onSelectPhase={(phase) => handleSelectPhase(phase)}
+          onPlayFullClip={() => {
+            if (currentTrack?.id === 'seed-track-reference' && seedTrack) toggleSeedAudition(seedTrack);
+            else if (currentTrack) toggleAudition(currentTrack, 'continuous');
+          }}
           saveId={currentTrack?.id === 'seed-track-reference' ? seedTrack?.id : undefined}
           onFindMatches={(track) => {
             const query = `${track.artist} - ${track.title}`;

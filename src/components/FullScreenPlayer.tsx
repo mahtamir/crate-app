@@ -25,6 +25,9 @@ interface FullScreenPlayerProps {
   onClose: () => void;
   onTogglePlay: () => void;
   onSelectPhase?: (phase: 'intro' | 'drop' | 'outro') => void;
+  /** Plays the whole 30-second clip start to finish - the only thing on offer for a clip with no
+   *  internal shape, and what the main play button does for every clip. */
+  onPlayFullClip?: () => void;
   /** Drag/tap-to-seek on the waveform - only meaningful during continuous (whole-preview) playback. */
   onSeek?: (ratio: number) => void;
   /** Overrides track.id when saving - needed for the transient "now playing seed" track, whose id is a sentinel, not a stable identity. */
@@ -61,6 +64,7 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
   auditionProgress,
   onClose,
   onTogglePlay,
+  onPlayFullClip,
   onSelectPhase,
   onSeek,
   saveId,
@@ -419,8 +423,9 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
             barCount={150}
             onSeek={onSeek}
           />
-          {/* Where each measured section sits in the preview */}
-          {analysis && (
+          {/* Where each measured section sits in the preview. Nothing to draw for a clip with no
+              shape - a single bar spanning the whole width would read as "this is all drop". */}
+          {analysis && analysis.sections.hasStructure && (
             <div className="relative w-full h-1.5 mt-1 rounded-[2px] bg-[#1a1a2e] overflow-hidden" aria-label="Detected sections">
               {(['intro', 'drop', 'outro'] as const).map((segment) => {
                 const s = analysis.sections[segment];
@@ -441,7 +446,27 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
           )}
         </div>
 
-        {/* Segment Selection with Timestamps */}
+        {/* Segment Selection with Timestamps. A clip with no internal shape gets one button for the
+            whole thing instead of three guesses at where its parts are - see detectSections. */}
+        {analysis && !analysis.sections.hasStructure && hasPreview ? (
+          <div className="w-full mt-3">
+            <button
+              type="button"
+              onClick={() => onPlayFullClip?.()}
+              className={cn(
+                "w-full h-11 rounded-[4px] text-xs font-sans font-bold uppercase tracking-wider transition-all border-[1.5px] flex flex-col items-center justify-center",
+                isPlaying && !auditionPhase
+                  ? "bg-[#47106B] text-white border-[#7424A9] shadow-lg cursor-pointer"
+                  : "bg-[#1a1a2e] text-[#A8A8B8] border-[#47106B]/50 hover:text-white hover:border-[#1F6131] cursor-pointer"
+              )}
+            >
+              <span>Full clip</span>
+              <span className="text-[9px] opacity-70 font-mono normal-case">
+                0s–{Math.round(analysis.duration)}s
+              </span>
+            </button>
+          </div>
+        ) : (
         <div className="flex items-center justify-center gap-2 w-full mt-3">
           {(['intro', 'drop', 'outro'] as const).map((segment) => {
             const isActive = isPlaying && auditionPhase === segment;
@@ -484,6 +509,7 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
             );
           })}
         </div>
+        )}
         {hasPreview && missingSectionNote(analysis?.sections) && (
           <p className="text-[11px] text-[#A8A8B8]/80 font-sans mt-2 text-center leading-snug">{missingSectionNote(analysis?.sections)}</p>
         )}

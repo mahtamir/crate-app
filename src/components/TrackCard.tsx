@@ -262,12 +262,17 @@ export const TrackCard: React.FC<TrackCardProps> = ({
             const isActivePhase = isPlaying && auditionPhase === segment;
             const section = sections ? sections[segment] : undefined;
             const isDisabled = !hasPreview;
-            const label = !hasPreview ? 'No preview' : segment;
+            // A clip with no internal shape has no drop to jump to - its one chip is the clip
+            // itself, so it says so rather than calling all 30 seconds "drop".
+            const flatClip = !!sections && !sections.hasStructure;
+            const label = !hasPreview ? 'No preview' : flatClip ? 'full clip' : segment;
             const title = !hasPreview
               ? "No preview available for this track"
-              : section
-                ? `Preview ${segment}: ${Math.round(section.start)}s–${Math.round(section.start + section.duration)}s of the clip`
-                : `Preview ${segment}`;
+              : flatClip
+                ? "This clip is one continuous passage - plays start to finish"
+                : section
+                  ? `Preview ${segment}: ${Math.round(section.start)}s–${Math.round(section.start + section.duration)}s of the clip`
+                  : `Preview ${segment}`;
             return (
               <button
                 key={segment}
