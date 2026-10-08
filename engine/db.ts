@@ -553,20 +553,47 @@ export function attachDeezer(id: number, deezerId: number, deezerArtistId: numbe
   return rowToTrack(db.prepare("SELECT * FROM tracks WHERE id = ?").get(id));
 }
 
-/** Artists with playable tracks that MusicBrainz has not been asked about yet, busiest first. */
+/**
+ * Each individual person credited on a playable track that MusicBrainz has not been asked about,
+ * busiest first.
+ *
+ * Splitting matters. A track's artist field is the whole credit - "BICEP, Clara La San" - and the
+ * first version of this asked MusicBrainz about that string as if it were one artist. It is nobody,
+ * so every collaboration came back empty: on the live library 1,707 real artists turned into 4,000+
+ * strings, most of them unanswerable. Worse, blockedByGenre splits the credit apart before looking
+ * anyone up, so a row stored under the joint name could never be read back anyway.
+ */
+export function creditedNames(artist: string): string[] {
+  return String(artist)
+    .split(/,|&|\bfeat\.?\b|\bft\.?\b|\bvs\.?\b|\bwith\b|\bx\b/i)
+    .map((n) => n.trim())
+    .filter((n) => n.length > 1);
+}
+
 export function artistsNeedingTags(limit: number): string[] {
-  return db
+  const rows = db
     .prepare(`
-      SELECT t.artist AS artist, COUNT(*) AS n
-      FROM tracks t
-      LEFT JOIN artist_tags a ON a.artist_norm = t.artist_norm
-      WHERE t.preview_url IS NOT NULL AND a.artist_norm IS NULL
-      GROUP BY t.artist_norm
-      ORDER BY n DESC
-      LIMIT ?
+      SELECT artist, COUNT(*) AS n FROM tracks
+      WHERE preview_url IS NOT NULL
+      GROUP BY artist_norm ORDER BY n DESC
     `)
-    .all(limit)
-    .map((r: any) => String(r.artist));
+    .all();
+  // Busiest credit first, so the people on the most tracks are asked about first and a capped run
+  // covers the artists a search is most likely to reach.
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const r of rows as any[]) {
+    for (const name of creditedNames(r.artist)) {
+      const key = normalize(name);
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      out.push(name);
+    }
+  }
+  const asked = new Set(
+    db.prepare("SELECT artist_norm FROM artist_tags").all().map((r: any) => String(r.artist_norm)),
+  );
+  return out.filter((n) => !asked.has(normalize(n))).slice(0, limit);
 }
 
 export function saveArtistTags(artist: string, tags: string[]): void {
