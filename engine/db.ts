@@ -64,6 +64,20 @@ try { db.exec("ALTER TABLE tracks ADD COLUMN label TEXT"); } catch { /* already 
 try { db.exec("ALTER TABLE tracks ADD COLUMN genres TEXT"); } catch { /* already has it */ }
 try { db.exec("ALTER TABLE tracks ADD COLUMN release_checked_at TEXT"); } catch { /* already has it */ }
 
+// What MusicBrainz says an artist plays, keyed by the same normalized name used everywhere else.
+// Deezer leaves the genre blank on about a third of the library, and a track with no genre is one
+// the guard cannot refuse - this is the second opinion that fills those blanks. Kept per artist in
+// its own table rather than copied onto every track: it is answered once and read constantly.
+// A row with empty tags means "asked, MusicBrainz had nothing", so the fetch never asks twice.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS artist_tags (
+    artist_norm TEXT PRIMARY KEY,
+    artist      TEXT NOT NULL,
+    tags        TEXT,
+    checked_at  TEXT NOT NULL
+  )
+`);
+
 function rowToTrack(r: any): AnalyzedTrack {
   return {
     id: r.id,
@@ -537,4 +551,55 @@ export function attachDeezer(id: number, deezerId: number, deezerArtistId: numbe
     WHERE id = ?
   `).run(deezerId, deezerArtistId, previewUrl, coverUrl, id);
   return rowToTrack(db.prepare("SELECT * FROM tracks WHERE id = ?").get(id));
+}
+
+/** Artists with playable tracks that MusicBrainz has not been asked about yet, busiest first. */
+export function artistsNeedingTags(limit: number): string[] {
+  return db
+    .prepare(`
+      SELECT t.artist AS artist, COUNT(*) AS n
+      FROM tracks t
+      LEFT JOIN artist_tags a ON a.artist_norm = t.artist_norm
+      WHERE t.preview_url IS NOT NULL AND a.artist_norm IS NULL
+      GROUP BY t.artist_norm
+      ORDER BY n DESC
+      LIMIT ?
+    `)
+    .all(limit)
+    .map((r: any) => String(r.artist));
+}
+
+export function saveArtistTags(artist: string, tags: string[]): void {
+  db.prepare("INSERT OR REPLACE INTO artist_tags (artist_norm, artist, tags, checked_at) VALUES (?, ?, ?, ?)")
+    .run(normalize(artist), artist, tags.length ? tags.join("|") : null, new Date().toISOString());
+}
+
+export function artistTagCoverage(): { asked: number; withTags: number; artistsPlayable: number } {
+  const one = (sql: string) => (db.prepare(sql).get() as any).n as number;
+  return {
+    asked: one("SELECT COUNT(*) AS n FROM artist_tags"),
+    withTags: one("SELECT COUNT(*) AS n FROM artist_tags WHERE tags IS NOT NULL AND tags != ''"),
+    artistsPlayable: one("SELECT COUNT(DISTINCT artist_norm) AS n FROM tracks WHERE preview_url IS NOT NULL"),
+  };
+}
+
+/**
+ * Every stored artist's tags, as one map. Read once and cached: findMatches asks about hundreds of
+ * candidates per search, and a query each would turn one search into hundreds. The table is small
+ * (one row per artist, not per track) so holding it in memory costs nothing.
+ */
+let tagCache: Map<string, string> | null = null;
+export function artistTagMap(): Map<string, string> {
+  if (tagCache) return tagCache;
+  tagCache = new Map(
+    db.prepare("SELECT artist_norm, tags FROM artist_tags WHERE tags IS NOT NULL AND tags != ''")
+      .all()
+      .map((r: any) => [String(r.artist_norm), String(r.tags)] as [string, string]),
+  );
+  return tagCache;
+}
+
+/** Drops the cache so a fetch that just wrote new tags is visible without a restart. */
+export function forgetArtistTags(): void {
+  tagCache = null;
 }

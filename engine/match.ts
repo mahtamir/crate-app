@@ -328,19 +328,47 @@ export function scoreCandidate(
  *    nobody writes "Club Mix" on a folk song. In that same sample this rescues Damon Jee's "Gauntlet -
  *    Original Mix" (filed as Disco) and "İstersen (Kougan Ray Club Mix)" (filed as Pop).
  */
-const DANCE_GENRE = /electro|dance|techno|house|disco|trance|dubstep|drum\s*&?\s*bass|garage|breakbeat|jungle|ambient/i;
-const NOT_CLUB_GENRE = /\b(pop|rock|metal|jazz|blues|folk|country|rap|hip hop|r&b|soul|reggae|latin|african|asian|indian|brazilian|classical|kids|children|sports|comedy|spoken|film scores?|games?)\b/i;
+const DANCE_GENRE = /electro|dance|techno|house|disco|trance|dubstep|drum\s*&?\s*bass|garage|breakbeat|jungle|ambient|idm|electronic|ebm|industrial|synth-?pop|synthwave|darkwave|bass music|grime|dub\b|downtempo|trip.?hop|acid/i;
+const NOT_CLUB_GENRE = /\b(pop|rock|metal|jazz|blues|folk|country|rap|hip hop|r&b|soul|reggae|latin|african|asian|indian|brazilian|classical|kids|children|sports|comedy|spoken|film scores?|games?|chalga|singer.?songwriter|emo|grunge|ska|gospel|opera|musical)\b/i;
 /** Written on the record by someone who meant it for a dancefloor. */
 const CLUB_VERSION = /\b(original mix|club mix|remix|rework|re-?edit|extended|dub mix|vip mix|12" mix|dancefloor)\b/i;
 
-/** True when the stored genre says this is not club music, and nothing on the record argues otherwise. */
+/** The verdict a set of genre words gives: null when they say nothing either way. */
+function readsAsClub(tags: string): boolean | null {
+  if (!tags) return null;
+  if (DANCE_GENRE.test(tags)) return true;      // called club music somewhere
+  if (NOT_CLUB_GENRE.test(tags)) return false;
+  return null;                                   // an unfamiliar word is not a reason to drop a record
+}
+
+/**
+ * MusicBrainz's word on the people credited, used only where Deezer left the genre blank. Any one
+ * credited artist reading as club music clears the whole track: on a collaboration between a techno
+ * producer and a singer, the techno producer is why it is in the crate.
+ */
+function readsAsClubByArtist(artist: string): boolean | null {
+  const map = db.artistTagMap();
+  if (map.size === 0) return null;
+  let verdict: boolean | null = null;
+  for (const credited of String(artist).split(/,|&|\bfeat\.?\b|\bvs\.?\b/i)) {
+    const tags = map.get(normalize(credited.trim()));
+    if (!tags) continue;
+    const says = readsAsClub(tags);
+    if (says === true) return true;
+    if (says === false) verdict = false;
+  }
+  return verdict;
+}
+
+/** True when what we know says this is not club music, and nothing on the record argues otherwise. */
 export function blockedByGenre(t: AnalyzedTrack): boolean {
   if (!process.env.CRATE_GENRE_GUARD) return false;
-  if (t.genres.length === 0) return false;               // untagged: no evidence either way
-  const tags = t.genres.join(" ");
-  if (DANCE_GENRE.test(tags)) return false;              // tagged as club music somewhere
-  if (!NOT_CLUB_GENRE.test(tags)) return false;          // an unfamiliar tag is not a reason to drop it
-  return !CLUB_VERSION.test(t.title);
+  // Deezer's own tag first: it sits on the album, so it is closer to the record than a tag on the
+  // artist. Only when it is missing do we fall back to who made it.
+  let says = readsAsClub(t.genres.join(" "));
+  if (says === null) says = readsAsClubByArtist(t.artist ?? "");
+  if (says !== false) return false;              // club music, or nothing known - keep it
+  return !CLUB_VERSION.test(t.title);            // a club version overrides the label on the sleeve
 }
 
 /**

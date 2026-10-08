@@ -28,7 +28,8 @@
     "labels": "tsx scripts/labels.ts",
     "labellift": "tsx scripts/labellift.ts",
     "add": "tsx scripts/add.ts",
-    "guard": "tsx scripts/guard.ts"
+    "guard": "tsx scripts/guard.ts",
+    "tags": "tsx scripts/tags.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
