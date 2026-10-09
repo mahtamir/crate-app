@@ -616,17 +616,25 @@ export function artistTagCoverage(): { asked: number; withTags: number; artistsP
  * (one row per artist, not per track) so holding it in memory costs nothing.
  */
 let tagCache: Map<string, string> | null = null;
+let tagCacheAt = 0;
+// `npm run tags` writes to the same file from its own process, so a cache held for the life of the
+// server goes stale the moment a fetch runs - and silently: the guard keeps working, just on an old
+// list. That happened for two days. A short expiry means a fetch's results are live within minutes
+// with no restart, and reloading a few thousand rows costs nothing at this size.
+const TAG_CACHE_MS = 5 * 60 * 1000;
 export function artistTagMap(): Map<string, string> {
-  if (tagCache) return tagCache;
+  if (tagCache && Date.now() - tagCacheAt < TAG_CACHE_MS) return tagCache;
   tagCache = new Map(
     db.prepare("SELECT artist_norm, tags FROM artist_tags WHERE tags IS NOT NULL AND tags != ''")
       .all()
       .map((r: any) => [String(r.artist_norm), String(r.tags)] as [string, string]),
   );
+  tagCacheAt = Date.now();
   return tagCache;
 }
 
 /** Drops the cache so a fetch that just wrote new tags is visible without a restart. */
 export function forgetArtistTags(): void {
   tagCache = null;
+  tagCacheAt = 0;
 }
