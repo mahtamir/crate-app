@@ -29,7 +29,8 @@
     "labellift": "tsx scripts/labellift.ts",
     "add": "tsx scripts/add.ts",
     "guard": "tsx scripts/guard.ts",
-    "tags": "tsx scripts/tags.ts"
+    "tags": "tsx scripts/tags.ts",
+    "blocked": "tsx scripts/blocked.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
