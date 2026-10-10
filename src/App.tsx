@@ -299,7 +299,7 @@ function MainApp({ device }: { device: DeviceInfo }) {
   // Handle Search Flow
   // `continuingDig` is set only when following a match; typing a new search starts a fresh trail, so
   // an unrelated search is never filtered by where a previous dig happened to go.
-  const performSearch = useCallback(async (searchQuery: string, priorityOverride?: MatchPriorityOption, continuingDig = false, artistId?: number) => {
+  const performSearch = useCallback(async (searchQuery: string, priorityOverride?: MatchPriorityOption, continuingDig = false, artistId?: number, deezerId?: number) => {
     const query = searchQuery.trim();
     if (!query) return;
     // Stored BEFORE anything is cleared, so Back can put this exact list back rather than re-running it.
@@ -327,6 +327,7 @@ function MainApp({ device }: { device: DeviceInfo }) {
         deviceId: device.deviceId,
         alreadyDug: dugTrail.current,
         artistId,
+        deezerId,
         filters: {
           followers: followerFilter,
           sort: sortBy,
@@ -387,7 +388,12 @@ function MainApp({ device }: { device: DeviceInfo }) {
     // An artist's list shows every credited name, but the track is found under its main artist.
     const query = `${candidate.queryArtist ?? candidate.artist} - ${candidate.title}`;
     setVibe(query);
-    performSearch(query);
+    // A track picked out of an artist's catalogue carries Deezer's id for that exact recording, so
+    // the server never has to search for it by name. It could not find some of them: Deezer's own
+    // search returns nothing for "Substaat - Catch Me (Demo Version)", a title its album pages
+    // handed us, so tapping that row used to come back empty. The text is still sent for the search
+    // box and the history; the id is what finds the track.
+    performSearch(query, undefined, false, undefined, candidate.deezerId);
   }, [performSearch]);
 
   // Followers/Sort re-filter the already-fetched results instantly on the client, but Match

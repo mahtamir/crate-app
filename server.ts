@@ -4,7 +4,7 @@ import path from "path";
 import { createServer as createViteServer } from "vite";
 import axios from "axios";
 import dotenv from "dotenv";
-import { analyzeArtistId, analyzeQuery, hasUpstreamError } from "./engine/analyze";
+import { analyzeArtistId, analyzeDeezerId, analyzeQuery, hasUpstreamError } from "./engine/analyze";
 import { backfillPreviews, backfillReleases, growLibraryAround } from "./engine/discover";
 import { describeSource, findMatches, toCamelot, toKeyName, trackConfidence, type MatchPriority } from "./engine/match";
 import * as db from "./engine/db";
@@ -547,9 +547,15 @@ async function startServer() {
       console.log(`\n[SEARCH] "${query}"`);
       // Tapping an artist in the "which did you mean" list names the artist outright - no guessing from the text.
       const pickedArtistId = Number(req.body?.artistId);
+      // Tapping a track in that artist's catalogue names the exact recording. Deezer's text search
+      // cannot find back the titles its own album pages hand out ("Catch Me (Demo Version)" returns
+      // nothing), so the id travels with the tap instead of the name.
+      const pickedTrackId = Number(req.body?.deezerId);
       const outcome = Number.isInteger(pickedArtistId) && pickedArtistId > 0
         ? await analyzeArtistId(pickedArtistId)
-        : await analyzeQuery(query);
+        : Number.isInteger(pickedTrackId) && pickedTrackId > 0
+          ? await analyzeDeezerId(pickedTrackId)
+          : await analyzeQuery(query);
       for (const a of outcome.attempts) {
         console.log(`   ${a.step.padEnd(26)} ${a.outcome}${a.detail ? `  (${a.detail})` : ""}`);
       }

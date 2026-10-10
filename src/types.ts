@@ -110,6 +110,8 @@ export interface TitleCandidate {
   rank?: number;
   catalogArtist?: string;
   queryArtist?: string;
+  /** Deezer's id for this exact recording, so tapping it never has to search by name. */
+  deezerId?: number;
 }
 
 /** An artist a bare-name search could mean. */

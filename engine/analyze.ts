@@ -29,6 +29,8 @@ export interface TitleCandidate {
   /** Artist catalogue listing only: whose list this is, and the track's main artist - the name a search for it must use. */
   catalogArtist?: string;
   queryArtist?: string;
+  /** Deezer's own id for this exact recording. Carried so tapping it never has to search by name. */
+  deezerId?: number;
 }
 
 /** An artist the search text could mean - shown with a photo and following so namesakes can be told apart. */
@@ -95,7 +97,7 @@ async function catalogOutcome(artist: { id: number; name: string }, attempts: An
     candidates: catalog.map((c, i) => ({
       artist: c.artists.join(", "), title: c.track.title, coverArt: c.cover, album: c.album || null, year: c.year,
       preview: c.track.preview || null, released: c.released, rank: i,
-      catalogArtist: artist.name, queryArtist: c.track.artist.name,
+      catalogArtist: artist.name, queryArtist: c.track.artist.name, deezerId: c.track.id,
     })),
     attempts,
   };
@@ -113,6 +115,46 @@ export async function analyzeArtistId(artistId: number): Promise<AnalysisOutcome
     attempts.push({ step: "identify:artist-only", outcome: "error", detail: errText(e) });
   }
   return { status: "not-found", attempts };
+}
+
+/**
+ * Analyze one exact Deezer recording, named by its id rather than looked for by text.
+ *
+ * An artist's catalogue is read from their album pages, which carry the full title - "Catch Me
+ * (Demo Version)". Deezer's own text search cannot find that back: searching the exact string it
+ * gave us returns nothing, while dropping "(Demo Version)" returns five results. So a track Crate
+ * had just listed came back "not found" the moment someone tapped it. The picker now carries the
+ * id, and this skips the search that was losing it.
+ */
+export async function analyzeDeezerId(deezerId: number): Promise<AnalysisOutcome> {
+  const attempts: AnalysisAttempt[] = [];
+
+  const known = db.findByDeezerId(deezerId);
+  if (known) {
+    attempts.push({ step: "database:by-id", outcome: "hit" });
+    return { status: "analyzed", track: known, fromCache: true, attempts };
+  }
+
+  let deezerTrack: DeezerTrack;
+  try {
+    deezerTrack = await deezer.getTrack(deezerId);
+    attempts.push({ step: "identify:deezer-id", outcome: "hit",
+      detail: `${deezerTrack.artist.name} - ${deezerTrack.title} (ISRC ${deezerTrack.isrc ?? "none"})` });
+  } catch (e) {
+    attempts.push({ step: "identify:deezer-id", outcome: "error", detail: errText(e) });
+    return { status: "not-found", attempts };
+  }
+
+  // Same recording, already stored under a different spelling of the query.
+  if (deezerTrack.isrc) {
+    const byIsrc = db.findByIsrc(deezerTrack.isrc);
+    if (byIsrc) {
+      attempts.push({ step: "database:by-isrc", outcome: "hit" });
+      return { status: "analyzed", track: byIsrc, fromCache: true, attempts };
+    }
+  }
+
+  return runAdapters({ artist: deezerTrack.artist.name, title: deezerTrack.title, deezer: deezerTrack, deezerVersions: [], reccobeats: null }, attempts);
 }
 
 export async function analyzeQuery(query: string): Promise<AnalysisOutcome> {
@@ -232,7 +274,13 @@ export async function analyzeQuery(query: string): Promise<AnalysisOutcome> {
   }
 
   // 3. Analysis adapters, in order
-  const ctx: AnalysisContext = { artist, title, deezer: deezerTrack, deezerVersions, reccobeats: rbTrack };
+  return runAdapters({ artist, title, deezer: deezerTrack, deezerVersions, reccobeats: rbTrack }, attempts);
+}
+
+/** Each analysis source in turn, stopping at the first that measures the track. Shared by both ways
+ *  in: a typed query, and an exact Deezer id tapped from an artist's catalogue. */
+async function runAdapters(ctx: AnalysisContext, attempts: AnalysisAttempt[]): Promise<AnalysisOutcome> {
+  const { artist, title, deezer: deezerTrack, reccobeats: rbTrack } = ctx;
   for (const adapter of ANALYSIS_ADAPTERS) {
     try {
       const result = await adapter.analyze(ctx);
