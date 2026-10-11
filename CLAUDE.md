@@ -1,7 +1,8 @@
 # Working on Crate
 
-Read [`learner.md`](learner.md) first - how Mahta wants to be talked to. It applies to every
-reply, alongside the rules below.
+Start a new session by reading [`handoff/`](handoff/README.md) - the current state of the app, the
+decisions behind it and what is next. Then [`learner.md`](learner.md), which is how Mahta wants to be
+talked to. Both apply to every reply, alongside the rules below.
 
 ## Never quote a number from the local database copy
 

@@ -1,0 +1,46 @@
+# handoff/ — read this first in a new session
+
+Written 2026-10-11, on branch `claude/amazing-cerf-hwd13y`.
+
+Crate is **live with 25 real testers**. Anything guessed at here becomes a real problem for real
+people, so every file says where its facts came from and marks what is uncertain.
+
+## Read in this order
+
+1. **[STATE.md](STATE.md)** — what's deployed, the live numbers, what works, what's broken, what's
+   fragile, every command that exists, and the decisions from earlier sessions that are still in
+   force.
+2. **[GOALS.md](GOALS.md)** — what Crate is, who it's for, and what Mahta is optimising for. Read
+   this before judging anything in the queue.
+3. **[DECISIONS.md](DECISIONS.md)** — why things are the way they are, and the **dead ends not to
+   retry**.
+4. **[FEEDBACK.md](FEEDBACK.md)** — Mahta's direction and her corrections. Don't make her repeat
+   them.
+5. **[QUEUE.md](QUEUE.md)** — what's next. Part A is agreed and ready, Part B needs her decision,
+   Part C are open questions.
+6. **[IDEAS.md](IDEAS.md)** — talked about, **never built**. Not a plan.
+7. **[CHANGELOG.md](CHANGELOG.md)** — the engineering record of this session, commit by commit.
+
+Also read **[`../learner.md`](../learner.md)** — how Mahta wants to be talked to — and
+**[`../CLAUDE.md`](../CLAUDE.md)** — the hard rules for this repo.
+
+## The four rules that cause the most damage when broken
+
+1. **Never quote a library number from the local `data/crate.sqlite`.** It is stale. Get it from the
+   live server with `npm run shape`, or label it "on my local copy (stale)" in the same sentence.
+2. **Run the query first, then make the claim.** Every wrong call in this project came from a
+   hypothesis stated as a finding.
+3. **Write every command for the server** (`root@srv8359654402:~/Crate`). Her laptop has no database,
+   no pm2 and no cron.
+4. **No silent changes to matching.** Brief Mahta first; ship behind a visible control that defaults
+   to current behaviour.
+
+## The three-line summary of where things stand
+
+- The pool is **51,979 tracks, 47,136 playable, 1,909 artists** and growing ~1,600/day. The preview
+  backlog is zero. Matching works and Mahta says it's fine.
+- The real open problem: **12% of the playable pool is by artists over 50k followers**, mostly
+  arriving unasked through Deezer's related-artist graph. The genre guard can't touch it because
+  those records are genuinely club music, just famous.
+- The next thing to build is the **leak-stop backtest** (QUEUE item 1) — a read-only script that
+  shows what a new growth rule *would* have done, before anything changes.

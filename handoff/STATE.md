@@ -1,0 +1,296 @@
+# STATE — where Crate actually stands
+
+Written 2026-10-11. Every number here is from the live server unless it says otherwise.
+
+---
+
+## 1. What is deployed right now
+
+- **Branch:** `claude/amazing-cerf-hwd13y`. All work in this session is on it. `main` is behind.
+- **Latest commit on the branch:** `69a6144` (learner.md). The last commit that changed app
+  behaviour is `6910ae7` (carry Deezer's track id from the picker).
+- **Deployed on the server:** everything through `0d2d95a`. Mahta ran the deploy after that commit
+  and `npm run origin` worked, which only runs from deployed code.
+- **Where it runs:** the VPS, `root@srv8359654402:~/Crate`. The server pulls over https with a
+  read-only token already in the git remote, so `git pull origin claude/amazing-cerf-hwd13y` needs
+  no password there.
+- **Process manager:** pm2. **Scheduled jobs:** cron.
+
+**UNCLEAR — verify before relying on it:**
+- The **public URL** testers use is not written down anywhere in the repo. The `README.md` header
+  (`app_port: 7860`, `sdk: docker`) is leftover from an old Hugging Face Space and is **not** how
+  it is deployed now. Ask Mahta for the live URL and put it in this file.
+- The **pm2 app name** is not in the repo. Find it with `pm2 list` on the server.
+- The **cron schedule** — from our conversation it is `npm run grow` at 2am and 4am. Confirm with
+  `crontab -l` on the server.
+
+### Deploy steps (believed correct, from our conversation — verify the first time)
+
+```
+cd ~/Crate
+git pull origin claude/amazing-cerf-hwd13y
+npm run build
+pm2 restart <app name from pm2 list>
+pm2 logs --lines 30
+```
+
+**How to check it worked:** `pm2 logs` should show the server booting with no red error lines, and
+the live site should load a search. **How to undo it:** `git log --oneline -5`, then
+`git checkout <the previous commit hash>`, `npm run build`, `pm2 restart <app>`. Nothing in the
+database is touched by a deploy, so a rollback loses no user data.
+
+---
+
+## 2. The library, measured live on 2026-10-11 09:24
+
+| | count | share |
+|---|---|---|
+| tracks stored | 51,979 | |
+| **playable** (has a 30-second preview clip) | **47,136** | 90.7% |
+| not playable | 4,843 | 9.3% |
+| distinct artists | 1,909 | |
+
+**Only playable tracks can ever be returned as a match.** A track with no preview clip is invisible
+to matching no matter how good its numbers are.
+
+**Why the rest cannot play:**
+- never asked Deezer yet: **0** — the preview backlog is fully cleared
+- asked, Deezer has no clip: 4,843 — dead, re-asking yields nothing
+- no ISRC to ask with: 0
+
+**Tempo spread (playable only):**
+
+| BPM | count | share |
+|---|---|---|
+| under 100 | 5,226 | 11.1% |
+| **100–115** | **4,054** | **8.6%** |
+| 115–135 | 22,256 | 47.2% |
+| 135–150 | 8,096 | 17.2% |
+| over 150 | 7,504 | 15.9% |
+
+**What is known about them:** genre 76.1%, label 78.0%, key 99.8%. Only 85 tracks in the whole
+library have no key (0.2%) — those rank on weaker evidence.
+
+**Artist fan counts (playable only), measured 2026-10-11:**
+
+| | count |
+|---|---|
+| no fan number at all | **16** |
+| under 5k (Underground) | 26,031 |
+| 5k–50k (Emerging) | 15,574 |
+| over 50k | 5,515 |
+
+**Related-artist links:** 1,907 artists have playable tracks, 1,921 have been asked, 1,883 have
+related artists stored.
+
+### Growth over time (all live readings)
+
+| date | stored | playable |
+|---|---|---|
+| ~2026-10-05 | 45,385 | — |
+| ~2026-10-09 | 48,708 | 44,385 |
+| 2026-10-11 | 51,979 | 47,136 |
+
+Growth is working. It adds roughly 1,600 tracks a day right now.
+
+---
+
+## 3. Working and confirmed
+
+- **Search → matches** works. Mahta confirmed "the matching is fine" on 2026-10-09 and again
+  implicitly on 10-11.
+- **Previews play straight through.** Fixed in `1fa9325`. A clip with no real loud/quiet difference
+  now gets one "Full clip" button instead of three invented sections. Rafan reported the original
+  bug; he is credited in the changelog.
+- **The genre guard is on and removing the right things.** Mahta checked `npm run blocked` output
+  herself and confirmed the removals are correct (Pop / Brazilian / Folk / Jazz). All ten tracks it
+  removed from the Ignez test page were verified correct by hand.
+- **MusicBrainz artist tags** are being fetched and the guard reads them.
+- **Preview backfill** has fully caught up — zero tracks left unasked.
+- **Artist search / picker** works: type an artist name, get the whole catalogue, sortable.
+- **Save and flag** replaced the two thumbs. 112 saved tracks live.
+- **Back button** walks back through the search history.
+- **Access system** works: invite codes, device registration, pass. 25 devices, 36 invite codes.
+- **Admin dashboard** works: overview, feedback, broadcasts, pool view, votes.
+
+---
+
+## 4. Half-built, untested, or known broken
+
+### Fixed in code but NOT re-tested by a human
+- **The Substaat picker bug.** Searching the artist "Substaat" listed their songs, but clicking one
+  returned nothing. **Cause:** Crate was taking the title text off the picker row and searching
+  Deezer for it again — and Deezer cannot find some of its own album-page titles by text
+  (`"Substaat - Catch Me (Demo Version)"` → `identify:deezer no-data` in the pm2 log).
+  **Fix:** `6910ae7` now carries Deezer's own track id through from the picker, so there is no
+  second text search. **This is deployed but Mahta has not confirmed it from the app.** First thing
+  to do: search Substaat, click a song, confirm matches come back.
+
+### Declared but never wired up
+- **`onTogglePlay` in `FullScreenPlayer`** is declared and destructured in the component but never
+  used. There is **no play/pause, next or back button inside the detail modal**. Mahta asked for
+  these ("integrate them into detail modals, so no closing, they can go next") and it was never
+  built. See QUEUE.md item 3.
+
+### Risky / fragile — someone could break these without realising
+
+1. **The genre guard is a word-list, not intelligence.** `engine/match.ts` has three regular
+   expressions (`DANCE_GENRE`, `NOT_CLUB_GENRE`, `CLUB_VERSION`). Adding a careless word to
+   `NOT_CLUB_GENRE` can silently delete a whole corner of the library from every search. Anything
+   with **no** genre tag is always kept, on purpose. Always run `npm run guard` and `npm run blocked`
+   on the server after touching those lists.
+
+2. **The score stretch constants.** `SCORE_FLOOR = 0.65` and `SCORE_CEIL = 0.99` in
+   `engine/match.ts` turn raw similarity into the /10 the user sees. These must be set from
+   `npm run calibrate` **on the server**, never from a local measurement — the dev copy scores
+   lower than the live pool, and that already caused seven matches to read 10.0 and the whole first
+   page to pile against the ceiling.
+   **UNCLEAR:** I did not verify whether the current 0.65 / 0.99 came from a live calibrate run.
+   Check by running `npm run calibrate` on the server and comparing.
+
+3. **`SAME_LABEL_BONUS = 0.08` was never deliberately chosen.** It is roughly 0.8 of a point out of
+   10 after the stretch, and it is the single biggest thumb on the scale in the whole engine. It
+   needs sizing from the live pool. Label coverage is now 78%, which is high enough to do it.
+
+4. **Growth fires on every single user search** (`server.ts:600`, `growLibraryAround(seed)`). One
+   off-topic test search can import an entire genre through Deezer's related-artist graph. This is
+   how the commercial content got in. See item 5 below.
+
+5. **The local `data/crate.sqlite` in any dev checkout is stale** — usually days old and far
+   smaller. On 2026-10-02 it held 1,028 tracks from 25 artists while the live server held 31,604.
+   Three separate recommendations were built on those stale numbers and all three were wrong.
+   Never quote a library figure from it. `data/` is gitignored; nothing in it deploys.
+
+6. **SQLite is in WAL mode**, so a background job and the running server can safely share the file.
+   Don't change that.
+
+7. **`data/grow.lock`** stops two growth runs at once. It goes stale after 1 hour. If
+   `npm run grow` says "Another run is already working", **check the PID before deleting the lock** —
+   last time it was a genuine running job.
+
+8. **Deezer's quota is shared between background jobs and live user searches.** Its cooldown is 15
+   minutes, not daily. Every background job must stop on `deezer.isQuotaExhausted()` so a tester
+   mid-search still gets answered. Don't remove those checks.
+
+---
+
+## 5. The real open problem
+
+**The pool at club tempo is full of big commercial club records.** Measured with `npm run origin`
+on 2026-10-10:
+
+- **5,341 of 44,385 playable tracks (12%)** are by artists with over 50,000 Deezer followers.
+  As of 2026-10-11 that is 5,515 — still growing.
+- Of the big-artist tracks traced: **939 came in as a related artist** (nobody chose them),
+  **401 came from a tester's search**, **41 from the seed list**.
+- There is a whole **nu-metal wing** (Slipknot, Godsmack, Disturbed, Seether, Alter Bridge, Avenged
+  Sevenfold, Drowning Pool, Stone Sour, Ice Nine Kills), plus Turkish pop and Brazilian pop.
+  Slipknot / Radiohead / Stone Sour / Ice Nine Kills were searched by a tester. The rest arrived as
+  related artists.
+- The genre guard **correctly cannot touch** the real problem: Carl Cox, Layton Giordani, Eats
+  Everything, Aphex Twin, Jeff Mills, Moderat, Caribou, Nicolas Jaar are all genuinely club music.
+  They are just famous.
+
+**Likely mechanism:** one off-topic test search pulls a seed artist in, Crate asks Deezer for 10
+related artists, and imports 25 tracks from each of their catalogues. A single Slipknot search can
+import the whole nu-metal scene. **This is a reasoned conclusion from the origin data, not a proven
+one** — the next step to prove it is the backtest described in QUEUE.md item 1.
+
+**Second open problem:** the **100–115 BPM shelf is stuck at 8.6%** and has not moved in nine days
+while the pool grew by over 6,500 tracks. Growth is not filling it. Nothing has been built for this.
+
+---
+
+## 6. Users — be careful
+
+- **25 devices**, 36 invite codes, 112 saved tracks. These are real DJs Mahta knows personally.
+- **Named testers who have given feedback:** Rafan (found the preview/section timing bug), Himan
+  (found the desktop Copy bug), Kave (power user — reported "last night's searches were not
+  matching but previous nights were better", and asked for labels on the first page).
+- **Mahta's standing rule: no silent changes to matching.** Anything that changes what testers see
+  ships behind a visible control, defaulting to current behaviour. Testers drop when matching
+  changes under them.
+- **Feedback is already arriving about match quality changing between nights.** Two separate
+  reports. The cause has not been established. Do not dismiss these as noise.
+
+---
+
+## 7. Command reference — every tool that exists
+
+All of these run on the server, from `~/Crate`. Read-only unless marked.
+
+### Reading the live state
+| command | what it tells you |
+|---|---|
+| `npm run shape` | the whole library at a glance — stored, playable, tempo spread, coverage, users. **This is the main one.** |
+| `npm run bands` | the tempo shelves in more detail |
+| `npm run depth` | how deep the pool is around a seed |
+| `npm run engagement` | what testers actually do — searches, plays, saves, copies |
+| `npm run schedule` | when things ran |
+| `npm run notmatch` | every track a tester flagged as "not a match", with the seed's and the flagged track's label and genre side by side |
+| `npm run why` | why a seed's matches matched |
+| `npm run scores` | the score distribution |
+| `npm run explain` | a single seed, explained |
+| `npm run labels` | what labels exist in the library |
+| `npm run labellift` | what the scene bonus is doing, seed by seed |
+| `npm run guard` | A/B lists: exactly what the genre guard adds and removes |
+| `npm run blocked` | 30 random tracks the guard is removing, with their tags — for auditing by hand |
+| `npm run origin` | where every big-artist track came from: a tester's search, a related artist, or the seed list |
+| `npm run calibrate` | the numbers to set `SCORE_FLOOR` / `SCORE_CEIL` from |
+| `npm run lint` | type-check the code (`tsc --noEmit`) |
+
+The admin dashboard's pool view (`/api/admin/pool`) is a second way to read live library numbers
+without ssh.
+
+### Changing things (these write to the live database)
+| command | what it does |
+|---|---|
+| `npm run grow` | grow the library from the seed list. Also runs nightly on cron. |
+| `npm run previews` | ask Deezer for preview clips on tracks that have never been asked |
+| `npm run related` | fill in Deezer's related-artist links |
+| `npm run tags` | fetch MusicBrainz artist tags, 1 per second |
+| `npm run add "<artist name>"` | add an artist to the seed list. `--now` grows them immediately. |
+| `npm run build` + `pm2 restart` | deploy |
+
+### Environment switches (set in `.env` on the server)
+| variable | what it does |
+|---|---|
+| `CRATE_GENRE_GUARD` | turns the genre guard on. **Set to 1 on the server** — verify with `grep CRATE_ ~/Crate/.env` |
+| `CRATE_NO_SCENE` | turns off the same-label and shared-genre bonuses |
+| `CRATE_NO_RELATED` | turns off the related-artist bonus |
+| `CRATE_GROW_MAX_SEEDS` | how many seed artists the nightly job covers. Default 5, **set to 15** on the server |
+| `CRATE_EXTRAS_PER_ARTIST` | tracks taken per related artist. Default 25 |
+| `CRATE_GROW_PAUSE_MS` | pause between growth calls. Default 3000 |
+| `CRATE_MB_PAUSE_MS` | pause between MusicBrainz calls |
+| `CRATE_LABEL_PAUSE_MS`, `CRATE_LABEL_MAX_ALBUMS` | label backfill pacing |
+| `CRATE_DB_PATH`, `CRATE_SEEDS_PATH` | where the database and the seed list live |
+| `ADMIN_PASSWORD`, `APP_URL`, `GEMINI_API_KEY` | from `.env.example` |
+
+**The kill switches are the first thing to reach for if testers report bad matches.** They need no
+code change — set one in `.env`, `pm2 restart`, and the behaviour is gone.
+
+---
+
+## 8. Decisions from earlier sessions that are still in force
+
+These were settled before this session. **A fresh session could easily undo them by being
+helpful.** I only have the task titles for some of them, so treat the detail as uncertain and check
+the code before acting.
+
+- **Confidence is calculated but deliberately not shown in the UI.** Do not re-add the badge.
+- **The word "REAL" was removed everywhere** on purpose. Don't reintroduce it.
+- **Fan counts are not printed on the match cards** on purpose — but the fan-count *filter* uses
+  them. Both are intentional.
+- **Only the primary artist is shown for remixes and collaborations** on the cards.
+- **Key is shown next to BPM on every match card.**
+- **Missing intro/outro buttons are omitted**, not greyed out or struck through, so every card has
+  the same height.
+- **Match score is shown as /10.**
+- **Save / bookmark and the Saved view** are a shipped feature, as is an **adjustable match
+  threshold**.
+- **No placeholder or invented values anywhere in the front end.** Everything on screen is measured.
+- **A Spotify secret was exposed in git history** and was dealt with in an earlier session.
+  **UNCERTAIN — I did not verify this in this session.** If secrets come up, check it properly before
+  assuming it is handled.
+- **SQLite persistence on deployment** was dealt with in an earlier session. The database lives in
+  `data/`, which is gitignored and server-local, so a deploy never touches it.
