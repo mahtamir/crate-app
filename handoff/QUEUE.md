@@ -223,7 +223,23 @@ wrong** — measured agreement on those matches was 0.76–0.97. The remaining e
 commercial content in the pool, which is consistent with the `npm run origin` findings but has not
 been proven for this specific case. Re-run this exact seed after any leak fix and compare.
 
-## 17. The ranked label list Mahta asked for was never finished
+## 17. MusicBrainz tag coverage is unknown
+
+The full fetch finished (11,610 credited names, ~213 minutes), but **nobody has read the number since**.
+The guard's strength depends directly on it. One command on the server:
+
+```
+cd ~/Crate && node -e "
+const {DatabaseSync}=require('node:sqlite');
+const db=new DatabaseSync('data/crate.sqlite');
+console.log('artists with tags', db.prepare('SELECT COUNT(DISTINCT artist) n FROM artist_tags').get().n);
+" 2>/dev/null
+```
+
+Compare against 1,909 distinct artists in the library. The last figure seen in conversation was
+4,601 rows, but that was mid-fetch and counts rows, not artists.
+
+## 18. The ranked label list Mahta asked for was never finished
 
 She asked: *"list the labels available now and rank them based on most famous, mostly genre and kinda
 artists."* The labels she and Kave named are Drumcode, Dirtybird, Pets Recordings, Trommel,

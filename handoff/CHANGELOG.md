@@ -18,6 +18,11 @@ All commits are on branch `claude/amazing-cerf-hwd13y`.
 - **Measured the fan-count split** on playable tracks: 16 unknown, 26,031 under 5k, 15,574 5k–50k,
   5,515 over 50k. This killed a worry I had raised about the fan-count filter silently hiding tracks
   with no fan number — it hides 16.
+- **Verified the deployment facts on the server** (they were previously only remembered, not
+  checked): the app is live at **http://crate-ai.duckdns.org**, the pm2 process is called **`crate`**,
+  and the single cron entry runs `npm run grow` at **2:17am and 4:17am** into `~/grow.log` — not
+  "2am and 4am" as I had written from memory. `CRATE_GENRE_GUARD=1` and `CRATE_GROW_MAX_SEEDS=15`
+  are confirmed set; nothing else is.
 - **Wrote this `handoff/` folder.**
 
 ## 2026-10-10

@@ -14,30 +14,36 @@ Written 2026-10-11. Every number here is from the live server unless it says oth
 - **Where it runs:** the VPS, `root@srv8359654402:~/Crate`. The server pulls over https with a
   read-only token already in the git remote, so `git pull origin claude/amazing-cerf-hwd13y` needs
   no password there.
-- **Process manager:** pm2. **Scheduled jobs:** cron.
+- **Live URL:** **http://crate-ai.duckdns.org** — this is what the 25 testers use. Confirmed by
+  Mahta 2026-10-11. (The `README.md` header `sdk: docker` / `app_port: 7860` is dead leftover from
+  an old Hugging Face Space and does **not** describe this deployment.)
+- **Process manager:** pm2, app name **`crate`** (id 0, fork mode, online). Verified with `pm2 list`
+  on 2026-10-11.
+- **Scheduled job:** one cron entry, verified with `crontab -l` on 2026-10-11:
+  `17 2,4 * * * /bin/bash -lc 'cd /root/Crate && npm run grow' >> $HOME/grow.log 2>&1`
+  So growth runs at **2:17am and 4:17am**, and its output goes to **`~/grow.log`** — read that to
+  see what the nightly job actually did. The trailing comment on the line says `# crate-previews`,
+  which is misleading: the job is `npm run grow`, not the preview backfill.
+- **Environment switches actually set on the server**, verified 2026-10-11: `CRATE_GENRE_GUARD=1`
+  and `CRATE_GROW_MAX_SEEDS=15`. Everything else runs on its code default.
+  (`APP_URL` is in `.env.example` but is not set on the server and is not read anywhere in the
+  code — harmless.)
 
-**UNCLEAR — verify before relying on it:**
-- The **public URL** testers use is not written down anywhere in the repo. The `README.md` header
-  (`app_port: 7860`, `sdk: docker`) is leftover from an old Hugging Face Space and is **not** how
-  it is deployed now. Ask Mahta for the live URL and put it in this file.
-- The **pm2 app name** is not in the repo. Find it with `pm2 list` on the server.
-- The **cron schedule** — from our conversation it is `npm run grow` at 2am and 4am. Confirm with
-  `crontab -l` on the server.
-
-### Deploy steps (believed correct, from our conversation — verify the first time)
+### Deploy steps (verified against the live server)
 
 ```
 cd ~/Crate
 git pull origin claude/amazing-cerf-hwd13y
 npm run build
-pm2 restart <app name from pm2 list>
-pm2 logs --lines 30
+pm2 restart crate
+pm2 logs crate --lines 30
 ```
 
-**How to check it worked:** `pm2 logs` should show the server booting with no red error lines, and
-the live site should load a search. **How to undo it:** `git log --oneline -5`, then
-`git checkout <the previous commit hash>`, `npm run build`, `pm2 restart <app>`. Nothing in the
-database is touched by a deploy, so a rollback loses no user data.
+**How to check it worked:** `pm2 logs crate` should show the server booting with no red error lines,
+then open http://crate-ai.duckdns.org and run a search. **How to undo it:**
+`git log --oneline -5`, then `git checkout <the previous commit hash>`, `npm run build`,
+`pm2 restart crate`. Nothing in the database is touched by a deploy, so a rollback loses no user
+data.
 
 ---
 
@@ -250,15 +256,15 @@ without ssh.
 | `npm run related` | fill in Deezer's related-artist links |
 | `npm run tags` | fetch MusicBrainz artist tags, 1 per second |
 | `npm run add "<artist name>"` | add an artist to the seed list. `--now` grows them immediately. |
-| `npm run build` + `pm2 restart` | deploy |
+| `npm run build` + `pm2 restart crate` | deploy |
 
 ### Environment switches (set in `.env` on the server)
 | variable | what it does |
 |---|---|
-| `CRATE_GENRE_GUARD` | turns the genre guard on. **Set to 1 on the server** — verify with `grep CRATE_ ~/Crate/.env` |
+| `CRATE_GENRE_GUARD` | turns the genre guard on. **Set to 1 on the server** (verified 2026-10-11) |
 | `CRATE_NO_SCENE` | turns off the same-label and shared-genre bonuses |
 | `CRATE_NO_RELATED` | turns off the related-artist bonus |
-| `CRATE_GROW_MAX_SEEDS` | how many seed artists the nightly job covers. Default 5, **set to 15** on the server |
+| `CRATE_GROW_MAX_SEEDS` | how many seed artists the nightly job covers. Default 5, **set to 15** on the server (verified 2026-10-11) |
 | `CRATE_EXTRAS_PER_ARTIST` | tracks taken per related artist. Default 25 |
 | `CRATE_GROW_PAUSE_MS` | pause between growth calls. Default 3000 |
 | `CRATE_MB_PAUSE_MS` | pause between MusicBrainz calls |

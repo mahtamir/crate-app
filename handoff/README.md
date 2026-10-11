@@ -24,6 +24,17 @@ people, so every file says where its facts came from and marks what is uncertain
 Also read **[`../learner.md`](../learner.md)** — how Mahta wants to be talked to — and
 **[`../CLAUDE.md`](../CLAUDE.md)** — the hard rules for this repo.
 
+## The server, in one block
+
+```
+ssh root@srv8359654402
+cd ~/Crate                       # the app
+pm2 restart crate                # the process is called "crate"
+```
+Live at **http://crate-ai.duckdns.org**. Growth runs on cron at **2:17am and 4:17am**, logging to
+`~/grow.log`. Two environment switches are set: `CRATE_GENRE_GUARD=1` and
+`CRATE_GROW_MAX_SEEDS=15`. All verified on the server 2026-10-11.
+
 ## The four rules that cause the most damage when broken
 
 1. **Never quote a library number from the local `data/crate.sqlite`.** It is stale. Get it from the
