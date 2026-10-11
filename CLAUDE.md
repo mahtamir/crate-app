@@ -1,5 +1,8 @@
 # Working on Crate
 
+Read [`learner.md`](learner.md) first - how Mahta wants to be talked to. It applies to every
+reply, alongside the rules below.
+
 ## Never quote a number from the local database copy
 
 `data/crate.sqlite` in a dev checkout is a **stale copy**, usually days old and orders of
