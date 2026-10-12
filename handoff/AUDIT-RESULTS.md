@@ -1,0 +1,244 @@
+# AUDIT RESULTS — what the 2026-10-12 audit actually measured
+
+`AUDIT.md` asked seven questions and told the next session to measure before claiming. This is what
+came back. **Every number here is from the live server on 2026-10-12**, with the sample size and how
+it was chosen, per the rule added to `CLAUDE.md` that day.
+
+**Read this before re-running anything.** Two matching ideas were built, tested and killed here. The
+measurements that killed them cost a day; repeating them costs another.
+
+---
+
+## The library, live 2026-10-12
+
+| | |
+|---|---|
+| playable tracks | **48,363** |
+| tracks with a label | 43,982 of 53,178 stored (**82.7%**) |
+| artists over 50k followers | **5,681** (11.7% of playable) |
+| no genre tag at all | 5,396 (11.2%) |
+| carrying a pop/rock/metal/rap/jazz/folk/latin/reggae/soul tag | **8,498 (17.6%) — an over-count**, a track tagged "Electro\|Pop" is included |
+| under 90 seconds (snippets, not tracks) | 628 (1.3%) |
+| over 15 minutes (mixes, not tracks) | 97 (0.2%) |
+| artists with MusicBrainz tags on file | 4,601 |
+| playable tracks with ≥1 tag on a credited artist | **60%** (sample of 3,000 random playable) |
+
+**BPM comes from one source.** 48,140 of 48,229 playable (**99.8%**) are `source = reccobeats` — a
+catalog lookup, not a measurement. Only **86** were ever analysed from the preview clip. ReccoBeats'
+catalog is keyed to Spotify track ids (every record it returns carries an `open.spotify.com` link),
+so Crate's tempo is in practice inherited Spotify-era data.
+
+**No garbage BPM values.** The most-repeated single value holds 74 tracks out of 48,229, at 124/125/
+128/130 — which is just where techno and house sit. There is no placeholder number filling in for
+"unknown". That worry is settled; don't re-open it.
+
+---
+
+## Question 1 — are four of the six dimensions doing anything? **ANSWERED: no.**
+
+`npm run why -- 30` (30 seeds, ~9,000 comparisons). The gap is the top sixteen's average minus the
+tail-of-300's average:
+
+| dimension | weight | top 16 | tail | gap | verdict |
+|---|---|---|---|---|---|
+| bpm | 0.30 | 0.94 | 0.84 | 0.10 | weak separator |
+| **key** | 0.20 | 0.92 | 0.76 | **0.16** | the only one that separates well |
+| energy | 0.15 | 0.89 | 0.84 | **0.04** | flat |
+| valence | 0.15 | 0.88 | 0.81 | 0.07 | weak |
+| danceability | 0.10 | 0.89 | 0.87 | **0.02** | flat |
+| instrumentalness | 0.10 | 0.87 | 0.76 | 0.11 | weak |
+
+**Keyless seeds are worse: bpm, energy, valence and danceability carry 70% of the weight and
+separate nothing.** Best match reads *higher* (9.4 vs 9.1) on *less* evidence.
+
+**`AUDIT.md` pointed at the wrong command for this.** `npm run scores` only prints before/after
+numbers for one seed. **`npm run why` is the tool.**
+
+### The deeper finding: page 1 is ordered by the noise
+
+From `npm run explain -- "GRoost - Plague"`: in the top twelve, **key was 1.00 for ten of twelve and
+bpm 0.93–1.00 for all twelve.** The two dimensions that work are 50% of the weight and they are
+*constant at the top of the page*. So whatever decides #1 from #9 is the four flat dimensions.
+
+**And it gets worse as the pool grows** — more tracks at a perfect key and an exact tempo means the
+good signals saturate sooner and the noise decides more. That is the honest answer to "will this
+scale": as built, it degrades.
+
+---
+
+## Question 2 — are the scene bonuses too big? **ANSWERED: the label lift barely fires.**
+
+`npm run labellift` (12 seeds that have a label): **5 of 12 first pages changed, 11 tracks promoted
+— 7 by the weak genre tag, 4 by same label.** Only **one seed in twelve** got a same-label
+promotion.
+
+So the 2.35-point same-label lift is not too big so much as **almost never used**. 11 of 12 searches
+get no scene signal at all.
+
+**Two things seen in that output worth keeping:**
+- On the one search where it fired (Bou — Creeper, Critical Music) it promoted 4 Critical Music
+  tracks, **3 of them by the same artist**, and pushed off four different artists on four different
+  labels. Page 1 went from 4 artists/4 labels to 2 artists/1 label. **That is a diversity loss
+  produced by the lift**, and "less diversity" is what Kave reported twice. Not proof of his cause —
+  a measured mechanism that produces his symptom.
+- Mahta judged the GRoost swap by ear: the promoted track was fine, the displaced track was also
+  fine, two others were off. **That swap was a wash, not damage.**
+
+---
+
+## Question 3 — is the BPM right? **ANSWERED, carefully.**
+
+**Six tracks against Beatport: three disagreed** (Beatport 69, 74, 127 against a stored 112 for all
+three). **That is not a rate.** Those six were taken off the top of a page Mahta had already said
+looked wrong, which is exactly where a track with a bad tempo ends up. The mistake is written up in
+`CLAUDE.md`.
+
+**101 random tracks against Deezer** (`npm run bpmcheck`): Deezer had a BPM for only **23**. Of
+those: **19 agreed within 2%, 3 differed by exactly double, 1 genuinely disagreed.**
+
+- The three doubles are **not errors** — 82 and 164 are the same tempo to a DJ, and the engine
+  handles half/double deliberately.
+- **So the real disagreement rate on that sample is 1 in 23.**
+- **What that sample cannot speak for:** Deezer knows the tempo of commercial releases more often
+  than underground ones, so those 23 are the most mainstream quarter of the pool — the part least
+  like the music Crate is for.
+- **"Use Deezer as a permanent second opinion" is dead:** it only knows a tempo for ~23% of tracks.
+
+**Honest position: BPM is mostly right, with occasional bad values that land where they do most
+damage — the top of a page.** Settling it properly needs ~10 hand-checks on a *random* sample.
+
+**Also found:** "Emmanuel Top — Hyper-tension" is stored with a **34-second duration**. Not a track.
+628 playable rows are under 90 seconds. Small, real, not the main problem.
+
+---
+
+## Question 4 — score range · 5 — Kave · 6 — growth · 7 — learning
+
+- **4. `npm run calibrate` was never run.** Still open. It only changes the number printed on the
+  card — it is monotonic and cannot reorder a list — so it is the lowest-risk item on the board.
+- **5. Kave is unexplained**, but the labellift output above is the first measured mechanism that
+  produces "less diversity". Still waiting on his detail.
+- **6. Growth fires on every search** — confirmed at `server.ts:600`.
+- **7. 112 saves is not enough to learn from.** ~4 per person across 25 people; split across tempo,
+  key and six dimensions, most combinations hold zero or one example. A per-user weighting would
+  learn noise. **Don't build anything adaptive until that number is in the thousands.**
+
+---
+
+## Two ideas built, tested and KILLED. Do not rebuild without new evidence.
+
+### 1. Take energy out of the score — **FAILED a blind listening test, 4–5**
+
+`CRATE_NO_ENERGY_SCORE=1` in `engine/match.ts` zeroes energy's weight and scales the rest back to
+1.0. **It is on the branch, off by default, and was never merged to `main`.** `npm run energytest`
+prints page 1 both ways, with a `blind` mode.
+
+The case for it was strong: energy measured flat at 0.04, and on the GRoost page it took #1 for a
+track Mahta rejected off one she preferred, having lost to it on the other five dimensions.
+
+**30 seeds: all 30 first pages would change, the #1 on 12.** Mahta judged 9 blind pairs on in-scope
+seeds. **New order won 4, today's engine won 5.** Pass mark was 7 of 9, set before the run.
+
+**A flawed signal was still better than no signal.** The diagnosis (energy is flat) is correct and
+stands. The prescription was wrong.
+
+*Post-hoc pattern, 9 data points, found after seeing the answers — NOT to be built on:* the new
+order won on seeds with energy 0.71–0.97 and lost on seeds at 0.07–0.57. Clean split, no overlap. If
+anyone ever wants it, it needs its own pre-registered threshold and a fresh sample.
+
+### 2. MusicBrainz tags as a "same scene" lift — **FAILED the separation test, never reached ears**
+
+`npm run tagcheck`. Pre-registered bars: coverage under ~40% kills it, gap under 0.05 kills it, gap
+over 0.15 earns a listening test.
+
+| | result |
+|---|---|
+| coverage (3,000 random playable) | 60% — **fine** |
+| **seeds that have tags of their own** | **47% — dead on over half of all searches** |
+| shared tags, top 16 vs tail | 0.71 vs 0.58, **gap 0.12 — under the 0.15 bar** |
+| share with any shared tag | **38% top vs 33% tail** |
+
+**That last row is what killed it.** A scene signal has to be *selective*. The label lift works
+because it is rare and precise. Tag overlap happens on a third of everything, good and bad alike — a
+lift on it would promote a third of the list and call the noise a scene.
+
+**The bar was 0.15 and it came in at 0.12. The line was not moved.**
+
+---
+
+## What is still genuinely unknown
+
+- **The real BPM error rate** on a random, underground-weighted sample. ~10 hand-checks settles it.
+- **Whether `npm run calibrate` would change the floor/ceiling** at 48k tracks.
+- **Whether anyone uses the Danceability or Energy presets.** One query over `usage_events`. Worth
+  knowing before touching either — Danceability Focus puts **0.40** on the flattest dimension
+  measured (gap 0.02).
+- **Kave's actual cause.**
+- **How energy is distributed across the pool.** Claimed in conversation as "full of loud records"
+  and never measured. One query.
+
+---
+
+## Labels: the front-page idea is blocked by inventory, not code
+
+Read-only counts of playable tracks, live 2026-10-12. **`npm run labels` is NOT a listing tool — it
+is the backfill job that writes and spends Deezer quota.** `STATE.md` describes it wrongly as "what
+labels exist in the library". There is no read-only label list in the project.
+
+| label Mahta and Kave named | playable tracks | distinct artists |
+|---|---|---|
+| Drumcode | 108 | 42 |
+| Dirtybird | 23 | 22 |
+| Pets Recordings | 19 | 19 |
+| Limousine Dream | 10 | **3** |
+| **Trommel** | **0** | 0 |
+| **Soundbots** | **0** | 0 |
+| **TSOL** | **0** | 0 |
+
+**Only Drumcode is deep enough to be a front-page entry point.** Shipping the other six would put
+dead ends on the landing page.
+
+**The quality test for any label string: tracks vs distinct artists.** Many tracks from many artists
+is a real imprint. Many tracks from one artist is a self-release. Deezer's label field is free text
+and holds things like "OurVinyl TV, Inc." — a session video channel, not a label.
+
+**The biggest labels in the pool are not Crate's scene.** Hospital 323, RAM 199, Shogun 181,
+Critical 152 — **855 tracks of drum & bass.** Then Armada (twice), Anjunadeep, Toolroom, Defected;
+EMI, Columbia, XL; **Planeta Payner at 200 (Bulgarian chalga)** and **GameChops at 128 (video-game
+remixes)**. Kompakt, Mute, Warp, Ninja Tune, !K7 and Drumcode are real and in scope, and outnumbered.
+
+**A random 30-seed sample also produced doom metal, metalcore, Turkish pop, Brazilian funk, K-pop and
+a Zelda track as seeds.** That is the 12% commercial problem seen in a random sample rather than a
+cherry-picked page.
+
+---
+
+## The decision at the end of the day
+
+**Stop changing matching. Work on the pool.**
+
+Not because matching is finished — because two scoring changes were tested and both failed, the one
+scene signal that works (the label) is limited by **inventory rather than code**, and pool work is
+**additive**: it cannot make an existing page worse, so it carries none of the retention risk that
+makes Mahta's "no silent changes to matching" rule necessary.
+
+**Mahta's own framing, which is right:** we now know how matching works, what data exists, and what
+it can and cannot do. What is not yet done is **layering those signals properly and making each one
+solid** — rather than continuously tweaking weights.
+
+**One correction to "we know fully":** the five items under *still genuinely unknown* above are
+real gaps, and `npm run calibrate` has still never been run.
+
+---
+
+## Tools added 2026-10-12 (all read-only, all on the branch)
+
+| command | what it does |
+|---|---|
+| `npm run bpmcheck` | compares stored BPM against Deezer's on a random sample. Paces its calls, stops on `deezer.isQuotaExhausted()` |
+| `npm run energytest` | page 1 with and without energy in the score, side by side or `blind` |
+| `npm run tagcheck` | MusicBrainz tag coverage, seed coverage, and whether tags separate matches. `pairs` for a blind listening set |
+
+**The method that made the day worth it:** set the pass mark before looking, judge by ear not by
+argument, and let the measurement kill the idea. Both of the day's ideas would have shipped on
+reasoning alone and both were wrong.

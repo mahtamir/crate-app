@@ -498,6 +498,19 @@ export function samplePlayableBySource(source: string, limit: number): AnalyzedT
   return rows.map(rowToTrack);
 }
 
+/**
+ * Everything stored since an ISO timestamp, newest first. Adding artists is the one action here that
+ * no switch can undo, and before this the only way to see what an add had done was to diff two
+ * `npm run shape` totals - which says how many arrived and nothing about what. Read by
+ * `npm run arrivals`.
+ */
+export function recentlyStored(sinceIso: string): AnalyzedTrack[] {
+  const rows = db
+    .prepare("SELECT * FROM tracks WHERE analyzed_at >= ? ORDER BY analyzed_at DESC")
+    .all(sinceIso);
+  return (rows as any[]).map(rowToTrack);
+}
+
 export function countPlayableInBand(lo: number, hi: number): number {
   return (db.prepare(
     "SELECT COUNT(*) AS n FROM tracks WHERE preview_url IS NOT NULL AND preview_url != '' AND bpm >= ? AND bpm < ?"
