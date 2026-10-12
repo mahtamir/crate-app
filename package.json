@@ -24,6 +24,7 @@
     "calibrate": "tsx scripts/calibrate.ts",
     "bpmcheck": "tsx scripts/bpmcheck.ts",
     "energytest": "tsx scripts/energytest.ts",
+    "tagcheck": "tsx scripts/tagcheck.ts",
     "explain": "tsx scripts/explain.ts",
     "lint": "tsc --noEmit",
     "notmatch": "tsx scripts/notmatch.ts",
