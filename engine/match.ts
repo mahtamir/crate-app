@@ -24,6 +24,38 @@ const WEIGHT_PRESETS: Record<MatchPriority, { bpm: number; key: number; energy: 
   danceability: { bpm: 0.1, key: 0.1, energy: 0.1, danceability: 0.4, instrumentalness: 0.1, valence: 0.2 },
 };
 
+/**
+ * Energy's weight, read fresh on every call so a diagnostic can run one search both ways.
+ *
+ * Measured over 30 seeds and roughly 9,000 comparisons (`npm run why`): energy gives the top sixteen
+ * 0.89 and the tail of three hundred 0.84. A gap of 0.04 cannot order a list - it only lifts every
+ * score alike. On one real page it did worse than nothing: "Dressed Like a Fella" took the top slot
+ * off "The Field - Is This Power" on energy alone, having lost to it on the other five dimensions,
+ * and the listener put The Field ahead.
+ *
+ * CRATE_NO_ENERGY_SCORE=1 sets energy's weight to zero and scales what remains back up to 1.0, so a
+ * score is still out of the same total. The other weights keep their proportions to each other on
+ * purpose: taking energy out is one change, and deciding which dimension deserves its 0.15 would be
+ * a second. If the pages get better, we need to know which change did it.
+ *
+ * Off by default. `npm run energytest` is how to see what it would do before anyone turns it on.
+ */
+function weightsFor(priority: MatchPriority) {
+  const w = WEIGHT_PRESETS[priority];
+  if (!process.env.CRATE_NO_ENERGY_SCORE) return w;
+  const rest = 1 - w.energy;
+  if (rest <= 0) return w; // a preset that was all energy would have nothing left to scale
+  const scale = 1 / rest;
+  return {
+    bpm: w.bpm * scale,
+    key: w.key * scale,
+    energy: 0,
+    danceability: w.danceability * scale,
+    instrumentalness: w.instrumentalness * scale,
+    valence: w.valence * scale,
+  };
+}
+
 const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 
 /** Traditional key name, e.g. pitch 9 + major -> "A Major". Null when the key wasn't measured. */
@@ -159,7 +191,7 @@ function confidenceScore(comparedWeight: number, sources: string[]): number {
 
 /** How well-measured a single track is (used for the searched track itself). */
 export function trackConfidence(t: AnalyzedTrack, priority: MatchPriority = "balanced"): number {
-  const w = WEIGHT_PRESETS[priority];
+  const w = weightsFor(priority);
   let weight = w.bpm;
   if (t.pitch !== null && t.mode !== null) weight += w.key;
   if (t.energy !== null) weight += w.energy;
@@ -226,7 +258,7 @@ export function scoreCandidate(
   const { delta: bpmDelta, relation } = tempoMatch(seed.bpm, cand.bpm);
   if (bpmDelta > window) return null;
 
-  const w = WEIGHT_PRESETS[priority];
+  const w = weightsFor(priority);
   const tempoFit = (1 - bpmDelta / window) * (relation === "same" ? 1 : OFF_TEMPO_PENALTY);
   const parts: { weight: number; similarity: number; name: string }[] = [
     { name: "bpm", weight: w.bpm, similarity: tempoFit },
@@ -246,7 +278,7 @@ export function scoreCandidate(
       weight: w.key * STAND_IN_SPLIT.loudness,
       similarity: 1 - Math.min(1, Math.abs(seed.loudness - cand.loudness) / LOUDNESS_RANGE_DB),
     });
-  if (seed.energy !== null && cand.energy !== null)
+  if (w.energy > 0 && seed.energy !== null && cand.energy !== null)
     parts.push({ name: "energy", weight: w.energy, similarity: 1 - Math.abs(seed.energy - cand.energy) });
   if (seed.danceability !== null && cand.danceability !== null)
     parts.push({ name: "danceability", weight: w.danceability, similarity: 1 - Math.abs(seed.danceability - cand.danceability) });
