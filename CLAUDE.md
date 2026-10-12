@@ -37,6 +37,24 @@ has no clip for them).
 So: run the query first, then make the claim. One query is cheaper than a day of work pointed at
 the wrong problem.
 
+### Say how many, how they were chosen, and how confident - in the same breath
+
+Running the query is not enough. On 2026-10-12 six tracks were checked against Beatport and three
+disagreed, and that was reported to Mahta as if it were the library's error rate. **Those six came
+off the top of a page she had already said looked wrong** - which is exactly where a track with a
+bad BPM ends up. A random sample of 101 the same afternoon found **one** genuine disagreement among
+the 23 Deezer could answer for. The first number was not a rate. It was the answer to "what does a
+page she distrusts contain", asked in a way that could only come back high.
+
+So with every figure about the library: **how many were looked at, how they were picked, and a
+confidence number.** If the sample was chosen from somewhere a problem was expected, write "this is
+not a rate" in that same sentence. Also say what the sample cannot speak for - Deezer knows the
+tempo of commercial releases more often than underground ones, so those 23 tracks are the quarter of
+the pool least like the music Crate is for.
+
+The rule above catches "didn't check". This one catches "checked something that could only give one
+answer".
+
 ## Facts worth not re-deriving
 
 - **~40% of what library growth adds is usable.** Growth stores tracks without a preview clip, and
