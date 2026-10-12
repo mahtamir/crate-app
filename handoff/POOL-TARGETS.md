@@ -257,3 +257,58 @@ Read the **playable** count, not the row count, and read the `FAMOUS` and `GENRE
 brought in a wing of something off-topic, that is the related-artist fan-out — put
 `CRATE_EXTRAS_PER_ARTIST=0` in front of the next one. **Nothing added can be undone by a switch, so
 stopping early is the only brake.**
+
+---
+
+# BASELINE — the pool before hand-curation began
+
+**Taken 2026-10-12 18:41 on the live server** (`npm run shape`), immediately before Mahta started
+adding hand-picked artists. **This is the "before" picture for the two-day curation.** Compare
+against it, don't re-derive it.
+
+| | |
+|---|---|
+| tracks stored | **54,190** |
+| **playable** | **48,363** (89.2%) |
+| distinct artists | **1,961** |
+| not playable | 5,827 — of which **864 never asked** (a real backlog, new since 10-11 when it was zero), 4,963 asked and Deezer has no clip, 0 without an ISRC |
+
+**Tempo spread, playable only:**
+
+| band | tracks | share |
+|---|---|---|
+| under 100 | 5,303 | 11.0% |
+| **100–115** | **4,125** | **8.5%** ← the thin shelf, still thin |
+| 115–135 | 23,137 | **47.8%** ← nearly half |
+| 135–150 | 8,248 | 17.1% |
+| over 150 | 7,550 | 15.6% |
+
+**Coverage:** genre 42,968 (79.3%) · label 44,060 (81.3%) · key 54,101 (99.8%) · no key 86 (0.2%)
+
+**Related-artist links:** 1,959 artists with playable tracks, 1,962 asked, 1,923 have links.
+
+**Users:** 26 devices · 37 invite codes · **112 saved tracks — unchanged since 10-11**, so nobody
+saved anything in a day. Worth watching.
+
+**Measured separately the same day:** 5,681 playable by artists over 50k (11.7%) · up to 8,498
+carrying a non-club genre tag (17.6%, an over-count) · 628 under 90 seconds · 97 over 15 minutes.
+
+### Server configuration at the moment of the baseline
+
+- `CRATE_GENRE_GUARD=1` — on, unchanged.
+- **`CRATE_GROW_MAX_SEEDS=0`** — set 2026-10-12. **The nightly job now imports no new artists.** It
+  still runs and still does the preview backfill, label fill and related-artist links, which is why
+  it was not switched off entirely. The line was appended while `=15` was still in the file; both
+  sit on their own lines and **dotenv takes the last occurrence, so `0` is the live value** —
+  verified by parsing a copy of the real file, not assumed. The genre guard parsed intact.
+- `CRATE_EXTRAS_PER_ARTIST` — **not** set in `.env` on purpose; it goes on each add command so the
+  brake is deliberate and visible rather than silently global.
+
+### What to compare in two days
+
+1. **Playable tracks added** — not rows. Roughly 40% of what growth stores ends up playable.
+2. **Did 100–115 move off 8.5%?** That is the shelf the curation is aimed at.
+3. **Did 115–135 stay near 47.8%?** If it grew, the curation drifted back toward more of the same.
+4. **Over-50k share** — it was 11.7%. Hand-picking should hold it flat or push it down.
+5. **Label coverage and whether the curated labels now appear** — adding an artist does not
+   guarantee the imprint lands in Deezer's label field.
