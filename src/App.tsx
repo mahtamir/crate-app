@@ -17,6 +17,7 @@ import { SetPassScreen } from './components/SetPassScreen';
 import { Onboarding, hasSeenOnboarding } from './components/Onboarding';
 import { InvitePanel } from './components/InvitePanel';
 import { AdminDashboard } from './components/AdminDashboard';
+import { StartTest } from './components/StartTest';
 import { FeedbackBubble } from './components/FeedbackBubble';
 import { WhatsNewSheet } from './components/WhatsNewSheet';
 import { hasUnreadNews } from './lib/whatsNew';
@@ -28,6 +29,10 @@ import { logTrackEvent } from './lib/tracking';
 export default function App() {
   if (window.location.pathname === '/admin') {
     return <AdminDashboard />;
+  }
+  // Hidden listening test for where a match's clip should start - see closestStart.ts
+  if (window.location.pathname === '/starttest') {
+    return <StartTest />;
   }
   return <AccessGatedApp />;
 }
