@@ -26,7 +26,8 @@ Also read **[`../learner.md`](../learner.md)** — how Mahta wants to be talked 
 
 ## Git, so there is no ambiguity
 
-- **`main` is the home branch.** It holds the whole app, 188 commits. Commit and push here.
+- **`main` is the home branch.** It holds the whole app — 191 commits as of 2026-10-12. Commit and
+  push here.
 - `claude/amazing-cerf-hwd13y` points at the same commit and is kept only as a record of how the
   work arrived. **Don't develop on it.** It may be deleted later with no loss.
 - Until 2026-10-12 this was reversed — `main` was an empty scaffold. If `main` looks almost empty in

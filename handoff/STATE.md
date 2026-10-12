@@ -6,7 +6,7 @@ Written 2026-10-11. Every number here is from the live server unless it says oth
 
 ## 1. What is deployed right now
 
-- **Branch: `main`.** As of 2026-10-12 `main` holds the whole app — all 188 commits. Work on `main`.
+- **Branch: `main`.** As of 2026-10-12 `main` holds the whole app — 191 commits. Work on `main`.
   The branch `claude/amazing-cerf-hwd13y` points at the same commit and is kept only as a mirror of
   how the work arrived; **do not develop on it.** (Before 2026-10-12 it was the other way round:
   `main` was an empty scaffold and everything lived on that branch. If you see a repo where `main`
