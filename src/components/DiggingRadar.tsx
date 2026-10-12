@@ -32,6 +32,8 @@ interface DiggingRadarProps {
   onToggleSeedAudition?: (seed: SeedTrackData) => void;
   onOpenFullScreen: (track: Track) => void;
   onSelectPhase?: (phase: 'intro' | 'drop' | 'outro', track: Track) => void;
+  /** A tap on a card's waveform: jump there, or start that track from there. */
+  onSeekTrack?: (track: Track, ratio: number) => void;
   /** How many matches the engine found in total, not just the ones sent over. */
   totalFound?: number;
   /** Matches per page. The server sends several pages at once so paging never waits on the network. */
@@ -63,6 +65,7 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
   onToggleSeedAudition,
   onOpenFullScreen,
   onSelectPhase,
+  onSeekTrack,
   totalFound,
   pageSize = 16,
   onLoadMore,
@@ -265,6 +268,7 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
               onTapAudition={() => onToggleAudition(track)}
               onCardTap={() => onOpenFullScreen(track)}
               onSelectPhase={(phase) => onSelectPhase?.(phase, track)}
+              onSeek={onSeekTrack ? (ratio) => onSeekTrack(track, ratio) : undefined}
             />
           ))}
 

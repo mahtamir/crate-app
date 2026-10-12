@@ -417,8 +417,9 @@ function MainApp({ device }: { device: DeviceInfo }) {
   // plays the clip OUT OF ORDER (loudest stretch first, then back to the start), which on a clip
   // with no real internal shape meant two audible jump-cuts at points chosen by a coin toss. That
   // is what testers were reporting as a misplaced drop.
-  const toggleAudition = useCallback(async (track: Track, mode: 'segments' | 'continuous' = 'continuous') => {
-    if (playingTrackId === track.id) {
+  const toggleAudition = useCallback(async (track: Track, mode: 'segments' | 'continuous' = 'continuous', startRatio?: number) => {
+    // A start position means "play from here", never "stop" - see handleSeekTrack.
+    if (playingTrackId === track.id && startRatio === undefined) {
       // Continuous playback has a real pause/resume (position is preserved); segmented playback
       // doesn't, so tapping it again just stops. Whether it's actually playing continuous or
       // segmented right now is whatever auditionMode already is - the caller's own `mode` default
@@ -471,6 +472,7 @@ function MainApp({ device }: { device: DeviceInfo }) {
     try {
       if (mode === 'continuous') {
         await audioEngine.playContinuousTrack(track.previewUrl, {
+          startRatio,
           onProgress: (progress) => {
             setLoadingTrackId(null);
             setAuditionProgress(progress);
@@ -505,12 +507,22 @@ function MainApp({ device }: { device: DeviceInfo }) {
     }
   }, [playingTrackId, auditionMode, isPaused, addToast]);
 
-  // Drags/taps the waveform to a new position within whatever's currently loaded - the whole
-  // preview, or a single intro/drop/outro segment (seeking there moves within that segment's own
-  // short clip). No-ops safely if nothing is loaded yet.
-  const handleSeek = useCallback((ratio: number) => {
-    audioEngine.seekActiveClip(ratio);
-  }, []);
+  // A tap on any waveform - card, bottom bar or full-screen player. The track that is already
+  // playing (or paused) jumps there and plays; any other track starts playing from that spot, so a
+  // tap is never wasted on a track that happens not to be loaded yet. Capped just short of the end
+  // so a tap on the last sliver still plays something.
+  const handleSeekTrack = useCallback((track: Track, ratio: number) => {
+    const at = Math.max(0, Math.min(0.97, ratio));
+    if (playingTrackId === track.id && auditionMode === 'continuous') {
+      audioEngine.seekActiveClip(at);
+      if (isPaused) {
+        audioEngine.resumeActiveClip();
+        setIsPaused(false);
+      }
+      return;
+    }
+    void toggleAudition(track, 'continuous', at);
+  }, [playingTrackId, auditionMode, isPaused, toggleAudition]);
 
   // Audio Playback: Reference Seed Track Audition - always the full continuous preview, since
   // there's no separate list card for it to offer a quick segment preview from.
@@ -666,6 +678,7 @@ function MainApp({ device }: { device: DeviceInfo }) {
                 setIsFullScreenPlayerOpen(true);
               }}
               onSelectPhase={(phase, track) => handleSelectPhase(phase, track)}
+              onSeekTrack={handleSeekTrack}
               totalFound={totalFound}
               pageSize={pageSize}
               onLoadMore={loadMoreMatches}
@@ -707,6 +720,7 @@ function MainApp({ device }: { device: DeviceInfo }) {
               }
             }}
             onExpand={() => setIsFullScreenPlayerOpen(true)}
+            onSeek={(ratio) => handleSeekTrack(currentTrack, ratio)}
           />
         )}
 
@@ -730,7 +744,7 @@ function MainApp({ device }: { device: DeviceInfo }) {
               else toggleAudition(currentTrack, 'continuous');
             }
           }}
-          onSeek={handleSeek}
+          onSeek={(ratio) => { if (currentTrack) handleSeekTrack(currentTrack, ratio); }}
           onSelectPhase={(phase) => handleSelectPhase(phase)}
           onPlayFullClip={() => {
             if (currentTrack?.id === 'seed-track-reference' && seedTrack) toggleSeedAudition(seedTrack);

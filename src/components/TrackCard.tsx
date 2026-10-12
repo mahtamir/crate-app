@@ -23,6 +23,8 @@ interface TrackCardProps {
   onTapAudition: () => void;
   onCardTap: () => void;
   onSelectPhase?: (phase: 'intro' | 'drop' | 'outro') => void;
+  /** A tap on the waveform: jump there, or start this track from there. */
+  onSeek?: (ratio: number) => void;
 }
 
 export const TrackCard: React.FC<TrackCardProps> = ({
@@ -34,7 +36,7 @@ export const TrackCard: React.FC<TrackCardProps> = ({
   auditionProgress,
   onTapAudition,
   onCardTap,
-  onSelectPhase,
+  onSeek,
 }) => {
   // Dynamic waveform calculation
   // Empty until the real preview audio has been decoded; nothing is drawn from made-up data
@@ -207,10 +209,12 @@ export const TrackCard: React.FC<TrackCardProps> = ({
           height={26}
           barCount={110}
           className="border-none rounded-none bg-[#0a0a14]"
+          onSeek={hasPreview ? onSeek : undefined}
         />
       </div>
 
-      {/* Bottom Row: Intro / Drop / Outro Preview Buttons & Copy Button */}
+      {/* Bottom Row: Copy, Spotify and Save. The intro/drop/outro buttons that sat on the right were
+          removed 2026-10-12 - a tap on the waveform above jumps anywhere in the clip instead. */}
       <div
         onClick={(e) => e.stopPropagation()}
         // One row on every card, never wrapped: a wrapped row is what made some cards taller than others.
@@ -246,56 +250,6 @@ export const TrackCard: React.FC<TrackCardProps> = ({
             artist={track.artist}
             title={track.title}
           />
-        </div>
-
-        {/* Audition Segment Buttons */}
-        <div className="flex items-center gap-1">
-          {/* A section the preview doesn't have is left out, not shown greyed with a hint under it.
-              A 30s clip that starts at its loudest part has no intro, and one that ends there has no
-              outro - normal for a short clip, not something to explain on every card - and the extra
-              label and note gave those cards a second row, so the list read as two different sizes
-              of card. With nothing drawn, every card is one row. */}
-          {(hasPreview
-            ? (['intro', 'drop', 'outro'] as const).filter((segment) => !(sections && sections[segment] === null))
-            : (['drop'] as const)
-          ).map((segment) => {
-            const isActivePhase = isPlaying && auditionPhase === segment;
-            const section = sections ? sections[segment] : undefined;
-            const isDisabled = !hasPreview;
-            // A clip with no internal shape has no drop to jump to - its one chip is the clip
-            // itself, so it says so rather than calling all 30 seconds "drop".
-            const flatClip = !!sections && !sections.hasStructure;
-            const label = !hasPreview ? 'No preview' : flatClip ? 'full clip' : segment;
-            const title = !hasPreview
-              ? "No preview available for this track"
-              : flatClip
-                ? "This clip is one continuous passage - plays start to finish"
-                : section
-                  ? `Preview ${segment}: ${Math.round(section.start)}s–${Math.round(section.start + section.duration)}s of the clip`
-                  : `Preview ${segment}`;
-            return (
-              <button
-                key={segment}
-                type="button"
-                disabled={isDisabled}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onSelectPhase?.(segment);
-                }}
-                className={cn(
-                  "min-h-[28px] px-2 rounded-[4px] text-[9.5px] font-sans font-bold uppercase tracking-wider transition-colors border-[1.5px] whitespace-nowrap",
-                  isDisabled
-                    ? "bg-[#041208] text-[#A8A8B8]/60 border-[#47106B]/20 cursor-default"
-                    : isActivePhase
-                      ? "bg-[#47106B] text-white border-[#7424A9] shadow-sm cursor-pointer"
-                      : "bg-[#041208] text-[#A8A8B8] border-[#47106B]/40 hover:text-white hover:border-[#1F6131] active:bg-[#47106B] cursor-pointer"
-                )}
-                title={title}
-              >
-                {label}
-              </button>
-            );
-          })}
         </div>
       </div>
     </div>

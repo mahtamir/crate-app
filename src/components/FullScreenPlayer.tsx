@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef } from 'react';
 import { ExternalLink, Disc, Volume2, Search, X } from 'lucide-react';
 import { Track } from '../types';
 import { audioEngine } from '../lib/audioEngine';
-import { missingSectionLabel, missingSectionNote } from '../lib/sectionNote';
 import type { TrackSections, BandPeaks } from '../lib/audioAnalyzer';
 import { WaveformPlayhead } from './WaveformPlayhead';
 import { useSegmentZoom } from '../lib/useSegmentZoom';
@@ -407,12 +406,15 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
               <div className="flex items-center justify-between text-[10px] font-mono text-[#A8A8B8] mb-1 px-0.5">
                 <span>{activeSection ? fmt(activeSection.start) : '0:00'}</span>
                 <span className="text-[#1F6131] font-bold">
-                  {activeSection ? `${auditionPhase!.toUpperCase()} ZOOMED` : analysisFailed ? 'AUDIO NOT ANALYZED' : 'PREVIEW WAVEFORM'}
+                  {activeSection ? `${auditionPhase!.toUpperCase()} ZOOMED` : analysisFailed ? 'AUDIO NOT ANALYZED' : hasPreview ? 'TAP ANYWHERE TO PLAY' : 'PREVIEW WAVEFORM'}
                 </span>
                 <span>{activeSection ? fmt(activeSection.start + activeSection.duration) : analysis ? fmt(analysis.duration) : ''}</span>
               </div>
             );
           })()}
+          {/* Tap anywhere to play from there. The intro/drop/outro buttons and the coloured strip
+              marking those sections were removed 2026-10-12: they named parts of the clip by guess,
+              and a tap reaches any part of it directly. */}
           <WaveformPlayhead
             progress={auditionProgress}
             isPlaying={isPlaying}
@@ -421,98 +423,9 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
             bandPeaks={zoomedBandPeaks ?? bandPeaks}
             height={36}
             barCount={150}
-            onSeek={onSeek}
+            onSeek={hasPreview ? onSeek : undefined}
           />
-          {/* Where each measured section sits in the preview. Nothing to draw for a clip with no
-              shape - a single bar spanning the whole width would read as "this is all drop". */}
-          {analysis && analysis.sections.hasStructure && (
-            <div className="relative w-full h-1.5 mt-1 rounded-[2px] bg-[#1a1a2e] overflow-hidden" aria-label="Detected sections">
-              {(['intro', 'drop', 'outro'] as const).map((segment) => {
-                const s = analysis.sections[segment];
-                if (!s) return null;
-                return (
-                  <div
-                    key={segment}
-                    title={segment}
-                    className={cn(
-                      "absolute top-0 h-full",
-                      segment === 'drop' ? "bg-[#2ebd54]" : segment === 'intro' ? "bg-[#7424A9]" : "bg-[#47106B]"
-                    )}
-                    style={{ left: `${(s.start / analysis.duration) * 100}%`, width: `${(s.duration / analysis.duration) * 100}%` }}
-                  />
-                );
-              })}
-            </div>
-          )}
         </div>
-
-        {/* Segment Selection with Timestamps. A clip with no internal shape gets one button for the
-            whole thing instead of three guesses at where its parts are - see detectSections. */}
-        {analysis && !analysis.sections.hasStructure && hasPreview ? (
-          <div className="w-full mt-3">
-            <button
-              type="button"
-              onClick={() => onPlayFullClip?.()}
-              className={cn(
-                "w-full h-11 rounded-[4px] text-xs font-sans font-bold uppercase tracking-wider transition-all border-[1.5px] flex flex-col items-center justify-center",
-                isPlaying && !auditionPhase
-                  ? "bg-[#47106B] text-white border-[#7424A9] shadow-lg cursor-pointer"
-                  : "bg-[#1a1a2e] text-[#A8A8B8] border-[#47106B]/50 hover:text-white hover:border-[#1F6131] cursor-pointer"
-              )}
-            >
-              <span>Full clip</span>
-              <span className="text-[9px] opacity-70 font-mono normal-case">
-                0s–{Math.round(analysis.duration)}s
-              </span>
-            </button>
-          </div>
-        ) : (
-        <div className="flex items-center justify-center gap-2 w-full mt-3">
-          {(['intro', 'drop', 'outro'] as const).map((segment) => {
-            const isActive = isPlaying && auditionPhase === segment;
-            const section = analysis ? analysis.sections[segment] : undefined;
-            const isMissing = section === null;
-            // A missing intro/outro means the loudest part starts right away or runs to the end —
-            // expected for a short clip, so the label says that instead of reading as an error.
-            const isDisabled = isMissing || analysisFailed || !hasPreview;
-            const label = !hasPreview ? 'No preview' : isMissing ? missingSectionLabel(segment) : segment;
-            const detail = !hasPreview
-              ? ''
-              : section
-                ? `${Math.round(section.start)}s–${Math.round(section.start + section.duration)}s`
-                : isMissing
-                  ? ''
-                  : analysisFailed
-                    ? 'unavailable'
-                    : 'analyzing…';
-
-            return (
-              <button
-                key={segment}
-                type="button"
-                disabled={isDisabled}
-                onClick={() => onSelectPhase?.(segment)}
-                className={cn(
-                  "flex-1 h-11 rounded-[4px] text-xs font-sans font-bold uppercase tracking-wider transition-all border-[1.5px] flex flex-col items-center justify-center",
-                  isDisabled
-                    ? "bg-[#1a1a2e]/50 text-[#A8A8B8]/70 border-[#47106B]/20 cursor-default"
-                    : isActive
-                      ? "bg-[#47106B] text-white border-[#7424A9] shadow-lg scale-[1.02] cursor-pointer"
-                      : "bg-[#1a1a2e] text-[#A8A8B8] border-[#47106B]/50 hover:text-white hover:border-[#1F6131] cursor-pointer"
-                )}
-              >
-                <span>{label}</span>
-                <span className="text-[9px] opacity-70 font-mono normal-case">
-                  {detail}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-        )}
-        {hasPreview && missingSectionNote(analysis?.sections) && (
-          <p className="text-[11px] text-[#A8A8B8]/80 font-sans mt-2 text-center leading-snug">{missingSectionNote(analysis?.sections)}</p>
-        )}
       </div>
 
     </div>

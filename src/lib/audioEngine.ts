@@ -989,9 +989,11 @@ class AudioEngine {
       onProgress?: (progress: number, currentTime: number, duration: number) => void;
       onEnded?: () => void;
       onError?: (errorMsg: string) => void;
+      /** Where to start, 0-1 of the clip - set when playback begins from a tap on the waveform. */
+      startRatio?: number;
     } = {}
   ): Promise<void> {
-    const { onProgress, onEnded, onError } = options;
+    const { onProgress, onEnded, onError, startRatio = 0 } = options;
 
     if (!url) {
       const err = "Audio stream unavailable for reference playback.";
@@ -1028,7 +1030,7 @@ class AudioEngine {
         onEnded,
         onError,
       };
-      this.startActiveClipSource(0);
+      this.startActiveClipSource(Math.max(0, Math.min(1, startRatio)) * buffer.duration);
     } catch (err: any) {
       console.warn("WebAudio playback failed, falling back to HTML5 audio:", err);
       try {

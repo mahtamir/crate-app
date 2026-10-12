@@ -15,6 +15,8 @@ interface MiniPlayerProps {
   auditionProgress: number;
   onTogglePlay: () => void;
   onExpand: () => void;
+  /** A tap on the waveform: jump there, or start the track from there. */
+  onSeek?: (ratio: number) => void;
 }
 
 export const MiniPlayer: React.FC<MiniPlayerProps> = ({
@@ -24,7 +26,8 @@ export const MiniPlayer: React.FC<MiniPlayerProps> = ({
   auditionPhase,
   auditionProgress,
   onTogglePlay,
-  onExpand
+  onExpand,
+  onSeek
 }) => {
   const [waveformPeaks, setWaveformPeaks] = useState<number[]>([]);
   const [bandPeaks, setBandPeaks] = useState<BandPeaks | undefined>(undefined);
@@ -101,6 +104,7 @@ export const MiniPlayer: React.FC<MiniPlayerProps> = ({
             bandPeaks={zoomedBandPeaks ?? bandPeaks}
             height={16}
             barCount={90}
+            onSeek={track.previewUrl ? onSeek : undefined}
           />
         </div>
       </div>
