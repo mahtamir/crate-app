@@ -26,6 +26,26 @@ count, never by rows added.
 
 ---
 
+## VERIFIED 2026-10-12 — three of the seven names Mahta and Kave used are not labels
+
+Checked by web search rather than from memory, after Mahta rightly pushed back on a list of hedged
+guesses. **This block is fact; the rest of this file is still unverified.**
+
+| name | what it actually is |
+|---|---|
+| **Trommel** | **An online electronic music magazine** (trommelmusic.com) — "a media platform and online electronic music magazine focusing on events, music and producers from the underground scene". **Not a label.** It will always return 0 tracks. It is where you *find* artists, not a catalogue to import. There is separately an *artist* called Trommel (released "Hiatus" on Sungate, 2018). |
+| **TSOL** | **Not a separate label — a compilation series on Limousine Dream.** TSOL = "The Sound Of Limo". So the 10 Limousine Dream tracks already in the pool *are* the TSOL material. Discogs lists TSOL LP1 (2021, triple vinyl) under Limousine Dream, styled house / tech house / breakbeat / downtempo / minimal — **not acid techno.** |
+| **Soundbots** | **Could not be found.** No label of that name surfaced. Likely a misspelling, or too small to be indexed. Mahta needs to check where she got the name. |
+| **Príncipe (Príncipe Discos)** | **Verified real and active** — Lisbon, founded 2011 with Marfox's first EP, celebrating its 15th anniversary in 2026. Batida / Afro-Portuguese club. Bandcamp: principediscos.bandcamp.com. |
+
+**So the earlier conclusion ("the front-page label idea is blocked by inventory") was right, but the
+reason was partly different: two of those names were never labels with catalogues to import.**
+
+**Everything below this line is still from memory and still needs the same treatment.** Verify a
+block before working it, not the whole file at once.
+
+---
+
 ## Where the pool actually needs filling
 
 Tempo shelves, **measured on the server 2026-10-11** (a day old, not re-checked):
@@ -65,7 +85,6 @@ named labels in.
 
 | label | country | what | BPM |
 |---|---|---|---|
-| **Trommel** | Spain / Portugal | acid, raw techno — Mahta: "mostly acid, not techno" | 125–135 |
 | **I Love Acid** | UK | acid, 303 worship — Posthuman's label | 125–140 |
 | **Balkan Vinyl** | UK | acid, electro, Posthuman-adjacent | 128–140 |
 | **Craigie Knowes** | Scotland | acid, electro, breaks, very curated | 125–140 |
