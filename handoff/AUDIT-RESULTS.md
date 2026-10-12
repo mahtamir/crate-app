@@ -242,3 +242,50 @@ real gaps, and `npm run calibrate` has still never been run.
 **The method that made the day worth it:** set the pass mark before looking, judge by ear not by
 argument, and let the measurement kill the idea. Both of the day's ideas would have shipped on
 reasoning alone and both were wrong.
+
+---
+
+# EVERY MISTAKE MADE ON 2026-10-12, AND WHAT CAUSED IT
+
+Written at Mahta's instruction so no future session repeats them. **Read this list before trusting
+anything in this file** - it is the honest other half of the measurements above.
+
+| # | the mistake | the cause |
+|---|---|---|
+| 1 | Checked 6 tracks against Beatport, 3 disagreed, reported it as the library's BPM error rate. | **The 6 were taken off the top of a page Mahta had already called bad** - exactly where a track with a wrong tempo ends up. Never asked whether the sample could only come back one way. A random 101 found 1 real disagreement in 23. |
+| 2 | Called the tempo gate "the solid part", then "built on a bad number", then neither. | **Flip-flopping on thin evidence.** Each verdict was delivered as settled. The honest position all along was "mostly right, occasional bad values, sample too small to say more". |
+| 3 | Said the pool is "full of loud records". | **Invented a supporting fact for a story.** The energy distribution of the pool has never been measured. It is still not measured. |
+| 4 | Handed over ~60 record labels from memory with confidence labels attached. | **Web search was available the whole time and went unused.** Hedging a guess instead of spending two minutes removing it. Checking found that **Trommel is a magazine, not a label**, and **TSOL is a compilation series on Limousine Dream**, not a separate imprint. |
+| 5 | Recommended `npm run grow` to grow specific artists. | **Did not read the script before recommending it.** It walks the whole ~175-entry seed list in order, so it would have grown old entries instead. `npm run add -- --now "Name"` is the targeted one. |
+| 6 | Explained four failed imports three different ways in one hour: ReccoBeats has no underground artists · the brake is eating the seed's tracks · Crate matches through too narrow a window. **All three wrong.** | **`engine/discover.ts` was never read - only grepped.** Three theories were built on one fragment of one function read without its surrounding lines. The actual answer (`318 seen · 225 already stored · 91 held back · 2 added`) was computed on every run and never printed. |
+| 7 | Built an external reproduction of `catalogFor` that returned "0" for all 21 artists, and nearly reported it. | **The script's ReccoBeats calls were silently failing** (no User-Agent). It was caught **only** because one of the 21 had demonstrably imported 46 tracks an hour earlier and contradicted the output. **A check without a known-good control inside it is not a check.** |
+
+## The pattern underneath all seven
+
+**An explanation that fits and an explanation that has been verified are indistinguishable from the
+inside while being produced.** Explaining is instant; checking costs a step. Under time pressure -
+Mahta waiting, each run taking minutes - the cheap path was taken every time.
+
+**Second pattern: reasoning from this session's own earlier conclusions instead of from the source.**
+"ReccoBeats is a Spotify-derived catalogue" was established correctly in the morning. Hours later
+*"so ReccoBeats doesn't have your underground music"* was built on that sentence rather than on the
+code - and the code said something else. `CLAUDE.md` already forbids reusing a remembered number
+without re-checking it. **The same rule applies to reusing your own conclusions.**
+
+## What actually caught the errors - none of it was self-correction
+
+- **Mahta's ears.** Killed the energy change 4-5 after it looked obviously right on 30 seeds.
+- **A pass mark set before looking.** Killed the tag idea at 0.12 against a 0.15 bar.
+- **Mahta saying "I guess this approach is broken."** Produced the full read that ended the guessing.
+- **Mahta asking "why are you guessing when you have web search."** Produced the label corrections.
+- **A known-good control inside a test.** Caught mistake 7 before it was reported.
+
+**So: do not trust a session's judgement, including this note's. Trust the gates.** Two bad ideas
+died at them in one day and neither died because anyone spotted it coming.
+
+## What shipped despite all of this
+
+**Nothing that changes what a tester sees.** Both matching ideas were tested and rejected. Every code
+change is a read-only script, a read-only query, extra printing, or a switch that defaults to
+current behaviour and was never turned on. Nothing reached `main`. Nothing was deployed. The one live
+change was made by Mahta: `CRATE_GROW_MAX_SEEDS=0`.
