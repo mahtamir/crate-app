@@ -7,6 +7,9 @@ people, so every file says where its facts came from and marks what is uncertain
 
 ## Read in this order
 
+0. **[AUDIT.md](AUDIT.md)** — **start here if Mahta has asked for an audit.** What to attack, in
+   what order, what evidence already exists, what not to relitigate, and the rules: measure before
+   claiming, never change matching silently.
 1. **[STATE.md](STATE.md)** — what's deployed, the live numbers, what works, what's broken, what's
    fragile, every command that exists, and the decisions from earlier sessions that are still in
    force.
@@ -20,6 +23,10 @@ people, so every file says where its facts came from and marks what is uncertain
    Part C are open questions.
 6. **[IDEAS.md](IDEAS.md)** — talked about, **never built**. Not a plan.
 7. **[CHANGELOG.md](CHANGELOG.md)** — the engineering record of this session, commit by commit.
+8. **[MATCHING.md](MATCHING.md)** — **the engine itself**: every step of a search in order, every
+   weight and constant with its arithmetic, the full change history with the feedback that drove
+   each change, what is solid, what is weak, and why nothing currently learns. Read this before
+   forming any opinion about matching.
 
 Also read **[`../learner.md`](../learner.md)** — how Mahta wants to be talked to — and
 **[`../CLAUDE.md`](../CLAUDE.md)** — the hard rules for this repo.

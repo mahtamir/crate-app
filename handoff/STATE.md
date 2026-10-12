@@ -153,16 +153,20 @@ Growth is working. It adds roughly 1,600 tracks a day right now.
    on the server after touching those lists.
 
 2. **The score stretch constants.** `SCORE_FLOOR = 0.65` and `SCORE_CEIL = 0.99` in
-   `engine/match.ts` turn raw similarity into the /10 the user sees. These must be set from
-   `npm run calibrate` **on the server**, never from a local measurement — the dev copy scores
-   lower than the live pool, and that already caused seven matches to read 10.0 and the whole first
-   page to pile against the ceiling.
-   **UNCLEAR:** I did not verify whether the current 0.65 / 0.99 came from a live calibrate run.
-   Check by running `npm run calibrate` on the server and comparing.
+   `engine/match.ts` turn raw similarity into the /10 the user sees. **These were set from
+   `npm run calibrate` on the live pool across 42 seeds** (commits `ee001d2` and `7b18069`) —
+   verified by reading the code on 2026-10-12, correcting an earlier note here that said this was
+   unverified. An earlier 0.45 / 0.95 set from the dev copy clipped badly: seven matches read 10.0.
+   **Never set these from a local measurement.** What *is* worth re-checking: the calibration was
+   done when the pool was roughly 31k tracks and it is now 52k, so re-run `npm run calibrate` and
+   compare.
 
-3. **`SAME_LABEL_BONUS = 0.08` was never deliberately chosen.** It is roughly 0.8 of a point out of
-   10 after the stretch, and it is the single biggest thumb on the scale in the whole engine. It
-   needs sizing from the live pool. Label coverage is now 78%, which is high enough to do it.
+3. **`SAME_LABEL_BONUS = 0.08` was never deliberately chosen, and it is worth 2.35 points out of
+   10** — nearly a quarter of the visible scale — on Deezer's unreliable free-text label strings.
+   The comment beside it in the code claims "~0.8 of a point", which is wrong; a second comment
+   twenty lines below says "2.4 points", which is right. Full arithmetic in `MATCHING.md` Part 2.
+   This is the single biggest thumb on the scale in the engine and it needs sizing from the live
+   pool. Label coverage is now 78%, which is high enough to do it.
 
 4. **Growth fires on every single user search** (`server.ts:600`, `growLibraryAround(seed)`). One
    off-topic test search can import an entire genre through Deezer's related-artist graph. This is

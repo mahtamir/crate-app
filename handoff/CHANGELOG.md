@@ -26,6 +26,20 @@ fast-forward, so every commit hash below is unchanged.
   and the single cron entry runs `npm run grow` at **2:17am and 4:17am** into `~/grow.log` — not
   "2am and 4am" as I had written from memory. `CRATE_GENRE_GUARD=1` and `CRATE_GROW_MAX_SEEDS=15`
   are confirmed set; nothing else is.
+- **Wrote `handoff/MATCHING.md`** — the whole engine read out of `engine/match.ts` line by line:
+  every step of a search in order, every weight and constant, the full commit-by-commit change
+  history with the feedback that drove each change, and an honest account of what is weak.
+  **Two findings came out of that read:**
+  1. The scene bonuses are about **three times larger** than two of the code's own comments claim.
+     `SAME_LABEL_BONUS = 0.08` is worth **2.35 points out of 10** after the score stretch, not
+     "~0.8 of a point". The comments contradict each other; the "2.4 points" one is correct.
+     Nothing was changed — this is a matching constant and needs Mahta's go-ahead.
+  2. **`SCORE_FLOOR` / `SCORE_CEIL` *were* calibrated on the live pool** across 42 seeds (commits
+     `ee001d2`, `7b18069`). An earlier note in `STATE.md` said this was unverified. That note was
+     wrong and has been corrected in both `STATE.md` and `QUEUE.md`.
+- **Wrote `handoff/AUDIT.md`** — the brief for a fresh session: what to attack in what order, the
+  evidence that already exists, what not to relitigate, and the rules of engagement (audit before
+  editing, measure before claiming, never change matching silently).
 - **Wrote this `handoff/` folder.**
 
 ## 2026-10-10

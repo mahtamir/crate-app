@@ -151,8 +151,11 @@ go-ahead before anything changes.**
 
 ## 9. Re-check `SCORE_FLOOR` / `SCORE_CEIL` against the live pool
 
-`npm run calibrate` on the server, compare to the current 0.65 / 0.99. I never verified these came
-from a live run. Read-only to check; changing them is matching logic.
+`npm run calibrate` on the server, compare to the current 0.65 / 0.99. **Correction to an earlier
+note: these *were* set from a live calibrate run** across 42 seeds (commits `ee001d2`, `7b18069`) —
+verified by reading the code. The reason to re-run is different: that calibration was done when the
+pool was roughly 31k tracks and it is now 52k, and a bigger pool shifts the score distribution, so
+the stretch slowly stops matching reality. Read-only to check; changing them is matching logic.
 
 ## 10. The 100–115 BPM shelf
 
