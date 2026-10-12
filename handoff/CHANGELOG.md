@@ -4,7 +4,10 @@ Written 2026-10-11. This is the **engineering** record: every commit, what it wa
 measured. It is not the tester-facing changelog — that is `CHANGELOG.md` at the project root, mirrored
 by `src/content/changelog.ts`, written in Mahta's voice for the What's New feed in the app.
 
-All commits are on branch `claude/amazing-cerf-hwd13y`.
+All commits listed below were made on branch `claude/amazing-cerf-hwd13y`. On **2026-10-12** that
+branch was pushed to **`main`**, which had until then held only the initial scaffold commit. `main`
+is now the home branch and the branch is a mirror. Nothing was rewritten or lost — it was a
+fast-forward, so every commit hash below is unchanged.
 
 ---
 

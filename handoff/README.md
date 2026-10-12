@@ -1,6 +1,6 @@
 # handoff/ — read this first in a new session
 
-Written 2026-10-11, on branch `claude/amazing-cerf-hwd13y`.
+Written 2026-10-11, updated 2026-10-12. **Work on `main`.**
 
 Crate is **live with 25 real testers**. Anything guessed at here becomes a real problem for real
 people, so every file says where its facts came from and marks what is uncertain.
@@ -23,6 +23,16 @@ people, so every file says where its facts came from and marks what is uncertain
 
 Also read **[`../learner.md`](../learner.md)** — how Mahta wants to be talked to — and
 **[`../CLAUDE.md`](../CLAUDE.md)** — the hard rules for this repo.
+
+## Git, so there is no ambiguity
+
+- **`main` is the home branch.** It holds the whole app, 188 commits. Commit and push here.
+- `claude/amazing-cerf-hwd13y` points at the same commit and is kept only as a record of how the
+  work arrived. **Don't develop on it.** It may be deleted later with no loss.
+- Until 2026-10-12 this was reversed — `main` was an empty scaffold. If `main` looks almost empty in
+  your checkout, you have a stale clone: `git fetch origin main && git reset --hard origin/main`.
+- The server deploys from whichever branch its checkout is on. Check with `git branch --show-current`
+  in `~/Crate` before assuming.
 
 ## The server, in one block
 

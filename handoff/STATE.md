@@ -6,14 +6,20 @@ Written 2026-10-11. Every number here is from the live server unless it says oth
 
 ## 1. What is deployed right now
 
-- **Branch:** `claude/amazing-cerf-hwd13y`. All work in this session is on it. `main` is behind.
-- **Latest commit on the branch:** `69a6144` (learner.md). The last commit that changed app
-  behaviour is `6910ae7` (carry Deezer's track id from the picker).
-- **Deployed on the server:** everything through `0d2d95a`. Mahta ran the deploy after that commit
-  and `npm run origin` worked, which only runs from deployed code.
+- **Branch: `main`.** As of 2026-10-12 `main` holds the whole app — all 188 commits. Work on `main`.
+  The branch `claude/amazing-cerf-hwd13y` points at the same commit and is kept only as a mirror of
+  how the work arrived; **do not develop on it.** (Before 2026-10-12 it was the other way round:
+  `main` was an empty scaffold and everything lived on that branch. If you see a repo where `main`
+  has one commit called "initialize CrateAI application scaffold", you are looking at a stale clone.)
+- **The last commit that changed how the app behaves is `6910ae7`** (carry Deezer's track id from
+  the picker). Everything after it — `0d2d95a` onwards — is scripts and documentation only, so the
+  running app is already up to date even if `git log` shows newer commits. Check the current tip with
+  `git log --oneline -1`; don't trust a hash written in this file to still be the newest.
+- **Deployed on the server:** everything through `0d2d95a`. Mahta deployed after that commit and
+  `npm run origin` ran, which only works from deployed code. **A deploy is not needed to pick up the
+  commits after it** — but running one is harmless.
 - **Where it runs:** the VPS, `root@srv8359654402:~/Crate`. The server pulls over https with a
-  read-only token already in the git remote, so `git pull origin claude/amazing-cerf-hwd13y` needs
-  no password there.
+  read-only token already in the git remote, so `git pull origin main` needs no password there.
 - **Live URL:** **http://crate-ai.duckdns.org** — this is what the 25 testers use. Confirmed by
   Mahta 2026-10-11. (The `README.md` header `sdk: docker` / `app_port: 7860` is dead leftover from
   an old Hugging Face Space and does **not** describe this deployment.)
@@ -33,7 +39,7 @@ Written 2026-10-11. Every number here is from the live server unless it says oth
 
 ```
 cd ~/Crate
-git pull origin claude/amazing-cerf-hwd13y
+git pull origin main
 npm run build
 pm2 restart crate
 pm2 logs crate --lines 30

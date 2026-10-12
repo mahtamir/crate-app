@@ -4,6 +4,9 @@ Start a new session by reading [`handoff/`](handoff/README.md) - the current sta
 decisions behind it and what is next. Then [`learner.md`](learner.md), which is how Mahta wants to be
 talked to. Both apply to every reply, alongside the rules below.
 
+**Work on `main`.** It holds the whole app. The branch `claude/amazing-cerf-hwd13y` is a mirror of
+the same commit, kept as a record; do not develop on it.
+
 ## Never quote a number from the local database copy
 
 `data/crate.sqlite` in a dev checkout is a **stale copy**, usually days old and orders of
