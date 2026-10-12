@@ -13,6 +13,7 @@
 import fs from "fs";
 import path from "path";
 import "dotenv/config";
+import * as db from "../engine/db";
 import * as deezer from "../engine/deezer";
 import { growLibraryAroundArtistName } from "../engine/discover";
 import { normalize } from "../engine/normalize";
@@ -75,8 +76,14 @@ async function main(): Promise<void> {
       continue;
     }
     resolved.push(artist.name);
+    // What the library already holds for them. An artist Crate mostly has is a poor use of a grow -
+    // Sarin cost a whole run for 2 new tracks because 225 of his 318 were already stored.
+    const have = db.storedForArtist(artist.id);
+    const held = have.tracks === 0 ? "nothing yet" : `${have.tracks} tracks here, ${have.playable} playable`;
     if (onList) {
-      console.log(`  -  ${name.padEnd(28)} already on the list${GROW_NOW ? ", growing it now" : ", skipped"}`);
+      console.log(
+        `  -  ${name.padEnd(28)} already on the list${GROW_NOW ? ", growing it now" : ", skipped"}  ·  ${held}`
+      );
       continue;
     }
 
@@ -91,7 +98,7 @@ async function main(): Promise<void> {
     const warn = related === 0 ? "  <- Deezer lists NO related artists, so only their own tracks come in" : "";
     console.log(
       `  +  ${name.padEnd(28)} ${String(artist.nb_fan ?? 0).padStart(8)} fans, ${String(artist.nb_album ?? 0).padStart(3)} albums, ` +
-        `${String(related).padStart(2)} related${found}${warn}`
+        `${String(related).padStart(2)} related  ·  ${held}${found}${warn}`
     );
     toWrite.push(artist.name);
     already.add(normalize(name));

@@ -511,6 +511,23 @@ export function recentlyStored(sinceIso: string): AnalyzedTrack[] {
   return (rows as any[]).map(rowToTrack);
 }
 
+/**
+ * How much of one artist is already stored. `npm run add` prints it so a grow is not spent on an
+ * artist the library already holds: on 2026-10-12 a run on Sarin saw 318 tracks, found 225 of them
+ * already stored, and added 2. Keyed on the Deezer artist id rather than the name, so a credit like
+ * "Sarin & someone" cannot be mistaken for a different artist.
+ */
+export function storedForArtist(deezerArtistId: number): { tracks: number; playable: number } {
+  const r = db
+    .prepare(
+      `SELECT COUNT(*) AS tracks,
+              SUM(CASE WHEN preview_url IS NOT NULL AND preview_url != '' THEN 1 ELSE 0 END) AS playable
+       FROM tracks WHERE deezer_artist_id = ?`
+    )
+    .get(deezerArtistId) as any;
+  return { tracks: Number(r?.tracks ?? 0), playable: Number(r?.playable ?? 0) };
+}
+
 export function countPlayableInBand(lo: number, hi: number): number {
   return (db.prepare(
     "SELECT COUNT(*) AS n FROM tracks WHERE preview_url IS NOT NULL AND preview_url != '' AND bpm >= ? AND bpm < ?"
