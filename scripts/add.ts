@@ -123,12 +123,28 @@ async function main(): Promise<void> {
     for (const name of now) {
       console.log(`\nGrowing "${name}" now...`);
       const r = await growLibraryAroundArtistName(name);
-      console.log(
-        r.skipped
-          ? `  ${r.skipped}`
-          : `  +${r.added} tracks (${r.addedPlayable} playable straight away) from ${r.artistsConfirmed} of ${r.artistsScanned} artists` +
-            `\n  The rest become playable when tonight's preview job runs.`
-      );
+      // The whole report, not just the total. "+0 tracks" on its own is unreadable: it cannot say
+      // whether the artist was unreachable, whether everything was already stored, or whether the
+      // per-artist cap held it back - and all three were guessed at in turn on 2026-10-12 before
+      // anyone noticed these numbers were being computed on every run and then dropped.
+      if (r.skipped) {
+        console.log(`  ${r.skipped}`);
+      } else {
+        console.log(`  +${r.added} tracks (${r.addedPlayable} playable straight away) from ${r.artistsConfirmed} of ${r.artistsScanned} artists`);
+        console.log(
+          `  where the rest went: ${r.tracksSeen} tracks seen · ${r.alreadyStored} already stored` +
+            ` · ${r.deferred} held back by the per-artist cap · ${r.withoutData} with no data from ReccoBeats`
+        );
+        if (r.artistsConfirmed === 0) {
+          console.log(`  NOTHING WAS IMPORTED because no catalog could be confirmed for this artist. Either Deezer`);
+          console.log(`  returns no top tracks for them, or no ReccoBeats artist of that name shares a track title`);
+          console.log(`  with Deezer's top 15. Crate needs both to agree before it will store anything.`);
+        } else if (r.added === 0) {
+          console.log(`  Nothing new: every track Crate could see was already in the library.`);
+        } else {
+          console.log(`  The rest become playable when tonight's preview job runs.`);
+        }
+      }
       for (const e of r.errors.slice(0, 3)) console.log(`  error: ${e}`);
     }
   } else if (toWrite.length > 0) {
