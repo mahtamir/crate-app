@@ -48,8 +48,10 @@ pm2 logs crate --lines 30
 **How to check it worked:** `pm2 logs crate` should show the server booting with no red error lines,
 then open http://crate-ai.duckdns.org and run a search. **How to undo it:**
 `git log --oneline -5`, then `git checkout <the previous commit hash>`, `npm run build`,
-`pm2 restart crate`. Nothing in the database is touched by a deploy, so a rollback loses no user
-data.
+`pm2 restart crate`. **To get updates again later, first run `git checkout main`, then the deploy
+steps above.** In plain words: the undo opens an old version, like Figma's version history, and
+`git checkout main` goes back to the current one. Nothing in the database is touched by a deploy,
+so a rollback loses no user data.
 
 ---
 
@@ -302,8 +304,9 @@ the code before acting.
 - **Missing intro/outro buttons are omitted**, not greyed out or struck through, so every card has
   the same height.
 - **Match score is shown as /10.**
-- **Save / bookmark and the Saved view** are a shipped feature, as is an **adjustable match
-  threshold**.
+- **Save / bookmark and the Saved view** are a shipped feature. There is **no match threshold
+  setting.** Testers have filters (followers, sort, match priority), and Mahta says that is enough
+  for now (2026-10-13).
 - **No placeholder or invented values anywhere in the front end.** Everything on screen is measured.
 - **A Spotify secret was exposed in git history** and was dealt with in an earlier session.
   **UNCERTAIN — I did not verify this in this session.** If secrets come up, check it properly before
