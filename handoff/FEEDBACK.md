@@ -132,3 +132,33 @@ She asked **twice** whether MusicBrainz could give us **label** data as well as 
 *"how about musicbrainz for label and artist tags? are we doing it?"* Only artist tags were built.
 Whether MusicBrainz has usable label information for underground releases is **unchecked.** She
 deserves a real answer.
+
+---
+
+## 2026-10-15 — Mahta's verdict on matching, by ear
+
+**The numbers agree, the music does not.** She searched Ignez - Euphoria, Fred again.. - iluv u and
+Finit (Andy Bros remix), saw page 1 full of 10.0 and 9.8, and listened:
+
+- *"yes key and bpm match but songs vibes not match at all. so i cant believe what this scores
+  telling me, they not the same or related for me."*
+- Fred again.. returned **drum & bass**: *"drum and base for fred again? not a match."*
+- She is also receiving tester feedback over the past few days of **no diversity** and **unrelated
+  matches**. Her own guesses, not checked: growth, or a genre bias coming from what testers search.
+
+What `npm run explain` showed for Ignez (live, 2026-10-15): bpm 1.00 and key 1.00 on 10 of the top
+12, every other dimension 0.80-1.00. **A 10 means "identical on every number Crate has", and Crate's
+numbers cannot hear vibe.** This is the same finding as AUDIT-RESULTS Question 1, now confirmed by
+her ear on real searches.
+
+**Her direction:** a good matching system matters more than anything else right now. She does not
+want matching changed in passing - she is starting a **dedicated session** to read the whole engine,
+find what is not working and why, and bring back a plan and map for updating and maintaining the
+"matching brain". The brief is in `handoff/NEXT-SESSION.md`.
+
+**On the waveform (same session):** keep the waveform exactly as it is - *"they should stay to show
+density and loudness in a glance ... just the tap part"*. Tap, not drag. No section buttons, no
+labels like drop/outro. She wants a quiet hint that it is tappable, not a loud one.
+
+**On testing before deploy:** she wants to see a change herself before testers do. A second copy on
+the server's port 3001 worked well for that (see STATE.md section 1).

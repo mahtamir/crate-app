@@ -11,6 +11,16 @@ Written 2026-10-11. Every number here is from the live server unless it says oth
   how the work arrived; **do not develop on it.** (Before 2026-10-12 it was the other way round:
   `main` was an empty scaffold and everything lived on that branch. If you see a repo where `main`
   has one commit called "initialize CrateAI application scaffold", you are looking at a stale clone.)
+- **Update 2026-10-15 (read this first):** `main` is at the tappable-waveform version (`31437a4`)
+  plus docs. The server was confirmed on `f3fcbae` (before the waveform change) on 2026-10-15
+  morning; Mahta was then given the deploy command but **did not confirm it ran**. Check with
+  `git log --oneline -1` on the server before assuming either way. Undo line:
+  `cd ~/Crate && git checkout f3fcbae && npm run build && pm2 restart crate`.
+- **A second copy of the app may still be running** for pre-deploy testing: folder `~/Crate-test`,
+  pm2 name `crate-test`, port **3001** (`http://crate-ai.duckdns.org:3001`, the port is open), started
+  with `PORT=3001 NODE_ENV=production CRATE_DB_PATH=/root/Crate/data/crate.sqlite`. It **shares the
+  live database**, so searches there grow the real library and saves there are real. It is the way
+  to let Mahta check a change on her phone before testers see it. Stop: `pm2 delete crate-test`.
 - **Correction 2026-10-13: the app changed after `6910ae7`.** The code says the intro/drop/outro
   buttons on match cards and in the track screen were **removed 2026-10-12**: a tap on the waveform
   plays from that spot instead. There is also a new hidden test page, `/starttest`, for an
@@ -64,6 +74,13 @@ so a rollback loses no user data.
 
 ## 2. The library, measured live on 2026-10-11 09:24
 
+**Newest live reading, `npm run shape` 2026-10-15 09:48:** 56,598 stored, **51,379 playable (90.8%)**,
+2,027 artists, preview backlog 0. Genre **90.1%** (was 76.1%), label **92.3%** (was 78.0%), key 99.8%.
+Tempo of playable: under 100 10.7% · **100-115 8.5%** · 115-135 48.5% · 135-150 16.7% · over 150 15.5%.
+28 devices, 40 invite codes, 120 saved tracks. Playable grew ~1,000/day over 10-12 → 10-15 with the
+nightly artist fetch off - so most of it presumably came from tester searches (**not checked**). What
+lifted genre and label coverage so sharply is **not known**. The tables below are the 10-11 reading.
+
 | | count | share |
 |---|---|---|
 | tracks stored | 51,979 | |
@@ -111,6 +128,8 @@ related artists stored.
 | ~2026-10-05 | 45,385 | — |
 | ~2026-10-09 | 48,708 | 44,385 |
 | 2026-10-11 | 51,979 | 47,136 |
+| 2026-10-12 | 53,178 | 48,363 |
+| **2026-10-15** | **56,598** | **51,379** |
 
 Growth is working. It adds roughly 1,600 tracks a day right now.
 

@@ -7,6 +7,9 @@ people, so every file says where its facts came from and marks what is uncertain
 
 ## Read in this order
 
+**Starting a matching session? Read [NEXT-SESSION.md](NEXT-SESSION.md) first** (2026-10-15) - the
+brief, what to read, what to measure, what Mahta wants back.
+
 0. **[AUDIT.md](AUDIT.md)** — **start here if Mahta has asked for an audit.** What to attack, in
    what order, what evidence already exists, what not to relitigate, and the rules: measure before
    claiming, never change matching silently.

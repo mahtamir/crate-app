@@ -11,6 +11,46 @@ fast-forward, so every commit hash below is unchanged.
 
 ---
 
+## 2026-10-15 (session started 2026-10-12, branch `claude/jolly-cerf-ptudnq`, merged to `main`)
+
+- **`da3b8b2`** — Hidden page **`/starttest`**: a blind listening test for one idea. Deezer picks
+  which 30 seconds of a song the preview is, so a good match can open on a breakdown while the seed
+  sits on its peak. `src/lib/closestStart.ts` finds the stretch of each match's clip whose loudness
+  and bass/mid/treble balance sit closest to the seed clip's. The page plays each match two ways
+  (0:00 vs that stretch), A/B randomised, and reveals both at the end. **Pass mark set before
+  listening: the new start wins 7 of 10.** Testers never see it; nothing in `engine/` changed.
+  Checked with a known answer first: a clip with its first 12s turned down to 15% - the method
+  started after the quiet part (15.5s). **Mahta has not run the blind test yet. Not built into the
+  app; only goes to testers if it passes.**
+- **`31437a4`** — **Tap the waveform to play from that spot**, on result cards, the bottom player
+  bar and the full-screen player. A track that isn't playing starts from the tapped point. No drag:
+  a swipe over a card still scrolls the list. **The intro / drop / outro / Full clip buttons, the
+  coloured section strip and the "no intro" note are removed.** The bars themselves are drawn
+  exactly as before (Mahta's explicit requirement); only a small dot on the playhead, a hover line
+  on desktop and a tap flash were added. The full-screen label now reads "TAP ANYWHERE TO PLAY" -
+  that screen still has no play button (QUEUE 3). Files: `src/App.tsx`, `DiggingRadar.tsx`,
+  `TrackCard.tsx`, `MiniPlayer.tsx`, `FullScreenPlayer.tsx`, `WaveformPlayhead.tsx`,
+  `src/lib/audioEngine.ts` (`playContinuousTrack` takes a `startRatio`).
+  **Tested** in headless Chromium at phone size (390px, touch) and desktop against the real app with
+  a mocked API and real Deezer clips: every tap check passed. **Mahta checked it by hand** on a
+  second copy of the app on the server (`~/Crate-test`, pm2 `crate-test`, port 3001, reading the
+  live database) before it was merged.
+- **`d3a566d`** — The 2026-10-12 audit docs (`AUDIT-RESULTS.md`, `POOL-TARGETS.md`, the CLAUDE.md
+  rules) copied onto `main`. **Left on `claude/clever-meitner-xzpcb6`:** the `engine/match.ts`
+  energy switch (failed a blind test, dead) and the four read-only scripts `bpmcheck`, `energytest`,
+  `tagcheck`, `arrivals`. Two of them do not work on `main` as they stand: `energytest` needs the
+  dead energy switch (without it both halves print the same page), and `arrivals` needs a 13-line
+  read-only function in `engine/db.ts`. Mahta has not decided.
+- **Measured live (`npm run calibrate`, 42 random seeds, 2026-10-15):** suggested range 0.58 / 1.00
+  against 0.65 / 0.99 in use. With today's range a typical search reads 9.7 at #1, 7.6 at #16. The
+  suggestion mostly lifts the deep matches and barely moves the top - **it would not fix the "many
+  10s" Mahta saw.** Not applied.
+- **Measured live (`npm run explain -- "Ignez - Euphoria"`):** 10 of the top 12 are exactly 138 BPM
+  and same key (bpm 1.00, key 1.00); every other dimension 0.80-1.00; five read 10.0. #5 Altinbas -
+  Tenacity reads 10.0 with bpm 0.78 / key 0.80, lifted by the related-artist bonus. #2 is Astrix /
+  Captain Hook on Iboga (psytrance). **Mahta listened: the numbers agree, the vibe does not** (see
+  FEEDBACK.md). Same verdict on Fred again.. - iluv u, which returned drum & bass.
+
 ## 2026-10-11
 
 - **`69a6144`** — Added `learner.md` at the project root: Mahta's own notes on how she wants to be

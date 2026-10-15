@@ -5,6 +5,28 @@ Written 2026-10-11. Split into **agreed and ready** (Mahta has said yes, approac
 
 ---
 
+# PART 0 — open from the 2026-10-15 session (do these first, in order)
+
+1. **Confirm the live app is on the new version.** `main` holds the tappable waveform (`31437a4`)
+   and Mahta was given the deploy command, but she never pasted its output. On the server:
+   `cd ~/Crate && git log --oneline -1`. If it is not `31437a4` or later, testers still have the old
+   buttons. Undo line if needed: `cd ~/Crate && git checkout f3fcbae && npm run build && pm2 restart crate`.
+2. **Tidy the test copy.** A second app is still running on port 3001 and reads the live database.
+   `pm2 delete crate-test` stops it; `rm -rf ~/Crate-test` deletes the folder. Ask her first - she
+   may want to keep it for testing the next change. If kept: `cd ~/Crate-test && git pull && npm run build && pm2 restart crate-test` refreshes it.
+3. **What's New still promises a "Full clip" button** (`src/content/changelog.ts`, the Rafan entry)
+   and a 2026-10-01 entry says play "starts on the loudest part". Both are out of date since
+   `31437a4`. Testers read this. Needs a short new entry in Mahta's voice - her call on wording.
+4. **The start-point blind test has not been run.** `http://crate-ai.duckdns.org/starttest` (or
+   `:3001/starttest`). Pass mark 7 of 10, set before listening. Nothing for testers changes unless it
+   passes. Note: each search on that page grows the library like a normal search.
+5. **The four read-only scripts are still on `claude/clever-meitner-xzpcb6`** (see CHANGELOG
+   2026-10-15). Mahta's decision: leave `energytest` behind (recommended - its only purpose died with
+   the energy idea), and whether `arrivals` may bring its 13 read-only lines into `engine/db.ts`.
+6. **The matching investigation** - the dedicated session. Brief: `handoff/NEXT-SESSION.md`.
+
+---
+
 # PART A — agreed and ready to build
 
 ## 1. The leak-stop backtest — prove it before deploying anything
@@ -56,6 +78,9 @@ weight the strong signals higher, not replace one with the other.
 ---
 
 ## 3. Play / pause / next / back inside the detail modal
+
+**Update 2026-10-15:** the intro/drop/outro and Full clip buttons are gone (`31437a4`). The only way
+to start playback in the modal today is tapping its waveform. This item matters more now.
 
 **What it is:** playback controls in the full-screen track view, so a tester can move through
 matches without closing the modal.
@@ -151,6 +176,10 @@ go-ahead before anything changes.**
 
 ## 9. Re-check `SCORE_FLOOR` / `SCORE_CEIL` against the live pool
 
+**Ran 2026-10-15:** suggests 0.58 / 1.00 (in use 0.65 / 0.99). It mostly lifts deep matches and
+barely moves the top, so it does not answer "too many 10s" - that is a separation problem, not a
+scale problem (FEEDBACK 2026-10-15). Not applied.
+
 `npm run calibrate` on the server, compare to the current 0.65 / 0.99. **Correction to an earlier
 note: these *were* set from a live calibrate run** across 42 seeds (commits `ee001d2`, `7b18069`) —
 verified by reading the code. The reason to re-run is different: that calibration was done when the
@@ -158,6 +187,9 @@ pool was roughly 31k tracks and it is now 52k, and a bigger pool shifts the scor
 the stretch slowly stops matching reality. Read-only to check; changing them is matching logic.
 
 ## 10. The 100–115 BPM shelf
+
+**2026-10-15: 8.5% (4,369 of 51,379 playable). Still stuck.** Not yet known whether testers search
+there - check that before building anything.
 
 8.6% of playable, unmoved in nine days while the pool grew by 6,500+ tracks. Growth is not filling
 it. **Nothing has been decided and nothing has been built.** Options not yet discussed with Mahta:
