@@ -35,7 +35,7 @@ fast-forward, so every commit hash below is unchanged.
   a mocked API and real Deezer clips: every tap check passed. **Mahta checked it by hand** on a
   second copy of the app on the server (`~/Crate-test`, pm2 `crate-test`, port 3001, reading the
   live database) before it was merged.
-- **`d3a566d`** — The 2026-10-12 audit docs (`AUDIT-RESULTS.md`, `POOL-TARGETS.md`, the CLAUDE.md
+- **`0885445`** — The 2026-10-12 audit docs (`AUDIT-RESULTS.md`, `POOL-TARGETS.md`, the CLAUDE.md
   rules) copied onto `main`. **Left on `claude/clever-meitner-xzpcb6`:** the `engine/match.ts`
   energy switch (failed a blind test, dead) and the four read-only scripts `bpmcheck`, `energytest`,
   `tagcheck`, `arrivals`. Two of them do not work on `main` as they stand: `energytest` needs the
