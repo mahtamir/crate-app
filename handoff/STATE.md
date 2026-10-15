@@ -11,13 +11,16 @@ Written 2026-10-11. Every number here is from the live server unless it says oth
   how the work arrived; **do not develop on it.** (Before 2026-10-12 it was the other way round:
   `main` was an empty scaffold and everything lived on that branch. If you see a repo where `main`
   has one commit called "initialize CrateAI application scaffold", you are looking at a stale clone.)
-- **The last commit that changed how the app behaves is `6910ae7`** (carry Deezer's track id from
-  the picker). Everything after it — `0d2d95a` onwards — is scripts and documentation only, so the
-  running app is already up to date even if `git log` shows newer commits. Check the current tip with
+- **Correction 2026-10-13: the app changed after `6910ae7`.** The code says the intro/drop/outro
+  buttons on match cards and in the track screen were **removed 2026-10-12**: a tap on the waveform
+  plays from that spot instead. There is also a new hidden test page, `/starttest`, for an
+  experiment on where a clip should start playing. **Whether these are live for testers is
+  unknown** - check before the next deploy, because a deploy would change what testers see. The
+  testers' What's New still promises a "Full clip" button. Check the current tip with
   `git log --oneline -1`; don't trust a hash written in this file to still be the newest.
 - **Deployed on the server:** everything through `0d2d95a`. Mahta deployed after that commit and
-  `npm run origin` ran, which only works from deployed code. **A deploy is not needed to pick up the
-  commits after it** — but running one is harmless.
+  `npm run origin` ran, which only works from deployed code. **A deploy after this point is not
+  harmless:** it would ship the 2026-10-12 button removal (see above) to testers.
 - **Where it runs:** the VPS, `root@srv8359654402:~/Crate`. The server pulls over https with a
   read-only token already in the git remote, so `git pull origin main` needs no password there.
 - **Live URL:** **http://crate-ai.duckdns.org** — this is what the 25 testers use. Confirmed by
@@ -31,7 +34,11 @@ Written 2026-10-11. Every number here is from the live server unless it says oth
   see what the nightly job actually did. The trailing comment on the line says `# crate-previews`,
   which is misleading: the job is `npm run grow`, not the preview backfill.
 - **Environment switches actually set on the server**, verified 2026-10-11: `CRATE_GENRE_GUARD=1`
-  and `CRATE_GROW_MAX_SEEDS=15`. Everything else runs on its code default.
+  and `CRATE_GROW_MAX_SEEDS=15`. **Update 2026-10-13:** the nightly artist fetch is now off -
+  `~/grow.log` shows "Stopping at 0 artists". The nightly job still fills labels. Growth from
+  tester searches is still on; there is no switch for it. `ADMIN_PASSWORD` must also be set (the
+  admin dashboard needs it). The server uses `data/seeds.txt`, which means the shared `seeds.txt`
+  in the repo is ignored by the nightly job.
   (`APP_URL` is in `.env.example` but is not set on the server and is not read anywhere in the
   code — harmless.)
 
@@ -115,11 +122,15 @@ Growth is working. It adds roughly 1,600 tracks a day right now.
   implicitly on 10-11.
 - **Previews play straight through.** Fixed in `1fa9325`. A clip with no real loud/quiet difference
   now gets one "Full clip" button instead of three invented sections. Rafan reported the original
-  bug; he is credited in the changelog.
+  bug; he is credited in the changelog. **Since 2026-10-12 the code has no section or Full clip
+  buttons at all** - tap the waveform to play from any point (live status unknown, see section 1).
 - **The genre guard is on and removing the right things.** Mahta checked `npm run blocked` output
-  herself and confirmed the removals are correct (Pop / Brazilian / Folk / Jazz). All ten tracks it
+  herself and confirmed the removals are correct (Pop / Brazilian / Folk / Jazz). **Limit:**
+  `npm run blocked` only samples tracks near 126 BPM. The guard removes the most (~30%) around
+  106 BPM, which that check did not cover. All ten tracks it
   removed from the Ignez test page were verified correct by hand.
-- **MusicBrainz artist tags** are being fetched and the guard reads them.
+- **MusicBrainz artist tags** were fetched once (`npm run tags` is a one-off, not nightly) and the
+  guard reads them. Artists added since have no tags until someone runs `npm run tags` again.
 - **Preview backfill** has fully caught up — zero tracks left unasked.
 - **Artist search / picker** works: type an artist name, get the whole catalogue, sortable.
 - **Save and flag** replaced the two thumbs. 112 saved tracks live.
@@ -210,7 +221,15 @@ on 2026-10-10:
   They are just famous.
 
 **Likely mechanism:** one off-topic test search pulls a seed artist in, Crate asks Deezer for 10
-related artists, and imports 25 tracks from each of their catalogues. A single Slipknot search can
+related artists, and imports from each of them. Read from `engine/discover.ts` on 2026-10-13: the
+searched artist's first 50 tracks (no cap), plus for each related artist all their Deezer top tracks
+(up to 15) and up to 25 more - **up to about 450 tracks per search**. An artist grown in the last 7
+days is skipped.
+
+**Caveat on the numbers above:** `npm run origin` only sorts the 40 big artists with the most
+tracks. 939 + 401 + 41 = 1,381 of the 5,341 big-artist tracks (26%). The other 74% were never
+traced, and "related artist" is also the bucket for anything the script couldn't match. So
+"mostly arrived as related artists" is not proven yet. A single Slipknot search can
 import the whole nu-metal scene. **This is a reasoned conclusion from the origin data, not a proven
 one** — the next step to prove it is the backtest described in QUEUE.md item 1.
 
@@ -244,12 +263,10 @@ All of these run on the server, from `~/Crate`. Read-only unless marked.
 | `npm run bands` | the tempo shelves in more detail |
 | `npm run depth` | how deep the pool is around a seed |
 | `npm run engagement` | what testers actually do — searches, plays, saves, copies |
-| `npm run schedule` | when things ran |
 | `npm run notmatch` | every track a tester flagged as "not a match", with the seed's and the flagged track's label and genre side by side |
-| `npm run why` | why a seed's matches matched |
-| `npm run scores` | the score distribution |
-| `npm run explain` | a single seed, explained |
-| `npm run labels` | what labels exist in the library |
+| `npm run why` | which of the six measurements actually separate good matches from the rest, over 12 sample seeds. Prints "FLAT" for one that does nothing. **This is the tool for "are 4 of 6 dimensions flat?"** |
+| `npm run scores` | one seed's first 16 matches, before and after the /10 stretch. Not a pool-wide distribution |
+| `npm run explain -- "artist - title"` | one seed, explained: what each measurement contributed to each match |
 | `npm run labellift` | what the scene bonus is doing, seed by seed |
 | `npm run guard` | A/B lists: exactly what the genre guard adds and removes |
 | `npm run blocked` | 30 random tracks the guard is removing, with their tags — for auditing by hand |
@@ -263,9 +280,11 @@ without ssh.
 ### Changing things (these write to the live database)
 | command | what it does |
 |---|---|
-| `npm run grow` | grow the library from the seed list. Also runs nightly on cron. |
-| `npm run previews` | ask Deezer for preview clips on tracks that have never been asked |
-| `npm run related` | fill in Deezer's related-artist links |
+| `npm run grow` | grow the library from the seed list, then fill previews, labels and related-artist links. Also runs nightly on cron. |
+| `npm run previews` | the same job as `grow` with the seed growing switched off: fills previews, labels and related-artist links |
+| `npm run related` | exactly the same command as `npm run previews` |
+| `npm run labels` | **writes.** Fills missing labels into the live database and spends Deezer allowance testers also need. It does **not** list labels (listed as read-only here before 2026-10-13 - that was wrong) |
+| `npm run schedule` | **⚠ rewrites the server's cron (nightly alarm clock).** With no extra word it REMOVES the nightly grow job and installs a previews-only job. `-- grow` installs the grow job, `-- off` removes it. It finds its own line by the `# crate-previews` marker, so never edit that comment. **Never run it "to look".** To see the schedule, use `crontab -l` (read-only). (Listed as read-only here before 2026-10-13 - that was wrong) |
 | `npm run tags` | fetch MusicBrainz artist tags, 1 per second |
 | `npm run add "<artist name>"` | add an artist to the seed list. `--now` grows them immediately. |
 | `npm run build` + `pm2 restart crate` | deploy |
@@ -276,7 +295,7 @@ without ssh.
 | `CRATE_GENRE_GUARD` | turns the genre guard on. **Set to 1 on the server** (verified 2026-10-11) |
 | `CRATE_NO_SCENE` | turns off the same-label and shared-genre bonuses |
 | `CRATE_NO_RELATED` | turns off the related-artist bonus |
-| `CRATE_GROW_MAX_SEEDS` | how many seed artists the nightly job covers. Default 5, **set to 15** on the server (verified 2026-10-11) |
+| `CRATE_GROW_MAX_SEEDS` | how many seed artists **each** nightly run grows (two runs a night). Default 5. Was 15 on 2026-10-11. **Now off:** `~/grow.log` on 2026-10-13 says "Stopping at 0 artists". The exact `.env` value was not checked |
 | `CRATE_EXTRAS_PER_ARTIST` | tracks taken per related artist. Default 25 |
 | `CRATE_GROW_PAUSE_MS` | pause between growth calls. Default 3000 |
 | `CRATE_MB_PAUSE_MS` | pause between MusicBrainz calls |
@@ -285,7 +304,12 @@ without ssh.
 | `ADMIN_PASSWORD`, `APP_URL`, `GEMINI_API_KEY` | from `.env.example` |
 
 **The kill switches are the first thing to reach for if testers report bad matches.** They need no
-code change — set one in `.env`, `pm2 restart`, and the behaviour is gone.
+code change — edit `.env`, `pm2 restart`, and the behaviour changes. **Trap (checked in the code,
+`engine/match.ts`):** any value counts as "set", even `0`.
+- To turn the genre guard **off**: **delete** the `CRATE_GENRE_GUARD` line. `CRATE_GENRE_GUARD=0`
+  keeps it **on**.
+- `CRATE_NO_SCENE=0` or `CRATE_NO_RELATED=0` turns that bonus **off**, not on. To keep a bonus on,
+  leave the line out.
 
 ---
 
@@ -302,7 +326,7 @@ the code before acting.
 - **Only the primary artist is shown for remixes and collaborations** on the cards.
 - **Key is shown next to BPM on every match card.**
 - **Missing intro/outro buttons are omitted**, not greyed out or struck through, so every card has
-  the same height.
+  the same height. (Since 2026-10-12 the code removes these buttons entirely; see section 1.)
 - **Match score is shown as /10.**
 - **Save / bookmark and the Saved view** are a shipped feature. There is **no match threshold
   setting.** Testers have filters (followers, sort, match priority), and Mahta says that is enough
