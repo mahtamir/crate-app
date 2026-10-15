@@ -184,6 +184,29 @@ measure top-to-bottom within a saved stack.
 
 Discussed. Not scoped. Would change what Crate legally and technically is. No decision.
 
+## 13b. "Hidden gems" growth rule — curated, organic expansion
+
+**What it is:** change what a fetch pulls in, for both a tester's search and Mahta's own list
+(`npm run add`). Both go through the same code (`growFromArtist` in `engine/discover.ts`), so one
+rule covers both.
+- The searched / listed artist: always fetched.
+- Only the **3 closest related artists**, not 10.
+- Skip any related artist **over 15k fans**.
+- Under **10k fans**: take more of their tracks. 10k–15k: fewer. Never the whole catalogue.
+- Fan count unknown: fetch normally (unknown must grow, same rule as item 1).
+
+**Why:** Mahta wants growth that stays curated while it expands: hidden gems, not famous names.
+Today one search can pull up to ~450 tracks from the artist plus 10 related artists, whatever their
+size.
+
+**Open questions:** "closest" would mean the first 3 in Deezer's related list. Whether Deezer's order
+really means closest is **unchecked**. The exact track counts per tier are not decided yet. Famous
+seeds will add almost nothing — accepted as fine for hidden gems.
+
+**Before anything ships:** run it through the backtest (item 1) first — read-only, shows what this
+rule would have done to past searches. Changing growth is slow to undo. **Status: Mahta's idea
+(2026-10-13), agreed in principle, not built.**
+
 ---
 
 # PART C — open investigations (a question, not a task)
