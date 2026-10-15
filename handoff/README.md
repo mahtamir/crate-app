@@ -10,6 +10,12 @@ people, so every file says where its facts came from and marks what is uncertain
 0. **[AUDIT.md](AUDIT.md)** — **start here if Mahta has asked for an audit.** What to attack, in
    what order, what evidence already exists, what not to relitigate, and the rules: measure before
    claiming, never change matching silently.
+0b. **[AUDIT-RESULTS.md](AUDIT-RESULTS.md)** — **what that audit actually measured, 2026-10-12.**
+   Read it before re-running anything: it answers six of AUDIT.md's seven questions with live
+   numbers, and records **two matching ideas that were built, tested and killed** (energy out of the
+   score, MusicBrainz tags as a scene lift). Repeating those costs another day. It also holds the
+   label inventory answer — three of the seven labels Mahta and Kave named have **zero** tracks — and
+   the decision that ended the day: **stop changing matching, work on the pool.**
 1. **[STATE.md](STATE.md)** — what's deployed, the live numbers, what works, what's broken, what's
    fragile, every command that exists, and the decisions from earlier sessions that are still in
    force.
