@@ -404,9 +404,8 @@ A throwaway SQLite library with known answers, run against the old code and the 
 
 # PART 8 — 2026-10-16: matching recipes, for the test copy only
 
-> **RESULT, same day: `underground` FAILED the listening test** (removed tracks were the better match on at
-> least 3 of 7 songs; pass mark allowed 1). `tidy`'s snippet filter removed a good match too. Neither goes
-> live. The recipe mechanism and `npm run recipecheck` stay: they are how the next idea gets tested.
+> **Listening test on `underground`: verdict PENDING** - Mahta's notes read both ways, re-asked (see the
+> end of `AUDIT-RESULTS.md`). Nothing goes live either way without her yes.
 
 **Nothing changed for testers.** `CRATE_RECIPE` is not set on the live server, and unset means exactly the
 engine above - checked against the original code, row for row, on a synthetic library.
