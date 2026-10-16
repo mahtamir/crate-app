@@ -136,6 +136,8 @@ signals.forEach((sig, i) => {
   if (i === 0) verdict = gap >= 0.05 ? "ok - separates, as it must" : "TOOL BROKEN - this has to separate";
   else if (i === 1) verdict = Math.abs(gap) < noise ? "ok - flat, as it must" : "TOOL BROKEN - this has to be flat";
   else if (t.tailN < 100) verdict = "not enough data - run more seeds";
+  // Too few matches share it to say anything: a near-zero rate reads as "flat" without being measured.
+  else if (t.topHit + t.tailHit < 20) verdict = `too rare to measure - ${t.topHit + t.tailHit} matches share it`;
   else verdict = gap < 0.05 ? "FLAT - no more common at the top than in the tail"
     : gap < 0.15 ? "weak - under the 0.15 bar"
     : "separates - earns a listening test";

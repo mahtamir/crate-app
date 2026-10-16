@@ -349,3 +349,25 @@ search them again and note which track Crate shows as the seed.
 
 Two switches in `engine/match.ts`, both **off** - see `MATCHING.md` Part 7 - and `npm run scenecheck`.
 Nothing changed for testers.
+
+## `npm run scenecheck` — first live run, 2026-10-16
+
+21 random playable seeds with a label, across three tempo bands; run on `~/Crate-test` against the live
+database with `CRATE_GENRE_GUARD=1`. Not chosen where a problem was expected - a rate. Controls passed:
+same key 71% top vs 39% tail (must separate); even id -0.03 (must be flat).
+
+- **Shared genre: 60% of the top 16 and 60% of the tail. Gap 0.00, fires on 60% of the list.** By the bar
+  that killed MusicBrainz tags (0.15, which they missed at 0.12) it is dead as a scene signal - a coin
+  flip handed to most of the list. Confidence: high, ±3 points on the top-16 share.
+- **Same label: fires on ~0% of a 300-deep list.** The run first printed "FLAT"; that verdict was wrong -
+  with almost no matches sharing a label there is nothing to measure. `scenecheck` now says "too rare to
+  measure" below 20 matches (checked on a library where every label was unique). The label lift is
+  rare-and-violent, as `labellift` showed; its selectivity is still **unmeasured**.
+- **Page one is already diverse by label and artist on average:** 15.3 different labels and 15.5
+  artists of 16. The label cap (2) changed **2 of 21** pages; the worst page went from 4 tracks on one
+  label to 2. So the cap fixes the stacked page, not the average one. "No diversity" from testers is more
+  likely sameness of sound/scene - **not checked**; these were random seeds, not testers' searches.
+- Without the genre lift **13 of 21** pages take different tracks, **15 of 21** reorder - but labels and
+  artists per page barely move. Removing a meaningless lift does not add a meaningful one: what fills the
+  gap is chosen by the same six numbers that cannot hear genre (one example brought in a mantra record,
+  Sacred Earth, for a Skee Mask seed). **Mahta's ears decide; pass mark 3 of 4 pages, set before listening.**
