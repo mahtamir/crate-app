@@ -371,3 +371,17 @@ same key 71% top vs 39% tail (must separate); even id -0.03 (must be flat).
   artists per page barely move. Removing a meaningless lift does not add a meaningful one: what fills the
   gap is chosen by the same six numbers that cannot hear genre (one example brought in a mantra record,
   Sacred Earth, for a Skee Mask seed). **Mahta's ears decide; pass mark 3 of 4 pages, set before listening.**
+
+### Listening test on those four pages — FAILED, 2026-10-16
+
+Pass mark set before listening: ENTERS (both switches on) better on at least 3 of 4. **Mahta: 1 LEAVES,
+2 LEAVES, 3 "not sure, maybe ENTERS", 4 "LEAVES I guess" - at most 1 of 4.** Switches stay off.
+
+- **Same lesson as the energy test on 10-12:** the genre lift measures as noise (gap 0.00), yet removing it
+  did not sound better - because what replaces it is chosen by the same six numbers, which cannot hear
+  genre. Removing a meaningless signal does not add a meaningful one. (Said before the listen, not after.)
+- Page 2 was the label-cap page: she preferred the two 1985 Music tracks the cap removed (Monty - Cargo,
+  Alix Perez - Acid Jam). The cap fails its one test too.
+- **Limits:** 4 pages, and not blind - she could see which list was today's. Enough to stop, not enough to
+  prove the genre lift helps. **Do not rebuild either switch without new evidence and a blind test on the
+  reference set.**

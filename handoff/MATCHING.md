@@ -331,6 +331,10 @@ Order to attack it, recommended:
 
 # PART 7 — 2026-10-16: two switches for the scene lift, both OFF by default
 
+> **RESULT, same day: both FAILED the listening test (at most 1 of 4 pages better, pass mark 3).**
+> They stay off and stay on branch `claude/eloquent-cray-qv33za`. Detail at the end of `AUDIT-RESULTS.md`.
+> Do not turn them on, and do not rebuild them, without new evidence and a blind reference-set test.
+
 **Nothing changed for testers.** Both switches are unset on the server, and unset means exactly the
 engine described above - verified on a synthetic library: every ranked row of 20 random seeds came out
 byte-identical before and after the change.
