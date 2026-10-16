@@ -385,3 +385,12 @@ Pass mark set before listening: ENTERS (both switches on) better on at least 3 o
 - **Limits:** 4 pages, and not blind - she could see which list was today's. Enough to stop, not enough to
   prove the genre lift helps. **Do not rebuild either switch without new evidence and a blind test on the
   reference set.**
+
+### `npm run recipecheck` died silently on its first live run — fixed, 2026-10-16
+
+It printed the pool, then "Scoring the searches..." and stopped with no error, twice. **Cause, reproduced
+here, not yet confirmed in the server's own log:** to judge each saved track it kept every search's full
+ranked list (~20,000 scored candidates) in memory at once - **1,239 MB on 40 searches** on a synthetic
+library the live pool's size (52,000 tracks, 25,731 at 115-135). Now one search at a time: **411 MB, same
+answers cell for cell.** The tool was tested for correct answers on small libraries but never at full size
+- that gap is what let it ship. **Test new tools at the live pool's size before handing them over.**

@@ -37,17 +37,10 @@ const ONE = args.join(" ").trim();
 const asNumber = Number(ONE);
 const SAMPLES = ONE && !Number.isNaN(asNumber) ? Math.max(3, Math.floor(asNumber)) : 20;
 
-// Score each seed once - the slow part - and let every recipe pick from that same list.
-const listCache = new Map<number, Record<string, ScoredMatch[]>>();
-function listsFor(seed: AnalyzedTrack, limit: number): Record<string, ScoredMatch[]> {
-  const key = seed.id * 10_000 + Math.min(limit, 9_999);
-  const hit = listCache.get(key);
-  if (hit) return hit;
-  const scored = scoreCandidates(seed, "balanced");
-  const out = Object.fromEntries(NAMES.map((n) => [n, pickMatches(scored, "score", limit, RECIPES[n])]));
-  listCache.set(key, out);
-  return out;
-}
+// Score a seed once - the slow part - and let every recipe pick from that same list.
+const pick = (scored: ScoredMatch[], limit: number): Record<string, ScoredMatch[]> =>
+  Object.fromEntries(NAMES.map((n) => [n, pickMatches(scored, "score", limit, RECIPES[n])]));
+const pageOne = (seed: AnalyzedTrack) => pick(scoreCandidates(seed, "balanced"), PAGE);
 
 /** In plain words, why a recipe leaves a track out - read off the recipe itself, so it cannot drift. */
 function whyOut(t: AnalyzedTrack, r: MatchRecipe): string {
@@ -70,7 +63,7 @@ if (ONE && Number.isNaN(asNumber)) {
     console.log(`\n"${ONE}" is not in the library. Search it in the app once, then run this again.\n`);
     process.exit(1);
   }
-  const lists = listsFor(seed, PAGE);
+  const lists = pageOne(seed);
   const todayIds = new Set(lists.today.map((m) => m.track.id));
   console.log(`\nSEED  ${seed.artist} - ${seed.title}  ·  ${Math.round(seed.bpm)} BPM\n`);
   for (const name of NAMES) {
@@ -148,27 +141,39 @@ function judge(items: Judged[]) {
   const rows: Record<string, Row> = Object.fromEntries(NAMES.map((n) => [n, { page: 0, sent: 0, gone: 0, up: 0, down: 0 }]));
   const goneNames: Record<string, string[]> = Object.fromEntries(NAMES.map((n) => [n, []]));
   let usable = 0, noQuery = 0, noSeed = 0, notListed = 0;
+  // One search at a time, and its lists dropped before the next. A whole list holds ~20,000 scored
+  // candidates; keeping every search's at once took 1.2 GB on a library the live pool's size (measured
+  // 2026-10-16), and the first live run stopped without a word.
+  const bySearch = new Map<string, Judged[]>();
   for (const j of items) {
     if (!j.q) { noQuery++; continue; }
-    const seed = db.findByQuery(j.q);
-    if (!seed) { noSeed++; continue; }
-    const lists = listsFor(seed, Number.MAX_SAFE_INTEGER);
-    const base = findIn(lists.today, j);
-    if (base < 0) { notListed++; continue; }
-    usable++;
-    const track = lists.today[base].track;
-    for (const n of NAMES) {
-      const at = findIn(lists[n], j);
-      const r = rows[n];
-      if (at < 0) {
-        r.gone++;
-        goneNames[n].push(`${j.who} · "${j.q}" -> ${track.artist} - ${track.title}  (${whyOut(track, RECIPES[n])})`.slice(0, 150));
-        continue;
+    const k = normalize(j.q);
+    if (!bySearch.has(k)) bySearch.set(k, []);
+    bySearch.get(k)!.push(j);
+  }
+  for (const group of bySearch.values()) {
+    const seed = db.findByQuery(group[0].q);
+    if (!seed) { noSeed += group.length; continue; }
+    const lists = pick(scoreCandidates(seed, "balanced"), Number.MAX_SAFE_INTEGER);
+    process.stdout.write("."); // one per search, so a long run never looks stuck
+    for (const j of group) {
+      const base = findIn(lists.today, j);
+      if (base < 0) { notListed++; continue; }
+      usable++;
+      const track = lists.today[base].track;
+      for (const n of NAMES) {
+        const at = findIn(lists[n], j);
+        const r = rows[n];
+        if (at < 0) {
+          r.gone++;
+          goneNames[n].push(`${j.who} · "${j.q}" -> ${track.artist} - ${track.title}  (${whyOut(track, RECIPES[n])})`.slice(0, 150));
+          continue;
+        }
+        if (at < PAGE) r.page++;
+        if (at < SENT) r.sent++;
+        if (at < base) r.up++;
+        if (at > base) r.down++;
       }
-      if (at < PAGE) r.page++;
-      if (at < SENT) r.sent++;
-      if (at < base) r.up++;
-      if (at > base) r.down++;
     }
   }
   return { rows, goneNames, usable, noQuery, noSeed, notListed };
@@ -178,9 +183,8 @@ const saves = readSaves();
 const flags = readFlags();
 process.stdout.write(`\nScoring the searches testers saved from and flagged in`);
 const S = judge(saves);
-process.stdout.write(".");
 const F = judge(flags);
-console.log(".\n");
+console.log("\n");
 
 console.log(`PART 1 - WHAT TESTERS JUDGED  ·  ${saves.length} saved tracks, ${flags.length} live "not a match" flags`);
 console.log(`  usable: ${S.usable} saves and ${F.usable} flags whose track is still in that search's list today.`);
@@ -214,7 +218,7 @@ const seeds = ([[0, 115], [115, 136], [136, 400]] as const).flatMap(([lo, hi]) =
 const agg = Object.fromEntries(NAMES.map((n) => [n, { changed: 0, famous: 0, junk: 0, offTempo: 0, artists: 0, short: 0 }]));
 process.stdout.write(`Ranking ${seeds.length} random searches`);
 for (const seed of seeds) {
-  const lists = listsFor(seed, PAGE);
+  const lists = pageOne(seed);
   const todayIds = lists.today.map((m) => m.track.id).sort().join(",");
   for (const n of NAMES) {
     const p = lists[n], a = agg[n];
