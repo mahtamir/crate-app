@@ -419,7 +419,9 @@ does not belong, and settle what the scoring **cannot** settle by Crate's own pr
 | `tidy` | (1) ties on shown score **and** tempo distance go **smaller artist first** instead of database row order; (2) drops tracks under 90 s and over 15 min, when the length is known | ties at the top are common (five 10.0s on Ignez; on a test library ties came out in insertion order); 628 snippets + 97 mixes (10-12) | very low: reorders exact ties, removes junk |
 | `underground` | `tidy` + leaves out artists over **50k followers** (unknown kept) | 12% of the pool; the genre lift put Radiohead on page one; Mahta's first principle | medium: also removes famous records that are genuinely club music |
 
-A smaller artist **never jumps a better match** - the follower count only settles exact ties. An unknown
+A smaller artist **never jumps a better match** - the follower count only settles exact ties. **Correction, same day:**
+exact ties are rare on the live pool - stored tempos have decimals, so tempo distance settles the 10.0s
+first. The smaller-artist rule seldom fires; `tidy` is in practice the snippet/mix filter. An unknown
 follower count or length is always kept. Recipes live in `RECIPES` in `engine/match.ts`; adding one is a line.
 
 ## How they are judged

@@ -425,3 +425,22 @@ their search's list). Ranks are recomputed on today's pool - not the list the te
   the DjRUM case is rare; that idea is dropped.
 - The memory fix held: the run completed on the live pool. `dmesg` showed no OOM line, so the cause of the
   earlier silent stops is reproduced here but **not confirmed** on the server.
+
+### Correction: ties at 10.0 are NOT settled by database order on the live pool
+
+Claimed earlier this session (and in the working doc) that tracks tied at 10.0 fall back to database row
+order, and offered that as a mechanism for Kave's "less diversity". **Wrong for live data.** On `Ignez -
+Euphoria` five tracks read 10.0 and the `tidy`/`underground` smaller-artist-first rule did not reorder
+them - so they were never exact ties. Stored tempos are not whole numbers (138.02 vs 137.97), so the
+tie-break on tempo distance settles them first; row order is reached only on an exact match to the last
+decimal. The test library used whole-number tempos, which is why it showed row order. **So: the order of
+the 10.0s is decided by fractions of a BPM** - not music, but stable as the pool grows, and **not** an
+explanation for Kave. The smaller-artist tie rule in `tidy` will rarely fire on real pages.
+
+### `underground` on ten known seeds, 2026-10-16
+
+Tracks on page one that differ from today: Ignez - Euphoria 0 · 100Hz - The Field 1 · GRoost - Plague 2 ·
+Ignez - I met you 2 · Anetha - Watch us glow 1 · Bou - Creeper 0 · Skee Mask - Calimance (Delay Mix) 3 ·
+Solee - Years Gone By 2 · Against All Logic - Now U Got Me Hooked 1 · Phil Gonzo, Indigovox - Haunting Me 0.
+A removed famous track leaves a gap; everything shifts up and the newcomer enters at the bottom (#14-16),
+so the tabs can look identical at a glance - Mahta first read 100Hz and GRoost as identical.
