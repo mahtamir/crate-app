@@ -13,6 +13,14 @@ fast-forward, so every commit hash below is unchanged.
 
 ## 2026-10-16 (matching session, branch `claude/eloquent-cray-qv33za`, not merged)
 
+- **`CRATE_SCORE_TOP`: an honest top for the score, OFF by default** - nothing changes for testers. Set,
+  only the 9.0-10 part of the scale is re-spread so 10.0 is rare; numbers, colours and order below 9.0 are
+  untouched, and the order changes only among tracks that show the same number today. `npm run calibrate`
+  rewritten: reads the unclamped strength (the old "ceiling 1.00" was the clamp), uses testers' recent
+  searches, suggests the value, prints where to listen, and stops if its own controls fail.
+  **Checked:** default identical to the original code; 10 hand-worked predictions passed, and failed when
+  the tie-break was removed; calibrate's three controls passed and rejected a deliberately wrong simulation;
+  52k-track run 364 MB peak; build and the startup line checked. Detail: `MATCHING.md` Part 9.
 - **Matching recipes for the test copy** (`CRATE_RECIPE`: `today` / `tidy` / `underground`) - unset on
   live, so nothing changes for testers. `tidy` settles exact ties smaller-artist-first instead of by
   database order and drops snippets and mixes; `underground` also leaves out artists over 50k followers.

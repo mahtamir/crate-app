@@ -190,6 +190,10 @@ go-ahead before anything changes.**
 barely moves the top, so it does not answer "too many 10s" - that is a separation problem, not a
 scale problem (FEEDBACK 2026-10-15). Not applied.
 
+**2026-10-16:** that 1.00 was an artifact - calibrate read the clamped `rawScore`. Rewritten to read the
+real, unclamped strength, and the "too many 10s" fix is now `CRATE_SCORE_TOP` (MATCHING.md Part 9), off
+until calibrate is run on the server and Mahta has listened on `crate-test`.
+
 `npm run calibrate` on the server, compare to the current 0.65 / 0.99. **Correction to an earlier
 note: these *were* set from a live calibrate run** across 42 seeds (commits `ee001d2`, `7b18069`) —
 verified by reading the code. The reason to re-run is different: that calibration was done when the

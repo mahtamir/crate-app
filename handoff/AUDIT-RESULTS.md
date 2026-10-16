@@ -454,3 +454,18 @@ environment". **This can be read two opposite ways:** the removed tracks (on liv
 first recorded here as FAILED; **that was a misreading risk, corrected before anything was built on it.**
 Re-asked as one word per song (live / test / same). Pass mark unchanged: test better on at least 4 of 7,
 worse on at most 1.
+
+**Clarified the same day:** "the second one" meant the second song of each pair in the *removed - listen to
+these* table - she was comparing the listed tracks with each other, and preferred the one the engine had
+ranked lower. That is not a verdict on `underground` itself. **`underground` is shelved, not failed:** what
+it changes lands at #14-16 and the top of page one looks identical in both apps, because page one opens on
+a run of 10.0s the card cannot tell apart. Her pairwise preference (3 of 3 for the lower-ranked track) is
+recorded as a signal against the current ordering near the top, not as a measured rate - three pairs, picked
+from a list of tracks a recipe removed.
+
+### Score scale: the 10.0 pile-up, 2026-10-16 - LIVE NUMBERS PENDING
+
+`CRATE_SCORE_TOP` built and tested off-server (`MATCHING.md` Part 9). No live figure yet: the next step is
+`npm run calibrate` on the server, which reports how many 10.0s page one carries today on testers' own
+searches and what the suggested top would leave.
+

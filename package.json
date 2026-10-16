@@ -21,7 +21,7 @@
     "bands": "tsx scripts/bands.ts",
     "why": "tsx scripts/why.ts",
     "scores": "tsx scripts/scores.ts",
-    "calibrate": "tsx scripts/calibrate.ts",
+    "calibrate": "NODE_OPTIONS=--max-old-space-size=512 tsx scripts/calibrate.ts",
     "explain": "tsx scripts/explain.ts",
     "lint": "tsc --noEmit",
     "notmatch": "tsx scripts/notmatch.ts",

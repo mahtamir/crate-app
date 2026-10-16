@@ -299,7 +299,7 @@ All of these run on the server, from `~/Crate`. Read-only unless marked.
 | `npm run guard` | A/B lists: exactly what the genre guard adds and removes |
 | `npm run blocked` | 30 random tracks the guard is removing, with their tags — for auditing by hand |
 | `npm run origin` | where every big-artist track came from: a tester's search, a related artist, or the seed list |
-| `npm run calibrate` | the numbers to set `SCORE_FLOOR` / `SCORE_CEIL` from |
+| `npm run calibrate` | the score curve on testers' recent searches, `SCORE_FLOOR`, the 10.0 pile-up and the `CRATE_SCORE_TOP` to end it, with searches to listen to. `-- 40 1.08` tries a given top. Stops if its own controls fail |
 | `npm run lint` | type-check the code (`tsc --noEmit`) |
 
 The admin dashboard's pool view (`/api/admin/pool`) is a second way to read live library numbers
@@ -326,6 +326,7 @@ without ssh.
 | `CRATE_NO_GENRE_BONUS` | turns off **only** the shared-genre bonus (0.59 points) and keeps the label one. Added 2026-10-16, off by default, **not set on the server**. See `MATCHING.md` Part 7 |
 | `CRATE_RECIPE` | names a matching recipe: `today` (unset = today), `tidy`, `underground`. Meant for **`crate-test` only** - see `MATCHING.md` Part 8. A name that is not a recipe falls back to `today`; the server prints `Matching recipe: <name>` when it starts. Added 2026-10-16, **not set on the live server** |
 | `CRATE_MAX_PER_LABEL` | a whole number: at most that many tracks from one label in a list - the label's version of the 3-per-artist cap. Unset, `0` or not a number = no cap. Added 2026-10-16, **not set on the server** |
+| `CRATE_SCORE_TOP` | a number above 0.99: re-spreads only the 9.0-10 part of the score so 10.0 is rare again; below 9.0 nothing changes. Unset or not above 0.99 = today's scale. The server prints `Score scale: ...` on start. Set from `npm run calibrate`. See `MATCHING.md` Part 9. Added 2026-10-16, **not set on the server** |
 | `CRATE_GROW_MAX_SEEDS` | how many seed artists **each** nightly run grows (two runs a night). Default 5. Was 15 on 2026-10-11. **Now off:** `~/grow.log` on 2026-10-13 says "Stopping at 0 artists". The exact `.env` value was not checked |
 | `CRATE_EXTRAS_PER_ARTIST` | tracks taken per related artist. Default 25 |
 | `CRATE_GROW_PAUSE_MS` | pause between growth calls. Default 3000 |

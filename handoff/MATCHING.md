@@ -404,8 +404,8 @@ A throwaway SQLite library with known answers, run against the old code and the 
 
 # PART 8 — 2026-10-16: matching recipes, for the test copy only
 
-> **Listening test on `underground`: verdict PENDING** - Mahta's notes read both ways, re-asked (see the
-> end of `AUDIT-RESULTS.md`). Nothing goes live either way without her yes.
+> **`underground` is shelved, not failed** (clarified 2026-10-16, end of `AUDIT-RESULTS.md`): what it changes
+> sits at #14-16, so the two apps look identical at the top of the page. The 10.0 pile-up is why - Part 9.
 
 **Nothing changed for testers.** `CRATE_RECIPE` is not set on the live server, and unset means exactly the
 engine above - checked against the original code, row for row, on a synthetic library.
@@ -438,3 +438,60 @@ follower count or length is always kept. Recipes live in `RECIPES` in `engine/ma
 `findMatches` is now two halves - `scoreCandidates` (slow: gate, filters, guard, score) and `pickMatches`
 (fast: recipe, order, caps) - so a diagnostic scores a seed once and tries every recipe. Verified identical
 to fresh searches over 38,480 rows. `npm run scenecheck` also measures the related-artist lift now.
+
+---
+
+# PART 9 — 2026-10-16: an honest top for the score (`CRATE_SCORE_TOP`), off unless set
+
+**Nothing changed for testers.** Unset means exactly today's scale - checked against the original code, row
+for row (hand-built page + 20 random searches).
+
+## The problem
+
+A track's real strength (`value` in `scoreCandidate`) is the sound similarity as a share of what the seed
+could reach, **plus** the lifts: same label +0.08, shared genre +0.02, related artist +0.04. So it runs up to
+about 1.1, but the card cuts everything from **0.988** up to the same **10.0**. Ignez - Euphoria's page one
+opened on five 10.0s the card could not tell apart, settled by fractional tempo distance (one search, not a
+rate - calibrate measures the rate) - so any change
+(a recipe, a switch) moved tracks among identical-looking 10s or at the bottom, where nobody sees it.
+
+The 2026-10-15 calibrate run suggested a ceiling of **1.00**. That was an artifact: it read `rawScore`, which
+is clamped at 10, so it could never see past 1.00. Fixed - calibrate now reads `value`, unclamped.
+
+## What the switch does
+
+`CRATE_SCORE_TOP=<n>` (n above 0.99) keeps the scale **below 9.0 exactly as it is** - numbers, colours
+(green from 8), order - and re-spreads only 9.0-10 over `SCORE_KNEE` (0.956) to n:
+
+- **10.0 becomes rare**: it needs a strength near n.
+- **Numbers from 9.0 to 10 come down** - a former 10.0 may read 9.3. It never reads *higher* than today.
+- **The order changes only among tracks that show the same number today** - in practice the 10.0s - and
+  they go in order of real strength instead of by tempo decimals. Everywhere else today's order is kept
+  (`baseScore` is the tie-break that guarantees it).
+- **Flag:** real strength includes the lifts, so among former 10.0s a same-label or related-artist track
+  now comes first. Whether that sounds better is what the ear test is for.
+- **Flag:** between 9.0 and 10 the scale is coarser than today (two tracks at 9.4 and 9.5 today can both
+  read 9.1); their order is still today's.
+
+## How it was checked
+
+- 10 predictions written by hand before the run (`scoretop.mts`): unset = today; 1.10 splits three 10.0s
+  into 9.9 / 9.8 / 9.3; a tie keeps today's order; past the top reads 10.0; unusable values (0.99, 0.98,
+  text, empty, negative, Infinity) fall back to today; the curve never rises above today or goes down. All
+  passed; removing the tie-break made two of them fail, so the test can fail.
+- `npm run calibrate` carries three controls and **stops without printing numbers if one fails**: its
+  "today" equals the engine's on every track; its kept shortlist rebuilds today's first 64 exactly; and the
+  engine run with the switch really set gives its simulated lists (two reordered searches, one not). A
+  deliberately wrong simulation was rejected. 52k-track pool: 40 s, 364 MB peak (heap capped at 512 MB in
+  `package.json` - without the cap Node held 757 MB of garbage).
+- The server prints `Score scale: today` / `soft top at <n>` / `today (CRATE_SCORE_TOP="x" is not above 0.99)`.
+
+## How it goes live
+
+1. `npm run calibrate` on the server - testers' own recent searches - prints the suggested n (10.0 starts at
+   page one's 95th percentile, about one 10.0 per page), today vs soft side by side, and **where to listen**:
+   the searches whose top five would change.
+2. Set it on `crate-test` only, Mahta compares the top five against live on those searches.
+3. Pass mark: on those searches the test top five is the same or better on at least two-thirds, worse on at
+   most one. Then, with her yes, the same line in live `.env` and a restart. Undo = delete the line, restart.
+

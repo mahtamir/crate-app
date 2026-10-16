@@ -6,7 +6,7 @@ import axios from "axios";
 import dotenv from "dotenv";
 import { analyzeArtistId, analyzeDeezerId, analyzeQuery, hasUpstreamError } from "./engine/analyze";
 import { backfillPreviews, backfillReleases, growLibraryAround } from "./engine/discover";
-import { activeRecipeName, describeSource, findMatches, toCamelot, toKeyName, trackConfidence, type MatchPriority } from "./engine/match";
+import { activeRecipeName, describeSource, findMatches, SCORE_CEIL, scoreTop, toCamelot, toKeyName, trackConfidence, type MatchPriority } from "./engine/match";
 import * as db from "./engine/db";
 import * as deezer from "./engine/deezer";
 import * as access from "./engine/access";
@@ -815,6 +815,10 @@ async function startServer() {
     console.log(asked && activeRecipeName() !== asked
       ? `Matching recipe: today (CRATE_RECIPE="${asked}" is not a recipe)`
       : `Matching recipe: ${activeRecipeName()}`);
+    // Which score scale (CRATE_SCORE_TOP). Same rule: a value that cannot be used says so instead of hiding.
+    const top = process.env.CRATE_SCORE_TOP;
+    console.log(scoreTop() ? `Score scale: soft top at ${scoreTop()}`
+      : top ? `Score scale: today (CRATE_SCORE_TOP="${top}" is not above ${SCORE_CEIL})` : "Score scale: today");
   });
 }
 

@@ -128,8 +128,36 @@ const OFF_TEMPO_PENALTY = 0.55;
 export const SCORE_FLOOR = 0.65;
 export const SCORE_CEIL = 0.99;
 
-function spreadScore(similarity: number): number {
-  const t = (similarity - SCORE_FLOOR) / (SCORE_CEIL - SCORE_FLOOR);
+/**
+ * CRATE_SCORE_TOP: an honest top for the scale, off unless set.
+ *
+ * Why it exists: the label and related-artist lifts sit on top of the sound score, so a track's real
+ * strength runs past SCORE_CEIL - up to about 1.1 - and everything from 0.988 up is cut to the same 10.0.
+ * On live 2026-10-16 Ignez - Euphoria's page one opened on five 10.0s the card could not tell apart (how
+ * often that happens is what `npm run calibrate` measures), so tracks that differ between two lists never
+ * looked like the top of either.
+ *
+ * Set, the scale below 9.0 is left exactly as it is - same numbers, same colours, same order - and only
+ * 9.0 to 10 is re-spread, from SCORE_KNEE up to this value, so 10.0 means "as strong as Crate gets" and is
+ * rare again. The order can then change only among tracks that show the same number today (in practice,
+ * the 10.0s): they are put in order of their real strength instead of by fractional tempo distance.
+ * `npm run calibrate` measures what to set it to. Anything not above SCORE_CEIL means today's scale.
+ * Read on every search, not once, so a script can compare a list with and without it.
+ */
+export const SCORE_KNEE = SCORE_FLOOR + 0.9 * (SCORE_CEIL - SCORE_FLOOR); // where the card reads 9.0
+
+export function scoreTop(): number {
+  const n = Number(process.env.CRATE_SCORE_TOP);
+  return Number.isFinite(n) && n > SCORE_CEIL ? n : 0;
+}
+
+/** The 0-10 on the card for a track's strength. `top` 0 is today's scale; above SCORE_CEIL, the soft top. */
+export function displayScore(value: number, top = 0): number {
+  if (top > SCORE_CEIL && value > SCORE_KNEE) {
+    const t = 0.9 + 0.1 * Math.min(1, (value - SCORE_KNEE) / (top - SCORE_KNEE));
+    return Math.round(t * 100) / 10;
+  }
+  const t = (value - SCORE_FLOOR) / (SCORE_CEIL - SCORE_FLOOR);
   return Math.round(Math.min(1, Math.max(0, t)) * 100) / 10;
 }
 
@@ -142,6 +170,11 @@ export interface ScoredMatch {
   rawScore?: number;
   /** The share of the full weight this seed's own data could ever score (1 = fully measured). */
   reach?: number;
+  /** The track's real strength before it is put on the 0-10: similarity as a share of reach, plus the lifts.
+   *  Unclamped, so `npm run calibrate` can see how far past the top of the scale it runs. */
+  value?: number;
+  /** The score on today's scale, whatever CRATE_SCORE_TOP says - the tie-break that keeps today's order. */
+  baseScore?: number;
   score: number;             // 0-10: sonic closeness over the dimensions both tracks have
   confidence: number;        // 0-10: how much measured data backs that score
   bpmDelta: number;
@@ -305,12 +338,15 @@ export function scoreCandidate(
 
   const bonus = scene.bonus + (isRelated ? RELATED_ARTIST_BONUS : 0);
   const combined = similarity + bonus;
+  const value = similarity / reach + bonus;
   return {
     track: cand,
     parts,
     reach,
     rawScore: Math.min(10, Math.round(combined * 100) / 10),
-    score: spreadScore(similarity / reach + bonus),
+    value,
+    baseScore: displayScore(value),
+    score: displayScore(value, scoreTop()),
     confidence: confidenceScore(totalWeight, [seed.source, cand.source]),
     bpmDelta,
     tempoRelation: relation,
@@ -499,9 +535,13 @@ export function pickMatches(
   recipe: MatchRecipe = RECIPES[activeRecipeName()],
 ): ScoredMatch[] {
   // filter() hands back a new array, so sorting it leaves the caller's list - and its order - untouched.
+  // The baseScore step only ever decides between two tracks with the same score but different numbers on
+  // today's scale; without CRATE_SCORE_TOP the two are equal and the step is a no-op.
   const ranked = scored
     .filter((m) => keptByRecipe(m.track, recipe))
-    .sort((a, b) => b.score - a.score || a.bpmDelta - b.bpmDelta
+    .sort((a, b) => b.score - a.score
+      || (b.baseScore ?? b.score) - (a.baseScore ?? a.score)
+      || a.bpmDelta - b.bpmDelta
       || (recipe.smallerArtistFirst ? fansForTie(a) - fansForTie(b) : 0));
 
   // Keep the list varied: at most a few tracks per artist, and per label when CRATE_MAX_PER_LABEL is set.
