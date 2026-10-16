@@ -394,3 +394,34 @@ ranked list (~20,000 scored candidates) in memory at once - **1,239 MB on 40 sea
 library the live pool's size (52,000 tracks, 25,731 at 115-135). Now one search at a time: **411 MB, same
 answers cell for cell.** The tool was tested for correct answers on small libraries but never at full size
 - that gap is what let it ship. **Test new tools at the live pool's size before handing them over.**
+
+## `npm run recipecheck` — first full live run, 2026-10-16
+
+Run on `~/Crate-test` against the live database (`CRATE_GENRE_GUARD=1`). Testers' judgements: **121 saved
+tracks, 21 live flags; usable 103 saves and 15 flags** (4 searches no longer found, 20 tracks no longer in
+their search's list). Ranks are recomputed on today's pool - not the list the tester saw.
+
+| recipe | saved: page 1 | first 64 | higher | lower | gone | flagged: page 1 | first 64 | higher | lower | gone |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| today | 19 | 45 | - | - | - | 10 | 14 | - | - | - |
+| tidy | 19 | 45 | 46 | 0 | 0 | 10 | 14 | 0 | 0 | 0 |
+| underground | 19 | **49** | **85** | 0 | **0** | 9 | 13 | 6 | 0 | **1** |
+
+- **Step-1 pass mark** (set before the run: fewer saved tracks removed than flagged ones, no page short):
+  **underground passes** - 0 saved removed, 1 flagged removed (Matt's flag on Modeselektor - This, 95,459
+  followers), no page short. Passes by a single track; read it as thin. **tidy does not pass by the letter**
+  (0 removed on each side - not "fewer"), but every part of tidy is inside underground, so it is heard anyway.
+- **No usable saved track is by an artist over 50k followers - 0 of 103.** On 21 random searches about 1 in
+  16 page-one tracks is (1.0 per page). Testers' own searches may hold fewer, so no exact expectation - but a
+  strong hint that testers do not keep famous records.
+- **Only 45 of the 103 saved tracks are still in the 64 the app sends for that same search today; 19 on
+  page one.** Each was in the first 64 when it was saved (the app sends no more), so **58 tracks testers
+  wanted are now out of view.** Caveats: a non-Balanced preset or a filter at save time is not recorded, so
+  some of the drift may be that. Still the strongest measured sign yet of "the pool grew, the matches got
+  worse": good matches are being buried. **Not yet measured: how much of it is the scene lift** - one
+  read-only run with `CRATE_NO_SCENE=1` answers it.
+- 21 random searches: `underground` changes 11 of 21 first pages, famous tracks per page 1.0 -> 0.0, no page
+  short; `tidy` changes 4 of 21, snippets/mixes 0.2 -> 0.0. **Half/double-time tracks on page one: 0.0** -
+  the DjRUM case is rare; that idea is dropped.
+- The memory fix held: the run completed on the live pool. `dmesg` showed no OOM line, so the cause of the
+  earlier silent stops is reproduced here but **not confirmed** on the server.
