@@ -124,6 +124,9 @@ drag the whole list down instead of lifting the few that belong together.
 *name* in the label field, so "same label" quietly became "same artist" and spent its whole lift
 pushing the searched artist back up the page.
 
+**Since 2026-10-16** the genre lift alone can be switched off with `CRATE_NO_GENRE_BONUS` (off by default) -
+see Part 7.
+
 ### Step 8. Cap, sort, cut
 Sort by score (ties broken by smaller BPM distance), then **at most 3 tracks per artist**, then take
 the first 16. The per-artist cap stops one deep-catalogue artist filling the page.
@@ -323,3 +326,72 @@ Order to attack it, recommended:
 5. Only then: anything that learns from saves and flags.
 
 **Steps 1–3 change nothing and answer the three questions everything else depends on.**
+
+---
+
+# PART 7 — 2026-10-16: two switches for the scene lift, both OFF by default
+
+**Nothing changed for testers.** Both switches are unset on the server, and unset means exactly the
+engine described above - verified on a synthetic library: every ranked row of 20 random seeds came out
+byte-identical before and after the change.
+
+## Why, in measurements (all live, 2026-10-16 - full detail in `AUDIT-RESULTS.md`)
+
+- All six sound dimensions together separate page one from the tail by **2.69 points** (`npm run why --
+  30`, identical to 10-12 to three decimals). One shared label is worth **2.35**; label + related artist
+  **3.53**. On keyless seeds the sound separates by only **1.06**.
+- Label coverage rose to **93.2%** and genre to **91.0%** (from 78% / 76% on 10-11), so both lifts became
+  ~43% more likely to fire. **The matching code itself had not changed since 2026-10-08.**
+- `npm run labellift -- 30`: the scene lift changed **22 of 30** first pages (5 of 12 on 10-12). **31 of
+  its 38 promotions were the genre tag**, 6 the label. The genre lift churns most pages a little; the
+  label lift wrecks a few badly - one page took three tracks from one label (#35, #79, #88 -> #3, #10, #11),
+  two of them by the same artist.
+
+## The two switches
+
+| switch | what it does | where |
+| --- | --- | --- |
+| `CRATE_NO_GENRE_BONUS` | skips the shared-genre lift (0.59 pts); the label and related-artist lifts stay | `sceneBonus` in `engine/match.ts` |
+| `CRATE_MAX_PER_LABEL=<n>` | at most `n` tracks from one label in a list, like the 3-per-artist cap; applies to the whole ranked list, as the artist cap does | `labelCap` + the cap loop in `findMatches` |
+
+Rules worth knowing:
+- **A track with no label is never capped.** Two unknown labels are not evidence of the same one.
+- A self-release carries the artist's own name as its label, so for those the tighter of the two caps wins.
+- `CRATE_NO_GENRE_BONUS` follows the old trap: **any value counts as set**, `=0` included. To turn it off,
+  delete the line. `CRATE_MAX_PER_LABEL` reads a number: unset, `0` or anything not a whole number = no cap.
+- Both are read on every search, so `npm run scenecheck` can compare all four combinations in one run.
+
+## How they were checked before shipping
+
+A throwaway SQLite library with known answers, run against the old code and the new code:
+- a genre-sharing track read **8.2**, an identical-sounding stranger **7.6** - predicted by hand before
+  the run. With the switch: both **7.6**, nothing else moved, label tracks still lifted.
+- five tracks on one label: cap 2 leaves exactly the **best two**; cap 1 leaves one; two no-label tracks
+  survive cap 1; the artist cap still holds at 3; `abc` and `0` behave as unset.
+- 20 random seeds over 900 random tracks: **default output identical row for row**.
+- `npm run lint` clean.
+
+## How to test them by ear before any tester sees them
+
+1. `npm run scenecheck` on the server (read-only). Part 1 says whether genre and label are selective at
+   all, on a sound-only ranking with two known-answer controls. Part 2 says what each switch changes on
+   page one, and lists tracks to listen to.
+2. Turn them on **only on `crate-test`** (port 3001), search the same seeds on both copies, listen.
+   `crate-test` shares the live database, so its searches still grow the library.
+3. Only then, and only with Mahta's yes, on the live app - and say so in What's New.
+
+**Undo:** delete the line from `.env`, `pm2 restart` - no deploy, no code.
+
+## What this does NOT fix (still open, in order)
+
+- **The 10.0 ceiling and the tie-break.** Above 0.988 everything prints 10.0, and ties fall back to tempo
+  distance, then database row order. Untouched.
+- **The alias hole.** `artistsOverlap` compares name strings, so `Against All Logic` and `Nicolas Jaar`
+  (one person) count as strangers and the label lift promoted his own remix #86 -> #11 on his own label.
+  No data in Crate links the two names; the label cap limits the damage but does not close the hole.
+- **The size of the label bonus.** The cap stops it stacking; whether 0.08 is right is a later question.
+- **The related-artist lift** (+1.18 pts) - fed by the same Deezer graph that imported the commercial
+  tracks. Not measured yet.
+- **`npm run calibrate`'s ceiling is an artifact:** `rawScore` is capped at 10 before calibrate divides
+  by reach, so whenever the top clips it suggests a ceiling of ~1.00 by construction. Do not set the score
+  range from it until that is fixed.

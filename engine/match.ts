@@ -178,8 +178,9 @@ export function describeSource(source: string): string {
   }
 }
 
-const SAME_LABEL_BONUS = 0.08;   // ~0.8 of a point out of 10
-const SHARED_GENRE_BONUS = 0.02; // ~0.2 - Deezer's tags are far too broad to count for more
+// On the card, after the stretch, every 0.01 is worth 0.29 of a point: 0.01 * 10 / (SCORE_CEIL - SCORE_FLOOR).
+const SAME_LABEL_BONUS = 0.08;   // 2.35 points out of 10
+const SHARED_GENRE_BONUS = 0.02; // 0.59 points - Deezer's tags are far too broad to count for more
 
 /**
  * How much the two tracks belong to the same corner of music. Same label is the real signal; Deezer's
@@ -200,6 +201,12 @@ function sceneBonus(seed: AnalyzedTrack, cand: AnalyzedTrack): { bonus: number; 
   if (seed.label && cand.label && normalize(seed.label) === normalize(cand.label)) {
     return { bonus: SAME_LABEL_BONUS, reason: "same label" };
   }
+  // CRATE_NO_GENRE_BONUS=1 switches off the genre lift alone and keeps the label one. Once Deezer's
+  // album genre reached 91% of the pool this lift began firing on most pairs: measured live 2026-10-16
+  // (`npm run labellift -- 30`) it made 31 of the 38 page-one promotions, against 7 of 11 on 10-12 -
+  // a tag set by whoever uploaded the album, shared by records from different worlds. Off unless set,
+  // and like the other switches any value counts as set.
+  if (process.env.CRATE_NO_GENRE_BONUS) return { bonus: 0, reason: null };
   const seedGenres = new Set(seed.genres.map(normalize).filter(Boolean));
   if (seedGenres.size > 0 && cand.genres.some((g) => seedGenres.has(normalize(g)))) {
     return { bonus: SHARED_GENRE_BONUS, reason: "shared genre" };
@@ -372,6 +379,24 @@ export function blockedByGenre(t: AnalyzedTrack): boolean {
 }
 
 /**
+ * CRATE_MAX_PER_LABEL: at most this many tracks from one label in a list, the label's version of the
+ * per-artist cap. Unset - or anything but a whole number of 1 or more - means no cap, today's behaviour.
+ *
+ * Why it exists: the same-label lift is worth 2.35 points, and nothing stopped it stacking. Measured live
+ * 2026-10-16 (`npm run labellift -- 30`), one search put three tracks from one label on page one, two of
+ * them by the same artist, lifted from #35, #79 and #88; on 10-12 another went from four artists on four
+ * labels to two artists on one. The cap keeps the label as a scene signal and stops it taking the page.
+ *
+ * A track with no label is never capped: two unknown labels are not evidence of the same one. A
+ * self-release carries the artist's own name as its label, so for those the tighter of the two caps wins.
+ * Read on every search, not once, so a script can compare a list with and without it.
+ */
+function labelCap(): number {
+  const n = Number(process.env.CRATE_MAX_PER_LABEL);
+  return Number.isInteger(n) && n >= 1 ? n : 0;
+}
+
+/**
  * `alreadyDug` are tracks already used as a seed in this digging session. Matching works both ways,
  * so the track someone just came from scores near the top of its own match's list - following a match
  * handed back the previous song as the best result and most of the previous list with it, which reads
@@ -412,14 +437,20 @@ export function findMatches(
     .filter((m): m is ScoredMatch => m !== null)
     .sort((a, b) => b.score - a.score || a.bpmDelta - b.bpmDelta);
 
-  // Keep the list varied: at most a few tracks per artist
+  // Keep the list varied: at most a few tracks per artist, and per label when CRATE_MAX_PER_LABEL is set.
+  const maxPerLabel = labelCap();
   const perArtist = new Map<string, number>();
+  const perLabel = new Map<string, number>();
   const picked: ScoredMatch[] = [];
   for (const m of scored) {
     const a = normalize(m.track.artist);
     const n = perArtist.get(a) ?? 0;
     if (n >= MAX_PER_ARTIST) continue;
+    const l = maxPerLabel && m.track.label ? normalize(m.track.label) : "";
+    const k = l ? perLabel.get(l) ?? 0 : 0;
+    if (l && k >= maxPerLabel) continue;
     perArtist.set(a, n + 1);
+    if (l) perLabel.set(l, k + 1);
     picked.push(m);
     if (picked.length >= limit) break;
   }

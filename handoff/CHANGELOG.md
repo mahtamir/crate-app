@@ -11,6 +11,22 @@ fast-forward, so every commit hash below is unchanged.
 
 ---
 
+## 2026-10-16 (matching session, branch `claude/eloquent-cray-qv33za`, not merged)
+
+- **Two switches for the scene lift in `engine/match.ts`, both OFF by default** - nothing changes for
+  testers. `CRATE_NO_GENRE_BONUS` drops only the shared-genre lift; `CRATE_MAX_PER_LABEL=<n>` caps tracks
+  per label like the existing 3-per-artist cap. Why: live measurements the same day (`AUDIT-RESULTS.md`)
+  - the genre tag made 31 of 38 page-one promotions, the label lift stacked one imprint onto page one.
+  **Checked** on a synthetic library against the old code: known answers predicted before the run
+  (genre-sharer 8.2 -> 7.6; cap 2 keeps the best two; no-label tracks never capped), and the default
+  identical row for row over 20 random seeds. `npm run lint` clean. Detail: `MATCHING.md` Part 7.
+- The two code comments that put the bonuses at "~0.8" and "~0.2" points now say **2.35** and **0.59**.
+- **`npm run scenecheck`** (read-only): are the label and genre lifts selective - the test that killed
+  MusicBrainz tags, but ranked on sound only so the lifts cannot rig it, with two known-answer controls -
+  and what each switch changes on page one, with tracks to listen to.
+- `handoff/`: STATE (server facts confirmed 10-16, the new switches and script), MATCHING Part 7,
+  AUDIT-RESULTS (10-16 measurements), QUEUE, FEEDBACK.
+
 ## 2026-10-15 (session started 2026-10-12, branch `claude/jolly-cerf-ptudnq`, merged to `main`)
 
 - **`da3b8b2`** — Hidden page **`/starttest`**: a blind listening test for one idea. Deezer picks

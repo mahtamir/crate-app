@@ -11,7 +11,14 @@ Written 2026-10-11. Every number here is from the live server unless it says oth
   how the work arrived; **do not develop on it.** (Before 2026-10-12 it was the other way round:
   `main` was an empty scaffold and everything lived on that branch. If you see a repo where `main`
   has one commit called "initialize CrateAI application scaffold", you are looking at a stale clone.)
-- **Update 2026-10-15 (read this first):** `main` is at the tappable-waveform version (`31437a4`)
+- **Confirmed on the server 2026-10-16 (read this first):** the checkout is `31437a4` on `main`, so the
+  waveform change was pulled. **Whether it was rebuilt is not confirmed** - `git log` shows the checkout,
+  not the running build. One line settles it: `cd ~/Crate && stat -c '%y' dist/server.cjs && git log -1
+  --format='%ci'` (first date after the second = the running build has it). `crate-test` is still online on
+  port 3001. `.env` holds `CRATE_GROW_MAX_SEEDS` **twice** (`=15`, then `=0`): the last one wins, so `0` is
+  live - but anyone deleting the "duplicate" `=0` line turns nightly growth back on. Delete the `=15` line.
+  `CRATE_GENRE_GUARD=1`; `CRATE_NO_SCENE`, `CRATE_NO_RELATED` and the two 2026-10-16 switches are **not** set.
+- **Update 2026-10-15:** `main` is at the tappable-waveform version (`31437a4`)
   plus docs. The server was confirmed on `f3fcbae` (before the waveform change) on 2026-10-15
   morning; Mahta was then given the deploy command but **did not confirm it ran**. Check with
   `git log --oneline -1` on the server before assuming either way. Undo line:
@@ -287,6 +294,7 @@ All of these run on the server, from `~/Crate`. Read-only unless marked.
 | `npm run scores` | one seed's first 16 matches, before and after the /10 stretch. Not a pool-wide distribution |
 | `npm run explain -- "artist - title"` | one seed, explained: what each measurement contributed to each match |
 | `npm run labellift` | what the scene bonus is doing, seed by seed |
+| `npm run scenecheck` | whether the label and genre lifts pick out a scene (ranked on sound only, with two known-answer controls), then what `CRATE_NO_GENRE_BONUS` and `CRATE_MAX_PER_LABEL` would change on page one, with tracks to listen to. Slow. `-- 40 3` = 40 seeds, cap 3 |
 | `npm run guard` | A/B lists: exactly what the genre guard adds and removes |
 | `npm run blocked` | 30 random tracks the guard is removing, with their tags — for auditing by hand |
 | `npm run origin` | where every big-artist track came from: a tester's search, a related artist, or the seed list |
@@ -314,6 +322,8 @@ without ssh.
 | `CRATE_GENRE_GUARD` | turns the genre guard on. **Set to 1 on the server** (verified 2026-10-11) |
 | `CRATE_NO_SCENE` | turns off the same-label and shared-genre bonuses |
 | `CRATE_NO_RELATED` | turns off the related-artist bonus |
+| `CRATE_NO_GENRE_BONUS` | turns off **only** the shared-genre bonus (0.59 points) and keeps the label one. Added 2026-10-16, off by default, **not set on the server**. See `MATCHING.md` Part 7 |
+| `CRATE_MAX_PER_LABEL` | a whole number: at most that many tracks from one label in a list - the label's version of the 3-per-artist cap. Unset, `0` or not a number = no cap. Added 2026-10-16, **not set on the server** |
 | `CRATE_GROW_MAX_SEEDS` | how many seed artists **each** nightly run grows (two runs a night). Default 5. Was 15 on 2026-10-11. **Now off:** `~/grow.log` on 2026-10-13 says "Stopping at 0 artists". The exact `.env` value was not checked |
 | `CRATE_EXTRAS_PER_ARTIST` | tracks taken per related artist. Default 25 |
 | `CRATE_GROW_PAUSE_MS` | pause between growth calls. Default 3000 |
@@ -327,7 +337,7 @@ code change — edit `.env`, `pm2 restart`, and the behaviour changes. **Trap (c
 `engine/match.ts`):** any value counts as "set", even `0`.
 - To turn the genre guard **off**: **delete** the `CRATE_GENRE_GUARD` line. `CRATE_GENRE_GUARD=0`
   keeps it **on**.
-- `CRATE_NO_SCENE=0` or `CRATE_NO_RELATED=0` turns that bonus **off**, not on. To keep a bonus on,
+- `CRATE_NO_SCENE=0`, `CRATE_NO_RELATED=0` or `CRATE_NO_GENRE_BONUS=0` turns that bonus **off**, not on. To keep a bonus on,
   leave the line out.
 
 ---

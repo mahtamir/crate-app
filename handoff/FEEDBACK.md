@@ -162,3 +162,17 @@ labels like drop/outro. She wants a quiet hint that it is tappable, not a loud o
 
 **On testing before deploy:** she wants to see a change herself before testers do. A second copy on
 the server's port 3001 worked well for that (see STATE.md section 1).
+
+## 2026-10-16 — the matching session
+
+- **Direction:** *"if its gonna make the matching better. same scene. no overcomplicating, scalable code,
+  write everything make sure u fully confident then touch the code."* Small changes, measured first, and
+  written into `handoff/` the same day.
+- **She checks the server before anything else** - and wants to be led: one command at a time, what to
+  look for in the output, where we are in the plan.
+- **She caught a hedge.** After the label-lift run showed 22 of 30 pages changed, the session called it
+  "worse than it is" because most promotions landed at #11-16. She questioned it; the tool only sees
+  tracks crossing the page-one boundary, so that softening had no basis. **Don't soften a finding the
+  measurement doesn't soften.**
+- Two of her three bad seeds (Fred again.. - iluv u, Finit / Andy Bros remix) **are not in the library**
+  under those names - see `AUDIT-RESULTS.md`.

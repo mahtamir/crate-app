@@ -289,3 +289,63 @@ died at them in one day and neither died because anyone spotted it coming.
 change is a read-only script, a read-only query, extra printing, or a switch that defaults to
 current behaviour and was never turned on. Nothing reached `main`. Nothing was deployed. The one live
 change was made by Mahta: `CRATE_GROW_MAX_SEEDS=0`.
+
+---
+
+# 2026-10-16 — the matching session's live measurements
+
+All from the server, run by Mahta. Sample, how chosen, and confidence with each.
+
+## `npm run why -- 30` — the six dimensions, re-measured
+
+30 random seeds with a key, across three tempo bands. **Gaps identical to 10-12:** bpm 0.10, key 0.16,
+energy 0.05, valence 0.06, danceability 0.03 (FLAT), instrumentalness 0.10. Weighted, all six separate
+page one from the tail by **0.0915 raw = 2.69 points** - the same figure to three decimals as the 10-12
+sample. **Confidence: high** - two independent random samples, four days and ~4,200 tracks apart, agree.
+
+**Keyless seeds** (30 of the 92 `reccobeats-audio` tracks - a third of that whole population): **six of
+seven dimensions FLAT**, 92% of the weight separating nothing; real separation **1.06 points**. Best match
+averages **9.6 / 10** against **9.2** for keyed seeds - the less Crate knows, the higher it scores.
+**Size:** 92 tracks, 0.2% of the library. A real defect on a small population, not the main event.
+
+## `npm run shape`
+
+56,609 stored, **51,388 playable**, 2,027 artists. Label **93.2%**, genre **91.0%** (78.0% / 76.1% on
+10-11). 115-135 BPM **48.5%** (24,946 tracks) and rising; **100-115 stuck at 8.5% for 11 days**.
+**Growth nearly stopped:** +9 playable from 10-15 to 10-16, against ~1,061/day over 10-11 -> 10-15; saved
+tracks still exactly 120. Cause not checked (`npm run engagement`, `tail -n 50 ~/grow.log`). One candidate:
+2,044 artists asked against 2,025 with playable tracks, and anything grown in the last 7 days is skipped.
+
+## `npm run labellift -- 30` — the theory "coverage rose, so the lifts fire more" PASSED
+
+Pass mark set before the run: clearly more than the 5 of 12 (42%) seen on 10-12. **Result: 22 of 30
+(73%).** 30 random playable seeds with a label - not chosen where a problem was expected, so a rate.
+**38 promotions: 31 by genre tag (7 on 10-12), 6 by same label (4 on 10-12).**
+
+- **The tool only shows tracks that cross the page-one boundary.** Re-ordering inside page one, and
+  anywhere in the top 100, is invisible to it. The clustering of genre promotions at #11-16 is what it can
+  see, not evidence of mild damage. (Claimed otherwise in conversation first; Mahta pushed back; she was right.)
+- Genre lift: `Unwound - Murder Movies` promoted **Radiohead - My Iron Lung** (XL) and dropped **Mr.
+  Fingers - Empty** (Alleviated). On a Bulgarian pop seed (`Alisia`) it dropped **S Y Z Y G Y X -
+  Misbehavior** on Cold Transmission.
+- Label lift: `Phil Gonzo, Indigovox - Haunting Me` pulled three Moretin tracks from #35/#79/#88 to
+  #3/#10/#11, two by Unholy. **The "less diversity" mechanism, reproduced on a second seed.**
+- **Alias hole:** `Against All Logic` (Nicolas Jaar's alias, label Other People - his own) got a Nicolas
+  Jaar remix lifted #86 -> #11. `artistsOverlap` only compares names.
+- **Bonuses beat the double-time penalty:** `DjRUM - Ode` (67 BPM) got 133 BPM tracks promoted and Andy
+  Stott - Dove stone (66 BPM, Modern Love) pushed off; `Levela - Nightmare` (87) lifted a 174 BPM track #56 -> #13.
+- The random seed sample itself held The Wombats, Unwound, and two Bulgarian chalga records -
+  the 12% commercial problem seen again in an unbiased draw.
+
+## Two of Mahta's three bad seeds are not in the library
+
+A read-only search for `fred`/`iluv`/`finit`/`andy bros`: **no `Fred again.. - iluv u`** - the only "iluv"
+stored is `Effy, Mall Grab - iluv` (138 BPM). **No Finit / Andy Bros remix** - `%finit%` only matched
+`Mfinity` (the query did not look for an *artist* called Andy Bros, so that one gap remains). Every
+analysed search is stored, so what Crate identified when she searched these is **unknown**. Next time:
+search them again and note which track Crate shows as the seed.
+
+## What shipped from this
+
+Two switches in `engine/match.ts`, both **off** - see `MATCHING.md` Part 7 - and `npm run scenecheck`.
+Nothing changed for testers.

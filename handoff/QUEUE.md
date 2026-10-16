@@ -7,7 +7,9 @@ Written 2026-10-11. Split into **agreed and ready** (Mahta has said yes, approac
 
 # PART 0 — open from the 2026-10-15 session (do these first, in order)
 
-1. **Confirm the live app is on the new version.** `main` holds the tappable waveform (`31437a4`)
+1. **[Mostly done 2026-10-16]** The server checkout is `31437a4` - the rebuild is the one thing left to
+   confirm (`STATE.md` section 1 has the one-liner). Original item:
+   **Confirm the live app is on the new version.** `main` holds the tappable waveform (`31437a4`)
    and Mahta was given the deploy command, but she never pasted its output. On the server:
    `cd ~/Crate && git log --oneline -1`. If it is not `31437a4` or later, testers still have the old
    buttons. Undo line if needed: `cd ~/Crate && git checkout f3fcbae && npm run build && pm2 restart crate`.
@@ -24,6 +26,11 @@ Written 2026-10-11. Split into **agreed and ready** (Mahta has said yes, approac
    2026-10-15). Mahta's decision: leave `energytest` behind (recommended - its only purpose died with
    the energy idea), and whether `arrivals` may bring its 13 read-only lines into `engine/db.ts`.
 6. **The matching investigation** - the dedicated session. Brief: `handoff/NEXT-SESSION.md`.
+   **In progress 2026-10-16:** diagnosis confirmed live (`AUDIT-RESULTS.md`, last section); two switches
+   built and off (`MATCHING.md` Part 7). Next, in order: `npm run scenecheck` on the server · listen to its
+   pairs · switches on `crate-test` only · Mahta's 20-seed reference set · then the 10.0 ceiling / tie-break.
+   Still to run from Phase 0: `npm run notmatch`, `npm run engagement`, `tail -n 50 ~/grow.log`.
+   Mahta's working doc: https://claude.ai/code/artifact/b42adf7b-67f1-4bbb-9be6-54774e492e46
 
 ---
 
