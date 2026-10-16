@@ -13,6 +13,17 @@ fast-forward, so every commit hash below is unchanged.
 
 ## 2026-10-16 (matching session, branch `claude/eloquent-cray-qv33za`, not merged)
 
+- **Matching recipes for the test copy** (`CRATE_RECIPE`: `today` / `tidy` / `underground`) - unset on
+  live, so nothing changes for testers. `tidy` settles exact ties smaller-artist-first instead of by
+  database order and drops snippets and mixes; `underground` also leaves out artists over 50k followers.
+  `findMatches` split into `scoreCandidates` + `pickMatches` so one scoring serves every recipe.
+  **Checked:** default identical to the original code row for row; 10 recipe predictions written before
+  the run, all passed; reuse identical to fresh searches over 38,480 rows; `npm run lint` clean.
+  Detail: `MATCHING.md` Part 8.
+- **`npm run recipecheck`** - each recipe scored against testers' saves and flags, with every saved track
+  it would remove named; checked on a library with known saves, flags and an undone flag.
+- `scenecheck` now measures the related-artist lift and ignores `CRATE_RECIPE` in its "today" column.
+
 - **Two switches for the scene lift in `engine/match.ts`, both OFF by default** - nothing changes for
   testers. `CRATE_NO_GENRE_BONUS` drops only the shared-genre lift; `CRATE_MAX_PER_LABEL=<n>` caps tracks
   per label like the existing 3-per-artist cap. Why: live measurements the same day (`AUDIT-RESULTS.md`)

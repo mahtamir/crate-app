@@ -294,6 +294,7 @@ All of these run on the server, from `~/Crate`. Read-only unless marked.
 | `npm run scores` | one seed's first 16 matches, before and after the /10 stretch. Not a pool-wide distribution |
 | `npm run explain -- "artist - title"` | one seed, explained: what each measurement contributed to each match |
 | `npm run labellift` | what the scene bonus is doing, seed by seed |
+| `npm run recipecheck` | each matching recipe scored against testers' own judgements: how many **saved** tracks (each save keeps the search it came from) stay on page one, and how many **flagged** ones go down or out - naming every saved track a recipe would remove. Then what each recipe changes over random searches. `-- "artist - title"` prints page one under each recipe for one search |
 | `npm run scenecheck` | whether the label and genre lifts pick out a scene (ranked on sound only, with two known-answer controls), then what `CRATE_NO_GENRE_BONUS` and `CRATE_MAX_PER_LABEL` would change on page one, with tracks to listen to. Slow. `-- 40 3` = 40 seeds, cap 3 |
 | `npm run guard` | A/B lists: exactly what the genre guard adds and removes |
 | `npm run blocked` | 30 random tracks the guard is removing, with their tags — for auditing by hand |
@@ -323,6 +324,7 @@ without ssh.
 | `CRATE_NO_SCENE` | turns off the same-label and shared-genre bonuses |
 | `CRATE_NO_RELATED` | turns off the related-artist bonus |
 | `CRATE_NO_GENRE_BONUS` | turns off **only** the shared-genre bonus (0.59 points) and keeps the label one. Added 2026-10-16, off by default, **not set on the server**. See `MATCHING.md` Part 7 |
+| `CRATE_RECIPE` | names a matching recipe: `today` (unset = today), `tidy`, `underground`. Meant for **`crate-test` only** - see `MATCHING.md` Part 8. A name that is not a recipe falls back to `today`; the server prints `Matching recipe: <name>` when it starts. Added 2026-10-16, **not set on the live server** |
 | `CRATE_MAX_PER_LABEL` | a whole number: at most that many tracks from one label in a list - the label's version of the 3-per-artist cap. Unset, `0` or not a number = no cap. Added 2026-10-16, **not set on the server** |
 | `CRATE_GROW_MAX_SEEDS` | how many seed artists **each** nightly run grows (two runs a night). Default 5. Was 15 on 2026-10-11. **Now off:** `~/grow.log` on 2026-10-13 says "Stopping at 0 artists". The exact `.env` value was not checked |
 | `CRATE_EXTRAS_PER_ARTIST` | tracks taken per related artist. Default 25 |

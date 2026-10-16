@@ -28,7 +28,8 @@ Written 2026-10-11. Split into **agreed and ready** (Mahta has said yes, approac
 6. **The matching investigation** - the dedicated session. Brief: `handoff/NEXT-SESSION.md`.
    **In progress 2026-10-16:** diagnosis confirmed live (`AUDIT-RESULTS.md`, last section); two switches
    built and off (`MATCHING.md` Part 7) - **then FAILED the listening test, 1 of 4: they stay off.**
-   Next: Mahta's 20-seed reference set (blind), then the 10.0 ceiling / tie-break. Superseded plan: `npm run scenecheck` on the server · listen to its
+   Then **recipes** for the test copy (`MATCHING.md` Part 8): `npm run recipecheck` on the server, then
+   Mahta listens on `crate-test` with `CRATE_RECIPE` set. Reference set (blind) still to build. Superseded plan: `npm run scenecheck` on the server · listen to its
    pairs · switches on `crate-test` only · Mahta's 20-seed reference set · then the 10.0 ceiling / tie-break.
    Still to run from Phase 0: `npm run notmatch`, `npm run engagement`, `tail -n 50 ~/grow.log`.
    Mahta's working doc: https://claude.ai/code/artifact/b42adf7b-67f1-4bbb-9be6-54774e492e46

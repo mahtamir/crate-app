@@ -6,7 +6,7 @@ import axios from "axios";
 import dotenv from "dotenv";
 import { analyzeArtistId, analyzeDeezerId, analyzeQuery, hasUpstreamError } from "./engine/analyze";
 import { backfillPreviews, backfillReleases, growLibraryAround } from "./engine/discover";
-import { describeSource, findMatches, toCamelot, toKeyName, trackConfidence, type MatchPriority } from "./engine/match";
+import { activeRecipeName, describeSource, findMatches, toCamelot, toKeyName, trackConfidence, type MatchPriority } from "./engine/match";
 import * as db from "./engine/db";
 import * as deezer from "./engine/deezer";
 import * as access from "./engine/access";
@@ -714,7 +714,7 @@ async function startServer() {
           ? "No matches yet for this one — try again shortly, or try another track 🤷‍♀️"
           : undefined,
         analysis_attempts: outcome.attempts,
-        filters_applied: { followers: followerFilter, sort: sortBy, priority: matchPriority },
+        filters_applied: { followers: followerFilter, sort: sortBy, priority: matchPriority, recipe: activeRecipeName() },
       });
     } catch (error: any) {
       console.error("Search error:", error);
@@ -809,6 +809,12 @@ async function startServer() {
 
   app.listen(PORT, () => {
     console.log(`Server listening on port ${PORT}`);
+    // Which matching recipe this copy runs (CRATE_RECIPE). The live app says "today"; a name that is not
+    // a recipe falls back to "today" and says so, rather than quietly running something else.
+    const asked = process.env.CRATE_RECIPE;
+    console.log(asked && activeRecipeName() !== asked
+      ? `Matching recipe: today (CRATE_RECIPE="${asked}" is not a recipe)`
+      : `Matching recipe: ${activeRecipeName()}`);
   });
 }
 

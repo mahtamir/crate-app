@@ -379,6 +379,46 @@ export function blockedByGenre(t: AnalyzedTrack): boolean {
 }
 
 /**
+ * A recipe is a named set of choices on top of the scoring, picked with CRATE_RECIPE on the server so a
+ * copy of the app can run one while the live app runs "today". None of them claims to hear the music
+ * better - the 2026-10-16 listening test showed that taking a signal out does not do that. They remove
+ * what measurably does not belong, and settle what the scoring cannot settle by Crate's own principles.
+ */
+export interface MatchRecipe {
+  /** Leave out artists with more followers than this. An unknown count is kept: no evidence either way. */
+  maxFans?: number;
+  /** Two matches tied on the shown score and the tempo distance are, to the engine, the same match. Today
+   *  the tie is settled by the order rows sit in the database - noise. This settles it smaller artist first. */
+  smallerArtistFirst?: boolean;
+  /** Leave out tracks shorter or longer than this, in seconds, when the length is known: 30-second snippets
+   *  and hour-long DJ mixes are not tracks a DJ can play next. */
+  minSeconds?: number;
+  maxSeconds?: number;
+}
+
+export const RECIPES: Record<string, MatchRecipe> = {
+  today: {},
+  tidy: { smallerArtistFirst: true, minSeconds: 90, maxSeconds: 900 },
+  underground: { smallerArtistFirst: true, minSeconds: 90, maxSeconds: 900, maxFans: 50_000 },
+};
+
+/** The recipe CRATE_RECIPE names, or "today" when it is unset or names nothing. */
+export function activeRecipeName(): string {
+  const name = process.env.CRATE_RECIPE ?? "";
+  return Object.hasOwn(RECIPES, name) ? name : "today";
+}
+
+function keptByRecipe(t: AnalyzedTrack, r: MatchRecipe): boolean {
+  if (r.maxFans !== undefined && t.artistFans !== null && t.artistFans > r.maxFans) return false;
+  if (r.minSeconds !== undefined && t.durationSec !== null && t.durationSec < r.minSeconds) return false;
+  if (r.maxSeconds !== undefined && t.durationSec !== null && t.durationSec > r.maxSeconds) return false;
+  return true;
+}
+
+/** Follower count for settling a tie: an unknown count goes after every known one. */
+const fansForTie = (m: ScoredMatch) => m.track.artistFans ?? Number.MAX_SAFE_INTEGER;
+
+/**
  * CRATE_MAX_PER_LABEL: at most this many tracks from one label in a list, the label's version of the
  * per-artist cap. Unset - or anything but a whole number of 1 or more - means no cap, today's behaviour.
  *
@@ -409,6 +449,20 @@ export function findMatches(
   priority: MatchPriority = "balanced",
   limit = 16,
   alreadyDug: number[] = [],
+  recipe: MatchRecipe = RECIPES[activeRecipeName()],
+): ScoredMatch[] {
+  return pickMatches(scoreCandidates(seed, priority, alreadyDug), sort, limit, recipe);
+}
+
+/**
+ * The slow half of a search: every candidate for this seed that passes the tempo gate, the filters and the
+ * guard, scored - in the order the database returned them, so `pickMatches` sorts them exactly as a whole
+ * search would. Split out so a diagnostic can score a seed once and try several recipes on the result.
+ */
+export function scoreCandidates(
+  seed: AnalyzedTrack,
+  priority: MatchPriority = "balanced",
+  alreadyDug: number[] = [],
 ): ScoredMatch[] {
   const seedArtist = normalize(seed.artist);
   const seedTitle = normalizeTitle(seed.title);
@@ -421,7 +475,7 @@ export function findMatches(
     ? db.relatedArtistIds(seed.deezerArtistId)
     : undefined;
 
-  const scored = db.findByBpmWindow(seed.bpm, tempoWindow(seed.bpm))
+  return db.findByBpmWindow(seed.bpm, tempoWindow(seed.bpm))
     // sameRecording, not an exact title: a live take or a remaster of the searched track is the
     // searched track. "Everything I Know About Love - Live" slipped through as a separate song and
     // then took the number two slot against the studio version it came from. A REMIX still counts as
@@ -434,15 +488,28 @@ export function findMatches(
     // Pop, rock, metal and world records sitting at the same tempo. Off unless CRATE_GENRE_GUARD=1.
     .filter((t) => !blockedByGenre(t))
     .map((t) => scoreCandidate(seed, t, priority, relatedIds))
-    .filter((m): m is ScoredMatch => m !== null)
-    .sort((a, b) => b.score - a.score || a.bpmDelta - b.bpmDelta);
+    .filter((m): m is ScoredMatch => m !== null);
+}
+
+/** The fast half: the recipe's choices, the order, the per-artist and per-label caps, the cut. */
+export function pickMatches(
+  scored: ScoredMatch[],
+  sort: string,
+  limit = 16,
+  recipe: MatchRecipe = RECIPES[activeRecipeName()],
+): ScoredMatch[] {
+  // filter() hands back a new array, so sorting it leaves the caller's list - and its order - untouched.
+  const ranked = scored
+    .filter((m) => keptByRecipe(m.track, recipe))
+    .sort((a, b) => b.score - a.score || a.bpmDelta - b.bpmDelta
+      || (recipe.smallerArtistFirst ? fansForTie(a) - fansForTie(b) : 0));
 
   // Keep the list varied: at most a few tracks per artist, and per label when CRATE_MAX_PER_LABEL is set.
   const maxPerLabel = labelCap();
   const perArtist = new Map<string, number>();
   const perLabel = new Map<string, number>();
   const picked: ScoredMatch[] = [];
-  for (const m of scored) {
+  for (const m of ranked) {
     const a = normalize(m.track.artist);
     const n = perArtist.get(a) ?? 0;
     if (n >= MAX_PER_ARTIST) continue;

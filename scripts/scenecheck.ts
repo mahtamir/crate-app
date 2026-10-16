@@ -49,7 +49,7 @@ const nums = process.argv.slice(2).filter((a) => a !== "--").map(Number);
 const SAMPLES = nums[0] >= 3 ? Math.floor(nums[0]) : 20;
 const CAP = nums[1] >= 1 ? Math.floor(nums[1]) : 2;
 
-const SWITCHES = ["CRATE_NO_SCENE", "CRATE_NO_RELATED", "CRATE_NO_GENRE_BONUS", "CRATE_MAX_PER_LABEL"];
+const SWITCHES = ["CRATE_NO_SCENE", "CRATE_NO_RELATED", "CRATE_NO_GENRE_BONUS", "CRATE_MAX_PER_LABEL", "CRATE_RECIPE"];
 const configured: Record<string, string | undefined> = Object.fromEntries(SWITCHES.map((k) => [k, process.env[k]]));
 const setEnv = (values: Record<string, string | undefined>) => {
   for (const k of SWITCHES) {
@@ -69,11 +69,11 @@ function rank(seed: AnalyzedTrack, depth: number, values: Record<string, string 
   }
 }
 
-const TODAY = { CRATE_NO_GENRE_BONUS: undefined, CRATE_MAX_PER_LABEL: undefined };
+const TODAY = { CRATE_NO_GENRE_BONUS: undefined, CRATE_MAX_PER_LABEL: undefined, CRATE_RECIPE: undefined };
 const SOUND_ONLY = { ...TODAY, CRATE_NO_SCENE: "1", CRATE_NO_RELATED: "1" };
 const NO_GENRE = { ...TODAY, CRATE_NO_GENRE_BONUS: "1" };
 const CAPPED = { ...TODAY, CRATE_MAX_PER_LABEL: String(CAP) };
-const BOTH = { CRATE_NO_GENRE_BONUS: "1", CRATE_MAX_PER_LABEL: String(CAP) };
+const BOTH = { ...TODAY, CRATE_NO_GENRE_BONUS: "1", CRATE_MAX_PER_LABEL: String(CAP) };
 
 // Random seeds across the tempo range, as `why` and `labellift` take them. Only seeds with a label: a
 // seed without one can never hand out the label lift, so it says nothing about it.
@@ -90,6 +90,12 @@ if (seeds.length === 0) {
 
 type Signal = { name: string; applies: (s: AnalyzedTrack) => boolean; hit: (s: AnalyzedTrack, t: AnalyzedTrack) => boolean };
 const genresOf = (t: AnalyzedTrack) => new Set(t.genres.map(normalize).filter(Boolean));
+const relatedCache = new Map<number, Set<number>>();
+const relatedOf = (s: AnalyzedTrack) => {
+  if (s.deezerArtistId === null) return new Set<number>();
+  if (!relatedCache.has(s.deezerArtistId)) relatedCache.set(s.deezerArtistId, db.relatedArtistIds(s.deezerArtistId));
+  return relatedCache.get(s.deezerArtistId)!;
+};
 const signals: Signal[] = [
   { name: "control: same key", applies: (s) => toCamelot(s.pitch, s.mode) !== null,
     hit: (s, t) => toCamelot(s.pitch, s.mode) === toCamelot(t.pitch, t.mode) },
@@ -98,6 +104,8 @@ const signals: Signal[] = [
     hit: (s, t) => !!t.label && normalize(s.label!) === normalize(t.label) },
   { name: "shared genre (0.59 pts)", applies: (s) => genresOf(s).size > 0,
     hit: (s, t) => { const g = genresOf(s); return t.genres.some((x) => g.has(normalize(x))); } },
+  { name: "related artist (1.18 pts)", applies: (s) => relatedOf(s).size > 0,
+    hit: (s, t) => t.deezerArtistId !== null && relatedOf(s).has(t.deezerArtistId) },
 ];
 const tally = signals.map(() => ({ topHit: 0, topN: 0, tailHit: 0, tailN: 0, seeds: 0 }));
 

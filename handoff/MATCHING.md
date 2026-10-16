@@ -399,3 +399,37 @@ A throwaway SQLite library with known answers, run against the old code and the 
 - **`npm run calibrate`'s ceiling is an artifact:** `rawScore` is capped at 10 before calibrate divides
   by reach, so whenever the top clips it suggests a ceiling of ~1.00 by construction. Do not set the score
   range from it until that is fixed.
+
+---
+
+# PART 8 — 2026-10-16: matching recipes, for the test copy only
+
+**Nothing changed for testers.** `CRATE_RECIPE` is not set on the live server, and unset means exactly the
+engine above - checked against the original code, row for row, on a synthetic library.
+
+## Why recipes, after the switches failed
+
+The 10-16 listening test showed that taking a signal **out** does not make Crate hear better: what fills
+the gap is chosen by the same six numbers. So these do not try to hear better. They remove what measurably
+does not belong, and settle what the scoring **cannot** settle by Crate's own principles.
+
+| recipe | what it does | evidence | risk |
+| --- | --- | --- | --- |
+| `today` | nothing | the control | none |
+| `tidy` | (1) ties on shown score **and** tempo distance go **smaller artist first** instead of database row order; (2) drops tracks under 90 s and over 15 min, when the length is known | ties at the top are common (five 10.0s on Ignez; on a test library ties came out in insertion order); 628 snippets + 97 mixes (10-12) | very low: reorders exact ties, removes junk |
+| `underground` | `tidy` + leaves out artists over **50k followers** (unknown kept) | 12% of the pool; the genre lift put Radiohead on page one; Mahta's first principle | medium: also removes famous records that are genuinely club music |
+
+A smaller artist **never jumps a better match** - the follower count only settles exact ties. An unknown
+follower count or length is always kept. Recipes live in `RECIPES` in `engine/match.ts`; adding one is a line.
+
+## How they are judged
+
+1. `npm run recipecheck` - the ground truth: each **saved** track keeps the search it was saved from
+   (`saved_tracks.data.savedFromQuery`), each **flag** keeps the search and the track. A recipe should keep
+   saves up and move flags down or out. It names every saved track a recipe would remove.
+2. Mahta on `crate-test` with `CRATE_RECIPE=<name>`, the live app open beside it, same searches.
+3. Pass mark set **before** listening. Only then, and only with her yes, anywhere near live.
+
+`findMatches` is now two halves - `scoreCandidates` (slow: gate, filters, guard, score) and `pickMatches`
+(fast: recipe, order, caps) - so a diagnostic scores a seed once and tries every recipe. Verified identical
+to fresh searches over 38,480 rows. `npm run scenecheck` also measures the related-artist lift now.

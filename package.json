@@ -28,6 +28,7 @@
     "labels": "tsx scripts/labels.ts",
     "labellift": "tsx scripts/labellift.ts",
     "scenecheck": "tsx scripts/scenecheck.ts",
+    "recipecheck": "tsx scripts/recipecheck.ts",
     "add": "tsx scripts/add.ts",
     "guard": "tsx scripts/guard.ts",
     "tags": "tsx scripts/tags.ts",
