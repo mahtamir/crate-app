@@ -444,3 +444,21 @@ Ignez - I met you 2 · Anetha - Watch us glow 1 · Bou - Creeper 0 · Skee Mask 
 Solee - Years Gone By 2 · Against All Logic - Now U Got Me Hooked 1 · Phil Gonzo, Indigovox - Haunting Me 0.
 A removed famous track leaves a gap; everything shifts up and the newcomer enters at the bottom (#14-16),
 so the tabs can look identical at a glance - Mahta first read 100Hz and GRoost as identical.
+
+### Listening test: `underground` FAILED, 2026-10-16
+
+Mahta listened to the tracks `underground` removes on the 7 songs where it changes page one. Pass mark
+(fixed before listening): test better on at least 4 of 7, worse on at most 1. **Her verdict: the removed
+track was the better match on GRoost (Emmanuel Top - Hyper-tension), Ignez - I met you (Jon Hopkins -
+Contact Note), Solee (Maceo Plex - Get Enough), and "almost all of them".** At least 3 worse -> fails.
+
+- **Removing famous tracks removed good matches** (Jon Hopkins 99k, Maceo Plex 93k). Testers saved none
+  of the famous tracks (0 of 103) - both can be true. A possible reading, **not checked**: a famous track
+  can be a good *match* without being a good *find* - you already know it - so fame may belong in how a
+  track is shown, not whether. Mahta's product call.
+- **The snippet filter cost a good match too:** Emmanuel Top - Hyper-tension is stored at 34 s and she
+  rated it the better match. Either the stored length is wrong or a short track can still match. `tidy` is
+  out as well.
+- **Third subtraction test today, third fail** (genre lift off, label cap, underground). Today's page beat
+  every "cleaned" version by ear. The gap is not junk on the page; it is that nothing in Crate hears the
+  scene. **The sound fingerprint is now the main track.**
