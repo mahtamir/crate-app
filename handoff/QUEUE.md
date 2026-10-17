@@ -29,7 +29,9 @@ Written 2026-10-11. Split into **agreed and ready** (Mahta has said yes, approac
    **In progress 2026-10-16:** diagnosis confirmed live (`AUDIT-RESULTS.md`, last section); two switches
    built and off (`MATCHING.md` Part 7) - **then FAILED the listening test, 1 of 4: they stay off.**
    Then **recipes** for the test copy (`MATCHING.md` Part 8): `npm run recipecheck` on the server, then
-   Mahta listens on `crate-test` with `CRATE_RECIPE` set - **verdict pending (notes read both ways, re-asked).**
+   Mahta listens on `crate-test` with `CRATE_RECIPE` set - **underground shelved: its changes land at #14-16.**
+   **Then the score fix `CRATE_SCORE_TOP` (MATCHING Part 9): built, tested, off - next step is
+   `npm run calibrate` on the server. The current, ordered plan is `NEXT-SESSION.md` section 5.**
    Then: the sound-fingerprint research (cost, speed, rights - before any code), and the reference set. Superseded plan: `npm run scenecheck` on the server · listen to its
    pairs · switches on `crate-test` only · Mahta's 20-seed reference set · then the 10.0 ceiling / tie-break.
    Still to run from Phase 0: `npm run notmatch`, `npm run engagement`, `tail -n 50 ~/grow.log`.

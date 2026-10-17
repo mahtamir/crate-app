@@ -7,8 +7,9 @@ people, so every file says where its facts came from and marks what is uncertain
 
 ## Read in this order
 
-**Starting a matching session? Read [NEXT-SESSION.md](NEXT-SESSION.md) first** (2026-10-15) - the
-brief, what to read, what to measure, what Mahta wants back.
+**Starting a new session? Read [NEXT-SESSION.md](NEXT-SESSION.md) first** (2026-10-17) - where the
+matching work stands, what is built and what failed, and the next steps in order. **The 2026-10-16 work
+is on branch `claude/eloquent-cray-qv33za`, not on `main`** - section 0 of that file says how to start.
 
 0. **[AUDIT.md](AUDIT.md)** — **start here if Mahta has asked for an audit.** What to attack, in
    what order, what evidence already exists, what not to relitigate, and the rules: measure before
@@ -75,8 +76,8 @@ Live at **http://crate-ai.duckdns.org**. Growth runs on cron at **2:17am and 4:1
 
 ## The three-line summary of where things stand
 
-- The pool is **51,979 tracks, 47,136 playable, 1,909 artists** and growing ~1,600/day. The preview
-  backlog is zero. Matching works and Mahta says it's fine.
+- The pool was **51,979 tracks, 47,136 playable, 1,909 artists** (2026-10-12 - re-check live before
+  repeating). **Matching is NOT fine any more:** since 2026-10-15 it fails by ear - see NEXT-SESSION.md.
 - The real open problem: **12% of the playable pool is by artists over 50k followers**, mostly
   arriving unasked through Deezer's related-artist graph. The genre guard can't touch it because
   those records are genuinely club music, just famous.
