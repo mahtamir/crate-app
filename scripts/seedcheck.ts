@@ -1,0 +1,116 @@
+// Can each tester's own past searches fill a taste quiz?
+//
+//   npm run seedcheck                      every person's searches
+//   npm run seedcheck -- dakot himan       only people whose name contains one of these words
+//
+// A quiz seed has to do three things: still resolve to a stored track (db.findByQuery, the
+// database-only lookup - no Deezer call), have a preview clip so the ear gets a reference, and have
+// a deep enough match list to offer a contrast pair - one track from rank 1-5 and one from rank
+// 40-80. A seed with a thin tail can only offer two near-identical tracks, and the answer would
+// separate nothing.
+//
+// Ranks are what the app would show today on the default "balanced" preset, sorted by match. Which
+// preset each tester used at the time is not logged, so it cannot be reproduced.
+//
+// No network, no writes. Two guards, because importing engine/db.ts creates a database wherever
+// CRATE_DB_PATH points (see handoff SESSION-2026-10-19 §9.4): it refuses to start if the file is
+// missing, and it runs a known-good and a known-bad search first and stops if either comes out wrong.
+import "dotenv/config";
+import fs from "fs";
+import path from "path";
+import { DatabaseSync } from "node:sqlite";
+
+const DB_PATH = process.env.CRATE_DB_PATH || path.resolve(process.cwd(), "data", "crate.sqlite");
+const DEPTH = 400;          // what the app ranks before cutting, server.ts RANKED_CEILING
+const FULL_DEEP = 80;       // rank 40-80 fully available
+const MIN_DEEP = 40;        // at least one track past rank 40
+const MIN_PLAYABLE = 10_000;
+// Known answers. Both seeds are confirmed in the live library (SESSION-2026-10-19 §0 and §5.5).
+const CONTROL_GOOD = "Ignez - Euphoria";
+const CONTROL_BAD = "Zqxv Nowhere - Qqqzz Nothing";
+
+async function main() {
+  if (!fs.existsSync(DB_PATH)) {
+    console.error(`No database at ${DB_PATH}. Nothing was created. Set CRATE_DB_PATH to the live file.`);
+    process.exit(1);
+  }
+  // Separate handle for the searches log: it is a plain SELECT, and keeps this file from depending
+  // on engine/access.ts, which has write paths of its own.
+  const raw = new DatabaseSync(DB_PATH);
+  const playable = (raw.prepare("SELECT COUNT(*) AS n FROM tracks WHERE preview_url IS NOT NULL").get() as { n: number }).n;
+  if (playable < MIN_PLAYABLE) {
+    console.error(`Only ${playable} playable tracks at ${DB_PATH} - that is not the live library. Stopping.`);
+    process.exit(1);
+  }
+
+  const db = await import("../engine/db");
+  const { findMatches } = await import("../engine/match");
+
+  const check = (query: string) => {
+    const seed = db.findByQuery(query);
+    if (!seed) return { seed: null, available: 0 };
+    return { seed, available: findMatches(seed, "match", "balanced", DEPTH).length };
+  };
+
+  console.log(`\ndatabase: ${DB_PATH}`);
+  console.log(`playable tracks: ${playable}   genre guard: ${process.env.CRATE_GENRE_GUARD ? "on" : "OFF"}`);
+
+  const good = check(CONTROL_GOOD);
+  const bad = check(CONTROL_BAD);
+  const controlsOk = !!good.seed && good.available >= FULL_DEEP && !bad.seed;
+  console.log(`control "${CONTROL_GOOD}": ${good.seed ? `resolves, ${good.available} matches` : "DOES NOT RESOLVE"}  (expected: resolves, ${FULL_DEEP}+)`);
+  console.log(`control "${CONTROL_BAD}": ${bad.seed ? "RESOLVES" : "does not resolve"}  (expected: does not resolve)`);
+  if (!controlsOk) {
+    console.error("\nCONTROL FAILED - this output cannot be trusted. Stopping.");
+    process.exit(1);
+  }
+
+  const people = raw.prepare(`
+    SELECT ue.device_id AS device, COALESCE(dv.name, '(no name)') AS name, COUNT(*) AS n
+    FROM usage_events ue LEFT JOIN devices dv ON dv.device_id = ue.device_id
+    WHERE ue.event_type = 'search' AND ue.detail IS NOT NULL AND length(trim(ue.detail)) > 0
+    GROUP BY ue.device_id ORDER BY name COLLATE NOCASE
+  `).all() as { device: string; name: string; n: number }[];
+
+  console.log(`\nEveryone who has searched (name exactly as stored · device id start · searches):`);
+  for (const p of people) console.log(`   ${p.name.padEnd(20)} ${p.device.slice(0, 8)}  ${p.n}`);
+
+  const wanted = process.argv.slice(2).map((w) => w.toLowerCase());
+  const chosen = wanted.length ? people.filter((p) => wanted.some((w) => p.name.toLowerCase().includes(w))) : people;
+  if (wanted.length) {
+    for (const w of wanted) {
+      if (!chosen.some((p) => p.name.toLowerCase().includes(w))) console.log(`\n   nobody's name contains "${w}"`);
+    }
+  }
+
+  const searchesOf = raw.prepare(`
+    SELECT trim(detail) AS q, COUNT(*) AS n, MAX(created_at) AS last
+    FROM usage_events WHERE event_type = 'search' AND device_id = ? AND detail IS NOT NULL AND length(trim(detail)) > 0
+    GROUP BY lower(trim(detail)) ORDER BY last DESC
+  `);
+
+  for (const p of chosen) {
+    const rows = searchesOf.all(p.device) as { q: string; n: number; last: string }[];
+    console.log(`\n${"=".repeat(100)}\n${p.name}  (device ${p.device.slice(0, 8)}, ${rows.length} different searches)\n`);
+    const usedSeeds = new Set<number>();
+    let keep = 0, partial = 0;
+    for (const r of rows) {
+      const { seed, available } = check(r.q);
+      let verdict: string;
+      if (!seed) verdict = "DROP  does not resolve to a stored track";
+      else if (!seed.previewUrl) verdict = "DROP  seed has no preview clip to play";
+      else if (usedSeeds.has(seed.id)) verdict = "DROP  same seed as an earlier search";
+      else if (available < MIN_DEEP) verdict = `DROP  only ${available} matches, no rank 40+`;
+      else if (available < FULL_DEEP) { verdict = `PARTIAL  deep pick limited to rank 40-${available}`; partial++; }
+      else { verdict = "KEEP"; keep++; }
+      if (seed && seed.previewUrl) usedSeeds.add(seed.id);
+      console.log(`  ${r.q.slice(0, 48).padEnd(48)} ${r.n > 1 ? `${r.n}x` : "  "}`);
+      console.log(`      -> ${seed ? `${seed.artist} - ${seed.title}  (${Math.round(seed.bpm)} BPM, id ${seed.id})` : "-"}`);
+      console.log(`      matches available: ${String(available).padStart(3)}   ${verdict}`);
+    }
+    console.log(`\n  ${p.name}: ${keep} usable seeds${partial ? `, plus ${partial} partial` : ""}`);
+  }
+  console.log("");
+}
+
+main();

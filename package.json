@@ -31,7 +31,8 @@
     "guard": "tsx scripts/guard.ts",
     "tags": "tsx scripts/tags.ts",
     "blocked": "tsx scripts/blocked.ts",
-    "origin": "tsx scripts/origin.ts"
+    "origin": "tsx scripts/origin.ts",
+    "seedcheck": "tsx scripts/seedcheck.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
