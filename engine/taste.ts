@@ -1,0 +1,325 @@
+// The taste test: a hidden blind quiz that records which match a person's EAR picks, so a later
+// read-only tool can ask which stored field actually predicts it.
+//
+// Why it exists: on 30 random seeds only `key` separates a good match from the tail, and every
+// piece of metadata layered on top (genre, label, related artists, fan count) has now failed to
+// predict Mahta's ear. Nothing can be fixed until there is enough of her judgement to test against.
+// See handoff/SESSION-2026-10-19.md §10.
+//
+// Three rules decide whether the data is worth anything, and all three live in this file:
+//  1. The three candidates come from DIFFERENT depths (rank 1-5, 16-30, 40-80). Two off the top of
+//     the same page are near-identical on every number Crate has, so the answer separates nothing.
+//  2. Nothing identifying is sent to the page until the answer is stored - see buildQuiz, which
+//     returns a preview clip and an id and no artist, title, label, rank or score. revealOf is a
+//     separate call the page can only reach after answering.
+//  3. One row per answer, holding only what cannot be looked up later. Loudness, energy, key and so
+//     on are deliberately NOT copied in: they would go stale as the pool grows.
+//
+// Nothing here logs a search or grows the library. That is the point of it being separate from
+// /api/search: a quiz seed must not land in usage_events, because usage_events is where the seed
+// list itself comes from.
+import { DatabaseSync } from "node:sqlite";
+import fs from "fs";
+import path from "path";
+import * as db from "./db";
+import { findMatches, type MatchPriority } from "./match";
+import type { AnalyzedTrack } from "./types";
+
+const DB_PATH = process.env.CRATE_DB_PATH || path.resolve(process.cwd(), "data", "crate.sqlite");
+fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
+const store = new DatabaseSync(DB_PATH);
+
+store.exec(`
+  CREATE TABLE IF NOT EXISTS taste_verdicts (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    device_id       TEXT NOT NULL,
+    seed_track_id   INTEGER NOT NULL,
+    seed_played_ms  INTEGER NOT NULL,
+    -- Every candidate offered, as JSON: trackId, the band it came from, its rank and score at this
+    -- moment, and how long it was actually played. The rank and score have to be frozen here: the
+    -- pool grows daily, so re-deriving them later would answer a different question.
+    candidates      TEXT NOT NULL,
+    picked_track_id INTEGER,
+    -- Separate from a null picked_track_id so "they said none of them" is never confused with a row
+    -- that failed to record a pick. "None" is the most important answer on the page.
+    picked_none     INTEGER NOT NULL,
+    priority        TEXT NOT NULL,
+    filters         TEXT NOT NULL,
+    created_at      TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS taste_verdicts_device ON taste_verdicts (device_id);
+`);
+
+/** How deep to rank. The deep band tops out at 80, so there is no reason to score further. */
+const RANK_DEPTH = 80;
+/** Below this many matches a seed cannot offer a contrast pair and is not worth asking about. */
+const MIN_RANKED = 40;
+
+/**
+ * The three depths a candidate is drawn from. Never two from one band: the whole question is
+ * whether Crate's own ranking predicts the ear, and two tracks off the top of page one would be
+ * near-identical on every number it has.
+ */
+const BANDS = [
+  { band: "top", from: 1, to: 5 },
+  { band: "mid", from: 16, to: 30 },
+  { band: "deep", from: 40, to: RANK_DEPTH },
+] as const;
+
+/** The quiz always runs on the app's default settings, and stores that it did. */
+export const QUIZ_PRIORITY: MatchPriority = "balanced";
+export const QUIZ_FILTERS = { followers: "any", sort: "match" };
+
+/**
+ * The seeds behind `/tastetest?picked=1` - chosen by Mahta on 2026-10-19 and written as she typed
+ * them, give or take the word order. Everyone else is asked about their own past searches; this
+ * list exists only because her own history is 825 searches deep and would bury a deliberate choice.
+ * `npm run seedcheck -- --picked` says whether each one still resolves on the live pool.
+ */
+export const PICKED_SEEDS = [
+  "Carl Finlow - Anomaly",
+  "SDH - No Miracles",
+  "James Shinra - Spinet",
+  "100hz - The Field",
+  "Bloodtone - Axiom",
+];
+
+export interface SeedOption {
+  seedTrackId: number;
+  /** What they typed, so the list reads in their own words. */
+  query: string;
+  artist: string;
+  title: string;
+  bpm: number;
+}
+
+export interface QuizCandidate {
+  /** Deliberately the only thing identifying it before an answer: an id and something to play. */
+  candidateId: number;
+  previewUrl: string;
+}
+
+export interface Quiz {
+  seedTrackId: number;
+  seedArtist: string;
+  seedTitle: string;
+  seedBpm: number;
+  seedPreviewUrl: string;
+  candidates: QuizCandidate[];
+}
+
+/** Held per band so a verdict row can say which depth the picked track came from. */
+interface ChosenCandidate {
+  trackId: number;
+  band: string;
+  rank: number;
+  score: number;
+}
+
+const quizzes = new Map<string, ChosenCandidate[]>();
+const quizKey = (deviceId: string, seedTrackId: number) => `${deviceId}:${seedTrackId}`;
+
+function shuffle<T>(xs: T[]): T[] {
+  const out = [...xs];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+/**
+ * The seeds this person can be asked about: their own past searches, in their own words.
+ *
+ * Only searches that still resolve to a stored track with a clip to play. A bare artist name
+ * ("hardfloor") never resolves - in the app that opens the pick-list, so the stored text names no
+ * single recording - and is simply absent from the list. Each track appears once however many ways
+ * it was searched for.
+ *
+ * Match depth is NOT checked here. It costs a full ranking per seed, and on the live pool every
+ * seed that resolves has far more than enough (measured 2026-10-19: all of them hit the 400 ceiling).
+ * buildQuiz checks it for the one seed actually tapped, and refuses there if it is ever untrue.
+ */
+export function seedsForDevice(deviceId: string, limit = 60): SeedOption[] {
+  const rows = store.prepare(`
+    SELECT trim(detail) AS q, MAX(created_at) AS last
+    FROM usage_events
+    WHERE event_type = 'search' AND device_id = ? AND detail IS NOT NULL AND length(trim(detail)) > 0
+    GROUP BY lower(trim(detail)) ORDER BY last DESC
+  `).all(deviceId) as { q: string; last: string }[];
+
+  return resolveQueries(rows.map((r) => r.q), limit);
+}
+
+/** The same list built from a given set of queries - how a hand-picked seed set is resolved. */
+export function resolveQueries(queries: string[], limit = 60): SeedOption[] {
+  const seen = new Set<number>();
+  const out: SeedOption[] = [];
+  for (const q of queries) {
+    if (out.length >= limit) break;
+    const seed = db.findByQuery(q);
+    if (!seed || !seed.previewUrl || seen.has(seed.id)) continue;
+    seen.add(seed.id);
+    out.push({ seedTrackId: seed.id, query: q, artist: seed.artist, title: seed.title, bpm: Math.round(seed.bpm) });
+  }
+  return out;
+}
+
+/**
+ * One blind round: the seed to listen to, and three candidates with nothing but an id and a clip.
+ * What each candidate actually is - its rank, its score, who made it - is held on the server until
+ * the answer is in. Null when the seed is gone or its tail is too thin to offer a contrast.
+ */
+export function buildQuiz(deviceId: string, seedTrackId: number): Quiz | null {
+  const seed = db.findByDbId(seedTrackId);
+  if (!seed || !seed.previewUrl) return null;
+
+  const ranked = findMatches(seed, "match", QUIZ_PRIORITY, RANK_DEPTH);
+  if (ranked.length < MIN_RANKED) return null;
+
+  const chosen: ChosenCandidate[] = [];
+  for (const { band, from, to } of BANDS) {
+    // Ranks are 1-based, as a person reads them off a page, so rank N is index N-1.
+    const last = Math.min(to, ranked.length);
+    if (last < from) continue;
+    const rank = from + Math.floor(Math.random() * (last - from + 1));
+    const m = ranked[rank - 1];
+    chosen.push({ trackId: m.track.id, band, rank, score: m.score });
+  }
+  if (chosen.length < 2) return null;
+
+  quizzes.set(quizKey(deviceId, seedTrackId), chosen);
+
+  return {
+    seedTrackId: seed.id,
+    seedArtist: seed.artist,
+    seedTitle: seed.title,
+    seedBpm: Math.round(seed.bpm),
+    seedPreviewUrl: seed.previewUrl,
+    candidates: shuffle(
+      chosen.map((c) => {
+        const t = db.findByDbId(c.trackId) as AnalyzedTrack;
+        return { candidateId: c.trackId, previewUrl: t.previewUrl ?? "" };
+      }),
+    ).filter((c) => c.previewUrl),
+  };
+}
+
+export interface RevealRow {
+  candidateId: number;
+  artist: string;
+  title: string;
+  label: string | null;
+  bpm: number;
+  band: string;
+  rank: number;
+  score: number;
+  picked: boolean;
+}
+
+export type SaveResult = { status: "ok"; reveal: RevealRow[] } | { status: "no_quiz" };
+
+/**
+ * Stores one answer and only then says what the three tracks were.
+ *
+ * `playedMs` is keyed by candidate id and is how long each clip was actually played - a two-second
+ * answer is not an answer, and without this there is no way to throw out the noise later. It is
+ * recorded, never enforced: deciding what counts as listened is a judgement for the analysis, made
+ * once, on all the data, rather than silently here on each row.
+ */
+export function saveVerdict(
+  deviceId: string,
+  seedTrackId: number,
+  pickedTrackId: number | null,
+  seedPlayedMs: number,
+  playedMs: Record<string, number>,
+): SaveResult {
+  const chosen = quizzes.get(quizKey(deviceId, seedTrackId));
+  if (!chosen) return { status: "no_quiz" };
+  // A pick has to be one of the three actually offered, or the row would claim something that was
+  // never on screen.
+  const picked = pickedTrackId !== null && chosen.some((c) => c.trackId === pickedTrackId) ? pickedTrackId : null;
+
+  const candidates = chosen.map((c) => ({
+    trackId: c.trackId,
+    band: c.band,
+    rank: c.rank,
+    score: c.score,
+    playedMs: Math.max(0, Math.round(Number(playedMs?.[String(c.trackId)]) || 0)),
+  }));
+
+  store.prepare(`
+    INSERT INTO taste_verdicts
+      (device_id, seed_track_id, seed_played_ms, candidates, picked_track_id, picked_none, priority, filters, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    deviceId,
+    seedTrackId,
+    Math.max(0, Math.round(seedPlayedMs) || 0),
+    JSON.stringify(candidates),
+    picked,
+    picked === null ? 1 : 0,
+    QUIZ_PRIORITY,
+    JSON.stringify(QUIZ_FILTERS),
+    new Date().toISOString(),
+  );
+
+  quizzes.delete(quizKey(deviceId, seedTrackId));
+
+  return {
+    status: "ok",
+    reveal: chosen.map((c) => {
+      const t = db.findByDbId(c.trackId);
+      return {
+        candidateId: c.trackId,
+        artist: t?.artist ?? "unknown",
+        title: t?.title ?? "unknown",
+        label: t?.label ?? null,
+        bpm: t ? Math.round(t.bpm) : 0,
+        band: c.band,
+        rank: c.rank,
+        score: c.score,
+        picked: c.trackId === picked,
+      };
+    }),
+  };
+}
+
+/** How many answers this person has given - shown on the page so they know where they are. */
+export function verdictCount(deviceId: string): number {
+  return (store.prepare("SELECT COUNT(*) AS n FROM taste_verdicts WHERE device_id = ?").get(deviceId) as { n: number }).n;
+}
+
+export interface StoredVerdict {
+  id: number;
+  deviceId: string;
+  who: string;
+  seedTrackId: number;
+  seedPlayedMs: number;
+  candidates: { trackId: number; band: string; rank: number; score: number; playedMs: number }[];
+  pickedTrackId: number | null;
+  pickedNone: boolean;
+  priority: string;
+  createdAt: string;
+}
+
+/** Every stored answer, newest last, with the tester's name joined on. Read-only. */
+export function allVerdicts(): StoredVerdict[] {
+  const rows = store.prepare(`
+    SELECT v.*, COALESCE(d.name, '(unknown device)') AS who
+    FROM taste_verdicts v LEFT JOIN devices d ON d.device_id = v.device_id
+    ORDER BY v.id ASC
+  `).all() as any[];
+  return rows.map((r) => ({
+    id: r.id,
+    deviceId: r.device_id,
+    who: r.who,
+    seedTrackId: r.seed_track_id,
+    seedPlayedMs: r.seed_played_ms,
+    candidates: JSON.parse(r.candidates),
+    pickedTrackId: r.picked_track_id,
+    pickedNone: r.picked_none === 1,
+    priority: r.priority,
+    createdAt: r.created_at,
+  }));
+}

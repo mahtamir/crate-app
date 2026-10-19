@@ -12,6 +12,7 @@ import * as deezer from "./engine/deezer";
 import * as access from "./engine/access";
 import * as feedback from "./engine/feedback";
 import * as saved from "./engine/saved";
+import * as taste from "./engine/taste";
 import { artistsOverlap } from "./engine/normalize";
 import type { AnalyzedTrack } from "./engine/types";
 
@@ -518,6 +519,56 @@ async function startServer() {
     } catch {
       res.status(400).end();
     }
+  });
+
+  // TASTE TEST: the hidden blind quiz at /tastetest. See engine/taste.ts.
+  //
+  // Deliberately NOT served by /api/search, for two reasons that would each spoil the data: a
+  // search writes a row into usage_events - which is where the quiz's own seed list comes from, so
+  // the quiz would pollute its own source - and it kicks off library growth, which would move the
+  // ranks mid-test. It also only sends 64 matches, and the deep band reaches rank 80.
+  // These three routes log nothing, grow nothing, and make no network calls.
+  const tasteDevice = (req: express.Request, res: express.Response): string | null => {
+    const raw = req.method === "GET" ? req.query.deviceId : req.body?.deviceId;
+    const deviceId = typeof raw === "string" ? raw : "";
+    if (!deviceId || !access.findDevice(deviceId)) {
+      res.status(404).json({ error: "Unknown device." });
+      return null;
+    }
+    return deviceId;
+  };
+
+  app.get("/api/tastetest/seeds", (req, res) => {
+    const deviceId = tasteDevice(req, res);
+    if (!deviceId) return;
+    // ?picked=1 is the hand-picked set, chosen with Mahta rather than read from her history: her
+    // own 825 searches would bury five deliberate seeds. Everyone else gets their own searches.
+    const seeds = req.query.picked === "1" ? taste.resolveQueries(taste.PICKED_SEEDS) : taste.seedsForDevice(deviceId);
+    res.json({ seeds, answered: taste.verdictCount(deviceId) });
+  });
+
+  app.get("/api/tastetest/quiz", (req, res) => {
+    const deviceId = tasteDevice(req, res);
+    if (!deviceId) return;
+    const seedTrackId = Number(req.query.seedTrackId);
+    if (!Number.isInteger(seedTrackId) || seedTrackId <= 0) return res.status(400).json({ error: "Seed id required." });
+    const quiz = taste.buildQuiz(deviceId, seedTrackId);
+    if (!quiz) return res.status(404).json({ error: "That one can't fill a quiz - pick another." });
+    res.json(quiz);
+  });
+
+  app.post("/api/tastetest/verdict", (req, res) => {
+    const deviceId = tasteDevice(req, res);
+    if (!deviceId) return;
+    const seedTrackId = Number(req.body?.seedTrackId);
+    if (!Number.isInteger(seedTrackId) || seedTrackId <= 0) return res.status(400).json({ error: "Seed id required." });
+    // null is a real answer here - "none of them" is the whole reason the option exists.
+    const rawPick = Number(req.body?.pickedTrackId);
+    const pickedTrackId = Number.isInteger(rawPick) && rawPick > 0 ? rawPick : null;
+    const played = req.body?.playedMs && typeof req.body.playedMs === "object" ? req.body.playedMs : {};
+    const result = taste.saveVerdict(deviceId, seedTrackId, pickedTrackId, Number(req.body?.seedPlayedMs) || 0, played);
+    if (result.status === "no_quiz") return res.status(409).json({ error: "That round expired - start the seed again." });
+    res.json({ ok: true, reveal: result.reveal, answered: taste.verdictCount(deviceId) });
   });
 
   // SEARCH: analyze the seed (database first), grow the library around it, match against the library

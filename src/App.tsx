@@ -18,6 +18,7 @@ import { Onboarding, hasSeenOnboarding } from './components/Onboarding';
 import { InvitePanel } from './components/InvitePanel';
 import { AdminDashboard } from './components/AdminDashboard';
 import { StartTest } from './components/StartTest';
+import { TasteTest } from './components/TasteTest';
 import { FeedbackBubble } from './components/FeedbackBubble';
 import { WhatsNewSheet } from './components/WhatsNewSheet';
 import { hasUnreadNews } from './lib/whatsNew';
@@ -33,6 +34,12 @@ export default function App() {
   // Hidden listening test for where a match's clip should start - see closestStart.ts
   if (window.location.pathname === '/starttest') {
     return <StartTest />;
+  }
+  // Hidden blind taste quiz - see engine/taste.ts. Like /starttest it sits outside the access gate
+  // and outside the app itself: no search, no filters, no way back into Crate, and nothing in the
+  // app links to it.
+  if (window.location.pathname === '/tastetest') {
+    return <TasteTest />;
   }
   return <AccessGatedApp />;
 }

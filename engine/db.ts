@@ -116,6 +116,12 @@ export function findByIsrc(isrc: string): AnalyzedTrack | null {
   return r ? rowToTrack(r) : null;
 }
 
+/** A stored track by its own row id - what the `db-<id>` the front end carries refers to. */
+export function findByDbId(id: number): AnalyzedTrack | null {
+  const r = db.prepare("SELECT * FROM tracks WHERE id = ?").get(id);
+  return r ? rowToTrack(r) : null;
+}
+
 export function findByDeezerId(deezerId: number): AnalyzedTrack | null {
   const r = db.prepare("SELECT * FROM tracks WHERE deezer_id = ?").get(deezerId);
   return r ? rowToTrack(r) : null;

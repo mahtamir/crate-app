@@ -65,6 +65,27 @@ async function main() {
     process.exit(1);
   }
 
+  // --picked checks Mahta's own hand-chosen seeds rather than anyone's search history. Same three
+  // tests, so a seed that cannot fill a quiz is found here rather than halfway through a listen.
+  if (process.argv.includes("--picked")) {
+    const { PICKED_SEEDS } = await import("../engine/taste");
+    console.log(`\n${"=".repeat(100)}\nMahta's picked seeds\n`);
+    let keep = 0;
+    for (const q of PICKED_SEEDS) {
+      const { seed, available } = check(q);
+      let verdict: string;
+      if (!seed) verdict = "DROP  does not resolve to a stored track";
+      else if (!seed.previewUrl) verdict = "DROP  seed has no preview clip to play";
+      else if (available < MIN_DEEP) verdict = `DROP  only ${available} matches, no rank 40+`;
+      else if (available < FULL_DEEP) { verdict = `PARTIAL  deep pick limited to rank 40-${available}`; keep++; }
+      else { verdict = "KEEP"; keep++; }
+      console.log(`  ${q.padEnd(34)} -> ${seed ? `${seed.artist} - ${seed.title}  (${Math.round(seed.bpm)} BPM, id ${seed.id})` : "-"}`);
+      console.log(`      matches available: ${String(available).padStart(3)}   ${verdict}`);
+    }
+    console.log(`\n  ${keep} of ${PICKED_SEEDS.length} picked seeds are usable.\n`);
+    return;
+  }
+
   const people = raw.prepare(`
     SELECT ue.device_id AS device, COALESCE(dv.name, '(no name)') AS name, COUNT(*) AS n
     FROM usage_events ue LEFT JOIN devices dv ON dv.device_id = ue.device_id
