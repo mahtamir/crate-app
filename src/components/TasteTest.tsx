@@ -47,6 +47,8 @@ const LETTERS = ['A', 'B', 'C', 'D'];
 
 export const TasteTest: React.FC = () => {
   const device = getStoredDevice();
+  // ?mode=label runs the label experiment instead of the rank-depth quiz. Same page, same blindness.
+  const mode = new URLSearchParams(window.location.search).get('mode') === 'label' ? 'label' : 'depth';
 
   const [seeds, setSeeds] = useState<SeedOption[] | null>(null);
   const [at, setAt] = useState(0);
@@ -161,7 +163,7 @@ export const TasteTest: React.FC = () => {
     for (let i = index; i < list.length; i++) {
       try {
         const res = await axios.get('/api/tastetest/quiz', {
-          params: { deviceId: device.deviceId, seedTrackId: list[i].seedTrackId },
+          params: { deviceId: device.deviceId, seedTrackId: list[i].seedTrackId, mode },
         });
         return { q: res.data as Quiz, i };
       } catch {
@@ -202,7 +204,7 @@ export const TasteTest: React.FC = () => {
     let cancelled = false;
     (async () => {
       try {
-        const res = await axios.get('/api/tastetest/seeds', { params: { deviceId: device.deviceId } });
+        const res = await axios.get('/api/tastetest/seeds', { params: { deviceId: device.deviceId, mode } });
         if (cancelled) return;
         const list: SeedOption[] = res.data.seeds || [];
         setSeeds(list);
@@ -221,7 +223,7 @@ export const TasteTest: React.FC = () => {
     return () => { cancelled = true; };
     // Runs once per device: the list does not change mid-run.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [device?.deviceId]);
+  }, [device?.deviceId, mode]);
 
   const confirm = async () => {
     if (!device || !quiz || !seeds || busy || chosen === null) return;
@@ -232,6 +234,7 @@ export const TasteTest: React.FC = () => {
       for (const c of quiz.candidates) playedMs[String(c.candidateId)] = heard[`c${c.candidateId}`] ?? 0;
       const res = await axios.post('/api/tastetest/verdict', {
         deviceId: device.deviceId,
+        mode,
         seedTrackId: quiz.seedTrackId,
         pickedTrackId: chosen === 'none' ? null : chosen,
         seedPlayedMs: heard.seed ?? 0,
@@ -280,7 +283,7 @@ export const TasteTest: React.FC = () => {
         ) : (
           <>
             <p className="text-[12px] text-[#A8A8B8] leading-relaxed">
-              Listen to the track, then to A, B and C. Pick the one that belongs next to it — or
+              Listen to the track, then to {quiz && quiz.candidates.length === 2 ? 'A and B' : 'A, B and C'}. Pick the one that belongs next to it — or
               none of them. There are no right answers; I want your ear.
             </p>
             <p className="text-[11px] text-[#A8A8B8]/80">

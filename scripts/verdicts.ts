@@ -17,6 +17,11 @@ import path from "path";
 
 const DB_PATH = process.env.CRATE_DB_PATH || path.resolve(process.cwd(), "data", "crate.sqlite");
 const PASS_MARK = 0.65;
+/** The label experiment has its own question and its own bar, fixed 2026-10-19 before anyone listened:
+ *  when a same-label track and a different-label track at a similar rank are both offered, the
+ *  same-label one must win at least 65% of the times either is picked. At 50% a shared label tells
+ *  us nothing about the ear. */
+const LABEL_PASS_MARK = 0.65;
 /** Answers where nothing was really listened to are shown but kept out of the rate. */
 const MIN_LISTEN_MS = 5000;
 
@@ -28,8 +33,10 @@ async function main() {
   const taste = await import("../engine/taste");
   const db = await import("../engine/db");
 
-  const all = taste.allVerdicts();
-  if (all.length === 0) {
+  const every = taste.allVerdicts();
+  const all = every.filter((v) => v.mode === "depth");
+  const labelAll = every.filter((v) => v.mode === "label");
+  if (all.length === 0 && labelAll.length === 0) {
     console.log("\nNo answers stored yet.\n");
     return;
   }
@@ -104,6 +111,34 @@ async function main() {
       console.log(`         ${picks}`);
     }
     console.log(`\n  ${shared.length} seeds answered by more than one person.`);
+  }
+
+  // The label experiment, per person, never merged.
+  if (labelAll.length > 0) {
+    console.log(`\n${"=".repeat(96)}\nLABEL EXPERIMENT - does a shared label predict the ear? (same-label vs different-label track at a similar rank)\n`);
+    const people = new Map<string, typeof labelAll>();
+    for (const v of labelAll) people.set(`${v.who}\u0000${v.deviceId}`, [...(people.get(`${v.who}\u0000${v.deviceId}`) ?? []), v]);
+    for (const [key, rows] of people) {
+      const [who] = key.split("\u0000");
+      let same = 0, other = 0, none = 0, thin = 0;
+      for (const v of rows) {
+        if (v.candidates.reduce((s2, c) => s2 + c.playedMs, 0) < MIN_LISTEN_MS) { thin++; continue; }
+        const band = v.candidates.find((c) => c.trackId === v.pickedTrackId)?.band;
+        if (v.pickedNone) none++; else if (band === "label_same") same++; else if (band === "label_other") other++;
+      }
+      const decided = same + other;
+      console.log(`  ${who}: same-label ${same} · different-label ${other} · none ${none}${thin ? ` · ${thin} too thin to count` : ""}`);
+      if (decided === 0) console.log(`  Not enough answers to say anything yet. (n=${decided})`);
+      else {
+        const rate = same / decided;
+        console.log(`  Same label won ${same} of ${decided} (${Math.round(rate * 100)}%, n=${decided}). Pass mark set before listening: ${Math.round(LABEL_PASS_MARK * 100)}%. ${rate >= LABEL_PASS_MARK ? "PASS - a shared label tracks this ear." : "NOT A PASS on this sample."}`);
+        if (decided < 20) console.log(`  n=${decided} is small. Treat this as a hint, not a rate.`);
+      }
+      for (const v of rows) {
+        const picked = v.pickedNone ? "none" : v.candidates.find((c) => c.trackId === v.pickedTrackId)?.band ?? "?";
+        console.log(`     ${name(v.seedTrackId)}  -> picked ${picked}  (same-label rank ${v.candidates.find((c) => c.band === "label_same")?.rank}, other rank ${v.candidates.find((c) => c.band === "label_other")?.rank})`);
+      }
+    }
   }
 
   console.log("\nReported per person on purpose: averaging different people's taste builds a matching engine for nobody.\n");

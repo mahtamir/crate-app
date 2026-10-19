@@ -546,7 +546,8 @@ async function startServer() {
     // directly instead of only as averages. Built in engine/taste.ts. Seeds this person has
     // already answered are left out, so stopping halfway and coming back carries on rather than
     // asking the same track twice.
-    res.json({ seeds: taste.remainingSeeds(deviceId), answered: taste.verdictCount(deviceId) });
+    const mode = taste.parseMode(req.query.mode);
+    res.json({ seeds: taste.remainingSeeds(deviceId, mode), answered: taste.verdictCount(deviceId, mode) });
   });
 
   app.get("/api/tastetest/quiz", (req, res) => {
@@ -554,7 +555,7 @@ async function startServer() {
     if (!deviceId) return;
     const seedTrackId = Number(req.query.seedTrackId);
     if (!Number.isInteger(seedTrackId) || seedTrackId <= 0) return res.status(400).json({ error: "Seed id required." });
-    const quiz = taste.buildQuiz(deviceId, seedTrackId);
+    const quiz = taste.buildQuiz(deviceId, seedTrackId, taste.parseMode(req.query.mode));
     if (!quiz) return res.status(404).json({ error: "That one can't fill a quiz - pick another." });
     res.json(quiz);
   });
@@ -568,12 +569,13 @@ async function startServer() {
     const rawPick = Number(req.body?.pickedTrackId);
     const pickedTrackId = Number.isInteger(rawPick) && rawPick > 0 ? rawPick : null;
     const played = req.body?.playedMs && typeof req.body.playedMs === "object" ? req.body.playedMs : {};
-    const result = taste.saveVerdict(deviceId, seedTrackId, pickedTrackId, Number(req.body?.seedPlayedMs) || 0, played);
+    const mode = taste.parseMode(req.body?.mode);
+    const result = taste.saveVerdict(deviceId, seedTrackId, pickedTrackId, Number(req.body?.seedPlayedMs) || 0, played, mode);
     if (result.status === "no_quiz") return res.status(409).json({ error: "That round expired - start the seed again." });
     // The reveal is deliberately NOT sent. Mahta asked for no results on screen, and it is the
     // safer choice anyway: learning what rank won round three would colour round four. What each
     // track was is in the stored row, and `npm run verdicts` prints it afterwards.
-    res.json({ ok: true, answered: taste.verdictCount(deviceId) });
+    res.json({ ok: true, answered: taste.verdictCount(deviceId, mode) });
   });
 
   // SEARCH: analyze the seed (database first), grow the library around it, match against the library

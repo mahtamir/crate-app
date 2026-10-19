@@ -65,6 +65,37 @@ async function main() {
     process.exit(1);
   }
 
+  // --label: how many seeds can fill the LABEL quiz (a same-label track by another artist inside
+  // the first 100 ranks, and a different-label track at a similar rank)? Reports the shared quiz
+  // list and a random sample of the whole pool, so the second figure is a rate and the first is
+  // what testers will actually meet. Read-only.
+  if (process.argv.includes("--label")) {
+    const { sharedSeeds, labelPair } = await import("../engine/taste");
+    const rows = (seed: any) => {
+      const ranked = findMatches(seed, "match", "balanced", 150);
+      const pair = labelPair(seed, ranked);
+      return { pair, same: pair ? pair.same.index + 1 : null, other: pair ? pair.other.index + 1 : null, n: ranked.length };
+    };
+    const shared = sharedSeeds();
+    let ok = 0;
+    console.log(`\nSHARED QUIZ LIST (${shared.length} seeds) - can each fill a label pair?\n`);
+    for (const so of shared) {
+      const seed = db.findByDbId(so.seedTrackId)!;
+      const r = rows(seed);
+      if (r.pair) ok++;
+      console.log(`  ${(seed.artist + " - " + seed.title).slice(0, 46).padEnd(46)} ${seed.label ? "label " + String(seed.label).slice(0, 18).padEnd(18) : "no label".padEnd(24)} ${r.pair ? `same-label rank ${String(r.same).padStart(3)} · other rank ${String(r.other).padStart(3)}` : "NO PAIR"}`);
+    }
+    console.log(`\n  ${ok} of ${shared.length} shared seeds can fill a label pair.`);
+    const sample = [...db.samplePlayableInBand(0, 115, 10), ...db.samplePlayableInBand(115, 136, 10), ...db.samplePlayableInBand(136, 400, 10)];
+    let okS = 0, noLabel = 0, noPeer = 0;
+    for (const seed of sample) {
+      if (!seed.label) { noLabel++; continue; }
+      if (rows(seed).pair) okS++; else noPeer++;
+    }
+    console.log(`  Random sample of ${sample.length} playable seeds: ${okS} can fill one, ${noPeer} have a label but no same-label peer in the first 100 ranks, ${noLabel} have no label.\n`);
+    return;
+  }
+
   // --picked checks Mahta's own hand-chosen seeds rather than anyone's search history. Same three
   // tests, so a seed that cannot fill a quiz is found here rather than halfway through a listen.
   if (process.argv.includes("--picked")) {

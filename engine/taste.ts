@@ -23,6 +23,7 @@ import fs from "fs";
 import path from "path";
 import * as db from "./db";
 import { findMatches, type MatchPriority } from "./match";
+import { artistsOverlap, normalize } from "./normalize";
 import type { AnalyzedTrack } from "./types";
 
 const DB_PATH = process.env.CRATE_DB_PATH || path.resolve(process.cwd(), "data", "crate.sqlite");
@@ -49,6 +50,10 @@ store.exec(`
   );
   CREATE INDEX IF NOT EXISTS taste_verdicts_device ON taste_verdicts (device_id);
 `);
+// Which quiz an answer belongs to. Null on every row written before this column existed, and null
+// means "depth" - the original rank-3 / 23 / 60 quiz. Kept in one table so the two quizzes share
+// the saving, the blindness and the listening times, but never mixed when reading the answers.
+try { store.exec("ALTER TABLE taste_verdicts ADD COLUMN mode TEXT"); } catch { /* already has it */ }
 
 /** How deep to rank. The deep band tops out at 80, so there is no reason to score further. */
 const RANK_DEPTH = 80;
@@ -187,8 +192,55 @@ interface ChosenCandidate {
   score: number;
 }
 
+/**
+ * "depth": a track from rank 3, 23 and 60 - does Crate's ranking predict the ear?
+ * "label": one track on the seed's own label against one on another, at a similar rank - does a
+ * shared label predict the ear? Separate questions, so separate pass marks and separate reports.
+ */
+export type QuizMode = "depth" | "label";
+export const parseMode = (raw: unknown): QuizMode => (raw === "label" ? "label" : "depth");
+
 const quizzes = new Map<string, ChosenCandidate[]>();
-const quizKey = (deviceId: string, seedTrackId: number) => `${deviceId}:${seedTrackId}`;
+const quizKey = (deviceId: string, seedTrackId: number, mode: QuizMode) => `${deviceId}:${seedTrackId}:${mode}`;
+
+/** How far down the list a same-label track may sit and still count as one Crate would offer. */
+const LABEL_RANK_LIMIT = 100;
+const LABEL_RANK_DEPTH = 150;
+
+/**
+ * The pair for the label quiz, chosen without chance so everyone judges the same two records.
+ *
+ * SAME: the highest-ranked track on the seed's own label by a DIFFERENT artist (a label earns
+ * nothing for finding more of the act already on screen - the same rule the scoring uses).
+ * OTHER: the track whose rank is nearest the same-label track's, on a different known label and by
+ * a different artist from both. Matching on rank is the point: the same-label track is lifted by
+ * 2.35 points, so it ranks high, and comparing it with a random track would only show that high
+ * ranks beat low ones. At equal rank, only the label differs.
+ *
+ * Null when the seed has no label or no same-label peer inside the first LABEL_RANK_LIMIT ranks.
+ */
+export function labelPair(seed: AnalyzedTrack, ranked: { track: AnalyzedTrack; score: number }[]):
+  { same: { index: number }; other: { index: number } } | null {
+  if (!seed.label) return null;
+  const sl = normalize(seed.label);
+  let same = -1;
+  for (let i = 0; i < Math.min(LABEL_RANK_LIMIT, ranked.length); i++) {
+    const t = ranked[i].track;
+    if (t.label && normalize(t.label) === sl && !artistsOverlap(t.artist, seed.artist)) { same = i; break; }
+  }
+  if (same < 0) return null;
+  const sameArtist = ranked[same].track.artist;
+  let other = -1, gap = Infinity;
+  for (let i = 0; i < ranked.length; i++) {
+    if (i === same) continue;
+    const t = ranked[i].track;
+    if (!t.label || normalize(t.label) === sl) continue;
+    if (artistsOverlap(t.artist, seed.artist) || artistsOverlap(t.artist, sameArtist)) continue;
+    const g = Math.abs(i - same);
+    if (g < gap) { gap = g; other = i; }   // strict: on a tie the better-ranked one wins
+  }
+  return other < 0 ? null : { same: { index: same }, other: { index: other } };
+}
 
 function shuffle<T>(xs: T[]): T[] {
   const out = [...xs];
@@ -242,9 +294,30 @@ export function resolveQueries(queries: string[], limit = 60): SeedOption[] {
  * What each candidate actually is - its rank, its score, who made it - is held on the server until
  * the answer is in. Null when the seed is gone or its tail is too thin to offer a contrast.
  */
-export function buildQuiz(deviceId: string, seedTrackId: number): Quiz | null {
+export function buildQuiz(deviceId: string, seedTrackId: number, mode: QuizMode = "depth"): Quiz | null {
   const seed = db.findByDbId(seedTrackId);
   if (!seed || !seed.previewUrl) return null;
+
+  if (mode === "label") {
+    const ranked = findMatches(seed, "match", QUIZ_PRIORITY, LABEL_RANK_DEPTH);
+    const pair = labelPair(seed, ranked);
+    if (!pair) return null;
+    const picks: ChosenCandidate[] = [
+      { trackId: ranked[pair.same.index].track.id, band: "label_same", rank: pair.same.index + 1, score: ranked[pair.same.index].score },
+      { trackId: ranked[pair.other.index].track.id, band: "label_other", rank: pair.other.index + 1, score: ranked[pair.other.index].score },
+    ];
+    quizzes.set(quizKey(deviceId, seedTrackId, mode), picks);
+    return {
+      seedTrackId: seed.id,
+      seedArtist: seed.artist,
+      seedTitle: seed.title,
+      seedBpm: Math.round(seed.bpm),
+      seedPreviewUrl: seed.previewUrl,
+      candidates: shuffle(
+        picks.map((c) => ({ candidateId: c.trackId, previewUrl: (db.findByDbId(c.trackId) as AnalyzedTrack).previewUrl ?? "" })),
+      ).filter((c) => c.previewUrl),
+    };
+  }
 
   const ranked = findMatches(seed, "match", QUIZ_PRIORITY, RANK_DEPTH);
   if (ranked.length < MIN_RANKED) return null;
@@ -261,7 +334,7 @@ export function buildQuiz(deviceId: string, seedTrackId: number): Quiz | null {
   }
   if (chosen.length < 2) return null;
 
-  quizzes.set(quizKey(deviceId, seedTrackId), chosen);
+  quizzes.set(quizKey(deviceId, seedTrackId, mode), chosen);
 
   return {
     seedTrackId: seed.id,
@@ -306,8 +379,9 @@ export function saveVerdict(
   pickedTrackId: number | null,
   seedPlayedMs: number,
   playedMs: Record<string, number>,
+  mode: QuizMode = "depth",
 ): SaveResult {
-  const chosen = quizzes.get(quizKey(deviceId, seedTrackId));
+  const chosen = quizzes.get(quizKey(deviceId, seedTrackId, mode));
   if (!chosen) return { status: "no_quiz" };
   // A pick has to be one of the three actually offered, or the row would claim something that was
   // never on screen.
@@ -323,8 +397,8 @@ export function saveVerdict(
 
   store.prepare(`
     INSERT INTO taste_verdicts
-      (device_id, seed_track_id, seed_played_ms, candidates, picked_track_id, picked_none, priority, filters, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      (device_id, seed_track_id, seed_played_ms, candidates, picked_track_id, picked_none, priority, filters, created_at, mode)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     deviceId,
     seedTrackId,
@@ -335,9 +409,10 @@ export function saveVerdict(
     QUIZ_PRIORITY,
     JSON.stringify(QUIZ_FILTERS),
     new Date().toISOString(),
+    mode,
   );
 
-  quizzes.delete(quizKey(deviceId, seedTrackId));
+  quizzes.delete(quizKey(deviceId, seedTrackId, mode));
 
   return {
     status: "ok",
@@ -366,17 +441,17 @@ export function saveVerdict(
  * where they stopped instead of asking the same seeds again, which would put two answers about
  * one track from one person into the data.
  */
-export function remainingSeeds(deviceId: string): SeedOption[] {
+export function remainingSeeds(deviceId: string, mode: QuizMode = "depth"): SeedOption[] {
   const done = new Set(
-    (store.prepare("SELECT DISTINCT seed_track_id AS id FROM taste_verdicts WHERE device_id = ?").all(deviceId) as { id: number }[])
+    (store.prepare("SELECT DISTINCT seed_track_id AS id FROM taste_verdicts WHERE device_id = ? AND COALESCE(mode, 'depth') = ?").all(deviceId, mode) as { id: number }[])
       .map((r) => r.id),
   );
   return sharedSeeds().filter((s) => !done.has(s.seedTrackId));
 }
 
 /** How many answers this person has given - shown on the page so they know where they are. */
-export function verdictCount(deviceId: string): number {
-  return (store.prepare("SELECT COUNT(*) AS n FROM taste_verdicts WHERE device_id = ?").get(deviceId) as { n: number }).n;
+export function verdictCount(deviceId: string, mode: QuizMode = "depth"): number {
+  return (store.prepare("SELECT COUNT(*) AS n FROM taste_verdicts WHERE device_id = ? AND COALESCE(mode, 'depth') = ?").get(deviceId, mode) as { n: number }).n;
 }
 
 export interface StoredVerdict {
@@ -389,6 +464,7 @@ export interface StoredVerdict {
   pickedTrackId: number | null;
   pickedNone: boolean;
   priority: string;
+  mode: QuizMode;
   createdAt: string;
 }
 
@@ -409,6 +485,7 @@ export function allVerdicts(): StoredVerdict[] {
     pickedTrackId: r.picked_track_id,
     pickedNone: r.picked_none === 1,
     priority: r.priority,
+    mode: parseMode(r.mode),
     createdAt: r.created_at,
   }));
 }
