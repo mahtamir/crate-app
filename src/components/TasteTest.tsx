@@ -67,6 +67,12 @@ export const TasteTest: React.FC = () => {
   // Which clip is sounding and since when, so stopping can add the real elapsed time to its total.
   const sinceRef = useRef<{ key: string; at: number } | null>(null);
 
+  // Every tap takes the next ticket. A clip whose download finishes after someone has tapped
+  // something else finds its ticket stale and never starts - without this, tapping B and then C
+  // while B was still loading left BOTH playing at once, because the stop happens when the tap
+  // lands and B had nothing to stop yet.
+  const ticketRef = useRef(0);
+
   const addHeard = useCallback(() => {
     const open = sinceRef.current;
     sinceRef.current = null;
@@ -76,22 +82,32 @@ export const TasteTest: React.FC = () => {
   }, []);
 
   const stop = useCallback(() => {
+    ticketRef.current += 1;
     addHeard();
     try { sourceRef.current?.stop(); } catch { /* already finished */ }
     sourceRef.current = null;
     setPlaying(null);
   }, [addHeard]);
 
+  /** Downloads and decodes a clip once, keeping it in memory for the rest of the round. */
+  const load = useCallback(async (key: string, url: string): Promise<AudioBuffer> => {
+    const have = buffersRef.current.get(key);
+    if (have) return have;
+    const buffer = await audioEngine.fetchAndDecodeAudio(url);
+    buffersRef.current.set(key, buffer);
+    return buffer;
+  }, []);
+
   const play = useCallback(async (key: string, url: string) => {
     stop();
+    const mine = ticketRef.current;
     try {
-      let buffer = buffersRef.current.get(key);
-      if (!buffer) {
-        setStatus('Loading…');
-        buffer = await audioEngine.fetchAndDecodeAudio(url);
-        buffersRef.current.set(key, buffer);
-        setStatus(null);
-      }
+      const ready = buffersRef.current.has(key);
+      if (!ready) setStatus('Loading…');
+      const buffer = await load(key, url);
+      // Someone tapped something else while this was downloading - that tap owns the speaker now.
+      if (ticketRef.current !== mine) return;
+      setStatus(null);
       if (!ctxRef.current) {
         const Ctx = window.AudioContext || (window as any).webkitAudioContext;
         ctxRef.current = new Ctx();
@@ -118,40 +134,68 @@ export const TasteTest: React.FC = () => {
       sinceRef.current = { key, at: Date.now() };
       setPlaying(key);
     } catch {
-      setStatus("That clip wouldn't load. Skip this one.");
-      setPlaying(null);
+      if (ticketRef.current === mine) {
+        setStatus("That clip wouldn't load. Skip this track.");
+        setPlaying(null);
+      }
     }
-  }, [stop, addHeard]);
+  }, [stop, addHeard, load]);
 
   const toggle = (key: string, url: string) => (playing === key ? stop() : void play(key, url));
 
-  // Loads the round for the seed at `index`, stepping over any that cannot fill a quiz so a gap in
-  // the list never becomes a dead end the person has to work out for themselves.
-  const loadRound = useCallback(async (list: SeedOption[], index: number) => {
-    if (!device) return;
-    stop();
-    setChosen(null);
-    setHeard({});
-    buffersRef.current.clear();
-    setQuiz(null);
+  /** Pulls a round's four clips down in the background so a tap plays instantly. */
+  const warm = useCallback((q: Quiz) => {
+    void load('seed', q.seedPreviewUrl).catch(() => {});
+    for (const c of q.candidates) void load(`c${c.candidateId}`, c.previewUrl).catch(() => {});
+  }, [load]);
 
+  // The round after this one, already fetched while the current one is being listened to, so
+  // confirming moves straight on instead of waiting on the server. Held as the promise rather than
+  // the result, so confirming before it has arrived simply waits for it.
+  const nextRef = useRef<Promise<{ q: Quiz; i: number } | null> | null>(null);
+
+  // The first seed from `index` onwards that can actually fill a quiz. Stepping over the ones that
+  // cannot means a gap in the list is never a dead end the person has to work out for themselves.
+  const quizFrom = useCallback(async (list: SeedOption[], index: number): Promise<{ q: Quiz; i: number } | null> => {
+    if (!device) return null;
     for (let i = index; i < list.length; i++) {
-      setAt(i);
-      setStatus('Getting the next track ready…');
       try {
         const res = await axios.get('/api/tastetest/quiz', {
           params: { deviceId: device.deviceId, seedTrackId: list[i].seedTrackId },
         });
-        setQuiz(res.data);
-        setStatus(null);
-        return;
+        return { q: res.data as Quiz, i };
       } catch {
-        // This seed cannot fill a quiz - move to the next rather than stopping the run.
+        // Cannot fill a quiz - try the next seed.
       }
     }
-    setFinished(true);
+    return null;
+  }, [device]);
+
+  const showRound = useCallback((q: Quiz, i: number, list: SeedOption[]) => {
+    stop();
+    setChosen(null);
+    setHeard({});
+    // Cleared before warming the new round: a decoded 30-second clip is around ten megabytes, so
+    // holding on to several rounds of them would be a real weight on a phone.
+    buffersRef.current.clear();
+    setQuiz(q);
+    setAt(i);
     setStatus(null);
-  }, [device, stop]);
+    warm(q);
+    nextRef.current = quizFrom(list, i + 1);
+  }, [stop, warm, quizFrom]);
+
+  const advance = useCallback(async (list: SeedOption[]) => {
+    setStatus('Getting the next track ready…');
+    const next = await (nextRef.current ?? Promise.resolve(null));
+    if (next) showRound(next.q, next.i, list);
+    else {
+      stop();
+      setQuiz(null);
+      setFinished(true);
+      setStatus(null);
+    }
+  }, [showRound, stop]);
 
   useEffect(() => {
     if (!device) return;
@@ -163,8 +207,10 @@ export const TasteTest: React.FC = () => {
         const list: SeedOption[] = res.data.seeds || [];
         setSeeds(list);
         setAnswered(res.data.answered || 0);
-        if (list.length === 0) setFinished(true);
-        else void loadRound(list, 0);
+        const first = list.length > 0 ? await quizFrom(list, 0) : null;
+        if (cancelled) return;
+        if (first) showRound(first.q, first.i, list);
+        else setFinished(true);
       } catch (e: any) {
         if (!cancelled) {
           setStatus(e?.response?.data?.error || 'Could not load the tracks.');
@@ -173,7 +219,7 @@ export const TasteTest: React.FC = () => {
       }
     })();
     return () => { cancelled = true; };
-    // Runs once: the list is the same for everyone and does not change mid-run.
+    // Runs once per device: the list does not change mid-run.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [device?.deviceId]);
 
@@ -192,7 +238,7 @@ export const TasteTest: React.FC = () => {
         playedMs,
       });
       setAnswered(res.data.answered || 0);
-      await loadRound(seeds, at + 1);
+      await advance(seeds);
     } catch (e: any) {
       setStatus(e?.response?.data?.error || 'That answer did not save - try once more.');
     } finally {
@@ -202,7 +248,7 @@ export const TasteTest: React.FC = () => {
 
   const skip = () => {
     if (!seeds || busy) return;
-    void loadRound(seeds, at + 1);
+    void advance(seeds);
   };
 
   const btn = 'px-3 py-3 rounded-[4px] border-[1.5px] text-xs font-bold uppercase tracking-wider';
@@ -236,6 +282,9 @@ export const TasteTest: React.FC = () => {
             <p className="text-[12px] text-[#A8A8B8] leading-relaxed">
               Listen to the track, then to A, B and C. Pick the one that belongs next to it — or
               none of them. There are no right answers; I want your ear.
+            </p>
+            <p className="text-[11px] text-[#A8A8B8]/80">
+              Each answer is saved as you confirm it. Stop whenever you like and pick up here later.
             </p>
 
             {quiz ? (

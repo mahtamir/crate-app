@@ -542,8 +542,10 @@ async function startServer() {
     const deviceId = tasteDevice(req, res);
     if (!deviceId) return;
     // One list for everybody, so two people's answers about the same track can be compared
-    // directly instead of only as averages. Built in engine/taste.ts.
-    res.json({ seeds: taste.sharedSeeds(), answered: taste.verdictCount(deviceId) });
+    // directly instead of only as averages. Built in engine/taste.ts. Seeds this person has
+    // already answered are left out, so stopping halfway and coming back carries on rather than
+    // asking the same track twice.
+    res.json({ seeds: taste.remainingSeeds(deviceId), answered: taste.verdictCount(deviceId) });
   });
 
   app.get("/api/tastetest/quiz", (req, res) => {

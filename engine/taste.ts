@@ -117,7 +117,7 @@ const SCAN_PER_PERSON = 30;
  * a test session never pays for it twice and short enough that a fix lands without a restart.
  */
 let sharedCache: { at: number; seeds: SeedOption[] } | null = null;
-const SHARED_CACHE_MS = 10 * 60 * 1000;
+const SHARED_CACHE_MS = 60 * 60 * 1000;
 
 /**
  * One fixed list of seeds for everybody: Mahta's hand-picked ones first, then the four testers'
@@ -356,6 +356,22 @@ export function saveVerdict(
       };
     }),
   };
+}
+
+/**
+ * The seeds this person has not answered yet, in the shared order.
+ *
+ * Every answer is stored the moment it is confirmed, so somebody can stop whenever they like and
+ * what they already gave is kept. This is the other half of that: coming back later carries on
+ * where they stopped instead of asking the same seeds again, which would put two answers about
+ * one track from one person into the data.
+ */
+export function remainingSeeds(deviceId: string): SeedOption[] {
+  const done = new Set(
+    (store.prepare("SELECT DISTINCT seed_track_id AS id FROM taste_verdicts WHERE device_id = ?").all(deviceId) as { id: number }[])
+      .map((r) => r.id),
+  );
+  return sharedSeeds().filter((s) => !done.has(s.seedTrackId));
 }
 
 /** How many answers this person has given - shown on the page so they know where they are. */
