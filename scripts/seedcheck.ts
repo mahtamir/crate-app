@@ -73,7 +73,7 @@ async function main() {
   `).all() as { device: string; name: string; n: number }[];
 
   console.log(`\nEveryone who has searched (name exactly as stored · device id start · searches):`);
-  for (const p of people) console.log(`   ${p.name.padEnd(20)} ${p.device.slice(0, 8)}  ${p.n}`);
+  for (const p of people) console.log(`   ${p.name.padEnd(20)} ${p.device.slice(0, 20)}  ${p.n}`);
 
   const wanted = process.argv.slice(2).map((w) => w.toLowerCase());
   const chosen = wanted.length ? people.filter((p) => wanted.some((w) => p.name.toLowerCase().includes(w))) : people;
@@ -91,7 +91,7 @@ async function main() {
 
   for (const p of chosen) {
     const rows = searchesOf.all(p.device) as { q: string; n: number; last: string }[];
-    console.log(`\n${"=".repeat(100)}\n${p.name}  (device ${p.device.slice(0, 8)}, ${rows.length} different searches)\n`);
+    console.log(`\n${"=".repeat(100)}\n${p.name}  (device ${p.device.slice(0, 20)}, ${rows.length} different searches)\n`);
     const usedSeeds = new Set<number>();
     let keep = 0, partial = 0;
     for (const r of rows) {
