@@ -177,8 +177,10 @@ async function main() {
   const { normalize } = await import("../engine/normalize");
   const { toCamelot } = await import("../engine/match");
 
-  const rounds = taste.allVerdicts().filter((v) => v.mode === "depth");
-  console.log(`\ndatabase: ${DB_PATH}   ${tracks} tracks   ${rounds.length} depth-quiz answers stored`);
+  // --careful reads the second sitting (listened to properly) instead of the first. Same bar, same fields.
+  const careful = process.argv.includes("--careful");
+  const rounds = taste.allVerdicts().filter((v) => v.mode === (careful ? "retest" : "depth"));
+  console.log(`\ndatabase: ${DB_PATH}   ${tracks} tracks   ${rounds.length} ${careful ? "second-sitting (careful)" : "first-sitting"} answers stored`);
   console.log(`BAR (fixed before looking): a field is a signal only if, in at least ${MIN_INFORMATIVE} rounds where it differs, the picked track is on the same`);
   console.log(`side (always higher or always lower) with a 99% Wilson lower bound above 50%. Both directions are checked.\n`);
   console.log("Self-test passed (planted always-lower pick = 100% signal; alternating picks = no signal; ties skipped; interval arithmetic).");

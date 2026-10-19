@@ -444,7 +444,7 @@ export function saveVerdict(
  * where they stopped instead of asking the same seeds again, which would put two answers about
  * one track from one person into the data.
  */
-/** How many songs a second sitting asks about. Enough to tell 8 of 12 from chance, short enough to finish. */
+/** How many songs the FIRST stretch of a second sitting asks about: enough to tell 8 of 12 from chance. The rest follow. */
 export const RETEST_SEEDS = 12;
 
 /**
@@ -471,8 +471,12 @@ export function retestSeeds(deviceId: string): SeedOption[] {
     (store.prepare("SELECT DISTINCT seed_track_id AS id FROM taste_verdicts WHERE device_id = ? AND mode = 'retest'").all(deviceId) as { id: number }[]).map((r) => r.id),
   );
   const spread = ordered.filter((_, i) => i % 2 === 0).slice(0, RETEST_SEEDS);
+  // After those, every other reproducible song, also newest-first. Together they make one careful
+  // sitting over the whole first sitting, so the careful answers can be analysed in their own right.
+  const inSpread = new Set(spread);
+  const rest = ordered.filter((id) => !inSpread.has(id));
   const out: SeedOption[] = [];
-  for (const id of spread.reverse()) {
+  for (const id of [...spread.reverse(), ...rest.reverse()]) {
     if (done.has(id)) continue;
     const t = db.findByDbId(id);
     if (t && t.previewUrl) out.push({ seedTrackId: t.id, query: `${t.artist} - ${t.title}`, artist: t.artist, title: t.title, bpm: Math.round(t.bpm) });

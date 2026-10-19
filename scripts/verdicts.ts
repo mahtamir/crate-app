@@ -34,7 +34,10 @@ async function main() {
   const db = await import("../engine/db");
 
   const every = taste.allVerdicts();
-  const all = every.filter((v) => v.mode === "depth");
+  // --careful reports the second sitting (listened to properly) instead of the first. Same bar.
+  const careful = process.argv.includes("--careful");
+  if (careful) console.log("\n*** SECOND SITTING (careful listening) - not the first sitting ***");
+  const all = every.filter((v) => v.mode === (careful ? "retest" : "depth"));
   const labelAll = every.filter((v) => v.mode === "label");
   if (all.length === 0 && labelAll.length === 0) {
     console.log("\nNo answers stored yet.\n");
