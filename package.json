@@ -35,7 +35,8 @@
     "seedcheck": "tsx scripts/seedcheck.ts",
     "verdicts": "tsx scripts/verdicts.ts",
     "filtercheck": "tsx scripts/filtercheck.ts",
-    "fieldcheck": "tsx scripts/fieldcheck.ts"
+    "fieldcheck": "tsx scripts/fieldcheck.ts",
+    "retestcheck": "tsx scripts/retestcheck.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

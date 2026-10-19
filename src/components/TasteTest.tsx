@@ -47,8 +47,10 @@ const LETTERS = ['A', 'B', 'C', 'D'];
 
 export const TasteTest: React.FC = () => {
   const device = getStoredDevice();
-  // ?mode=label runs the label experiment instead of the rank-depth quiz. Same page, same blindness.
-  const mode = new URLSearchParams(window.location.search).get('mode') === 'label' ? 'label' : 'depth';
+  // ?mode=label runs the label experiment; ?mode=retest is a second sitting on songs already answered,
+  // to see whether the same ear picks the same track again. Same page, same blindness.
+  const rawMode = new URLSearchParams(window.location.search).get('mode');
+  const mode = rawMode === 'label' ? 'label' : rawMode === 'retest' ? 'retest' : 'depth';
 
   const [seeds, setSeeds] = useState<SeedOption[] | null>(null);
   const [at, setAt] = useState(0);
@@ -59,6 +61,11 @@ export const TasteTest: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [playing, setPlaying] = useState<string | null>(null);
   const [heard, setHeard] = useState<Record<string, number>>({});
+  // The same totals, kept in a ref that is updated the instant a clip stops. Confirm used to read
+  // `heard` (state) one line after calling stop(), but a state update only lands on the NEXT render,
+  // so the clip playing at the moment of Confirm - usually the one just picked - was saved as 0
+  // seconds. A ref has the right value immediately.
+  const heardRef = useRef<Record<string, number>>({});
   const [finished, setFinished] = useState(false);
 
   // Its own small player, kept apart from the app's so the quiz can never disturb it - the same
@@ -80,7 +87,10 @@ export const TasteTest: React.FC = () => {
     sinceRef.current = null;
     if (!open) return;
     const ms = Date.now() - open.at;
-    if (ms > 0) setHeard((prev) => ({ ...prev, [open.key]: (prev[open.key] ?? 0) + ms }));
+    if (ms > 0) {
+      heardRef.current = { ...heardRef.current, [open.key]: (heardRef.current[open.key] ?? 0) + ms };
+      setHeard(heardRef.current);
+    }
   }, []);
 
   const stop = useCallback(() => {
@@ -176,6 +186,7 @@ export const TasteTest: React.FC = () => {
   const showRound = useCallback((q: Quiz, i: number, list: SeedOption[]) => {
     stop();
     setChosen(null);
+    heardRef.current = {};
     setHeard({});
     // Cleared before warming the new round: a decoded 30-second clip is around ten megabytes, so
     // holding on to several rounds of them would be a real weight on a phone.
@@ -231,13 +242,13 @@ export const TasteTest: React.FC = () => {
     setBusy(true);
     try {
       const playedMs: Record<string, number> = {};
-      for (const c of quiz.candidates) playedMs[String(c.candidateId)] = heard[`c${c.candidateId}`] ?? 0;
+      for (const c of quiz.candidates) playedMs[String(c.candidateId)] = Math.round(heardRef.current[`c${c.candidateId}`] ?? 0);
       const res = await axios.post('/api/tastetest/verdict', {
         deviceId: device.deviceId,
         mode,
         seedTrackId: quiz.seedTrackId,
         pickedTrackId: chosen === 'none' ? null : chosen,
-        seedPlayedMs: heard.seed ?? 0,
+        seedPlayedMs: Math.round(heardRef.current.seed ?? 0),
         playedMs,
       });
       setAnswered(res.data.answered || 0);
@@ -286,6 +297,12 @@ export const TasteTest: React.FC = () => {
               Listen to the track, then to {quiz && quiz.candidates.length === 2 ? 'A and B' : 'A, B and C'}. Pick the one that belongs next to it — or
               none of them. There are no right answers; I want your ear.
             </p>
+            {mode === 'retest' && (
+              <p className="text-[12px] text-[#c99ee8] leading-relaxed">
+                Second sitting: these are tracks you already did. Take your time, let each clip play
+                for at least ten seconds, and pick what you hear now, not what you remember picking.
+              </p>
+            )}
             <p className="text-[11px] text-[#A8A8B8]/80">
               Each answer is saved as you confirm it. Stop whenever you like and pick up here later.
             </p>

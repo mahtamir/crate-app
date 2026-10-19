@@ -196,9 +196,12 @@ interface ChosenCandidate {
  * "depth": a track from rank 3, 23 and 60 - does Crate's ranking predict the ear?
  * "label": one track on the seed's own label against one on another, at a similar rank - does a
  * shared label predict the ear? Separate questions, so separate pass marks and separate reports.
+ * "retest": a second sitting of the depth quiz on songs the same person already answered, built
+ * identically, to see whether the same ear picks the same track again. If it does not, the first
+ * answers were partly noise and nothing built on them can be trusted; if it does, they can.
  */
-export type QuizMode = "depth" | "label";
-export const parseMode = (raw: unknown): QuizMode => (raw === "label" ? "label" : "depth");
+export type QuizMode = "depth" | "label" | "retest";
+export const parseMode = (raw: unknown): QuizMode => (raw === "label" ? "label" : raw === "retest" ? "retest" : "depth");
 
 const quizzes = new Map<string, ChosenCandidate[]>();
 const quizKey = (deviceId: string, seedTrackId: number, mode: QuizMode) => `${deviceId}:${seedTrackId}:${mode}`;
@@ -441,7 +444,44 @@ export function saveVerdict(
  * where they stopped instead of asking the same seeds again, which would put two answers about
  * one track from one person into the data.
  */
+/** How many songs a second sitting asks about. Enough to tell 8 of 12 from chance, short enough to finish. */
+export const RETEST_SEEDS = 12;
+
+/**
+ * The songs for this person's second sitting: ones they already answered in the depth quiz and
+ * actually picked a track for ("none of them" says nothing to compare), spread across the first
+ * sitting by taking every other one, then shown in REVERSE order so memory of the order cannot help.
+ * Songs already re-answered are left out, so stopping and coming back carries on.
+ */
+export function retestSeeds(deviceId: string): SeedOption[] {
+  const rows = store.prepare(`
+    SELECT id, seed_track_id AS seed, candidates FROM taste_verdicts
+    WHERE device_id = ? AND COALESCE(mode, 'depth') = 'depth' AND picked_none = 0
+    ORDER BY id ASC
+  `).all(deviceId) as { id: number; seed: number; candidates: string }[];
+  // Only rounds built at the fixed ranks (3 / 23 / 60). The very first build drew ranks at random,
+  // so those three songs cannot be offered again and there would be nothing to compare.
+  const reproducible = (json: string) => {
+    try { return JSON.stringify((JSON.parse(json) as { rank: number }[]).map((c) => c.rank).sort((a, b) => a - b)) === "[3,23,60]"; } catch { return false; }
+  };
+  const firstRowOf = new Map<number, number>();
+  for (const r of rows) if (reproducible(r.candidates) && !firstRowOf.has(r.seed)) firstRowOf.set(r.seed, r.id);
+  const ordered = [...firstRowOf.entries()].sort((a, b) => a[1] - b[1]).map(([seed]) => seed);
+  const done = new Set(
+    (store.prepare("SELECT DISTINCT seed_track_id AS id FROM taste_verdicts WHERE device_id = ? AND mode = 'retest'").all(deviceId) as { id: number }[]).map((r) => r.id),
+  );
+  const spread = ordered.filter((_, i) => i % 2 === 0).slice(0, RETEST_SEEDS);
+  const out: SeedOption[] = [];
+  for (const id of spread.reverse()) {
+    if (done.has(id)) continue;
+    const t = db.findByDbId(id);
+    if (t && t.previewUrl) out.push({ seedTrackId: t.id, query: `${t.artist} - ${t.title}`, artist: t.artist, title: t.title, bpm: Math.round(t.bpm) });
+  }
+  return out;
+}
+
 export function remainingSeeds(deviceId: string, mode: QuizMode = "depth"): SeedOption[] {
+  if (mode === "retest") return retestSeeds(deviceId);
   const done = new Set(
     (store.prepare("SELECT DISTINCT seed_track_id AS id FROM taste_verdicts WHERE device_id = ? AND COALESCE(mode, 'depth') = ?").all(deviceId, mode) as { id: number }[])
       .map((r) => r.id),
