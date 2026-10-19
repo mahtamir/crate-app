@@ -118,13 +118,54 @@ Seeds known to be in the library: `Ignez - Euphoria`, `Alignment - Attack`. **`F
 is searchable in the app but was not found in the library by `recipecheck`** — check what Crate
 actually stores as the seed before relying on it.
 
-### Then two testers
-- **Send the same words to each.** Something like: *"Open this link, search a track you know, listen
-  to each match and say whether it belongs next to it. There are no right answers — I want your ear."*
+### Then two testers — do not make them search
+
+Asking a tester to think up seeds is slow and most will not finish. **Their own past searches are
+already in the database** and should be used as the seed list.
+
+`usage_events` stores one row per search — `event_type = 'search'`, `detail` = exactly what they
+typed — joined to `devices.name` (`engine/access.ts:24-39, 268-276`; written at `server.ts:545`).
+This read-only command lists them, and was tested against a database with a known answer:
+
+```
+cd ~/Crate && node -e 'const{DatabaseSync}=require("node:sqlite");const d=new DatabaseSync(process.env.CRATE_DB_PATH||"data/crate.sqlite");const rows=d.prepare("SELECT COALESCE(dv.name,?) AS who, ue.detail AS q, COUNT(*) AS n, MAX(ue.created_at) AS last FROM usage_events ue LEFT JOIN devices dv ON dv.device_id=ue.device_id WHERE ue.event_type=? AND ue.detail IS NOT NULL AND length(ue.detail)>0 GROUP BY who, ue.detail ORDER BY who, n DESC, last DESC").all("?","search");let who="";for(const r of rows){if(r.who!==who){who=r.who;console.log("\n"+who);}console.log("   "+String(r.n).padStart(3)+"x  "+String(r.last).slice(0,10)+"  "+r.q);}console.log("\ntotal distinct searches: "+rows.length);'
+```
+
+So a tester opens the link and **starts rating immediately**, on seeds they chose themselves weeks
+ago. No typing, no thinking up tracks.
+
+**Filter the list first.** Some older searches no longer resolve to a stored seed — `recipecheck`
+found four of them. A seed `db.findByQuery` cannot find must be dropped before the quiz is built,
+not discovered mid-test.
+
+### Two matches per seed — but choose them for contrast
+
+Two per seed is the right length. **Which two decides whether the data is worth anything.**
+
+If both come off the top of page one they will be near-identical on every number Crate has — same
+tempo, same key, both scoring 9.8–10.0 — and the two verdicts will not separate anything, however
+honestly they are given.
+
+So, per seed: **one from the top (rank 1–5) and one from deeper (rank 40–80).** Both are tracks
+Crate would really serve. Show them in random order and do not say which is which.
+
+That turns the quiz into a direct test of **the biggest open question in the engine: does Crate's own
+ranking predict the ear at all?** If the deep track wins as often as the top one, the score is noise.
+There is already a hint of exactly that — in the seven verdicts of 2026-10-19 the track Mahta liked
+best was the lowest-ranked of the seven, and the two she rejected outright were ranked #1 and #3.
+Seven tracks proves nothing; forty would.
+
+### Handing it over
+- **Send the same words to each.** Something like: *"Open this link. It plays a track you searched
+  before, then two others. Say whether each one belongs next to it. There are no right answers — I
+  want your ear."*
 - **Do not tell them what is being looked for.** Not the psytrance, not the labels, nothing about the
-  score. If they know the hypothesis they will answer it.
+  score or the ranking. If they know the hypothesis they will answer it.
 - **They answer on their own device, independently, not sitting next to her.**
 - Their device id separates them automatically — nothing extra to set up.
+
+**Mahta still searches her own seeds.** Her forty verdicts are the reference set and should cover
+more than one tempo and more than one mood; the tester shortcut is about their time, not hers.
 
 ### Reading the two against each other
 
