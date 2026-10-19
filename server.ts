@@ -13,6 +13,7 @@ import * as access from "./engine/access";
 import * as feedback from "./engine/feedback";
 import * as saved from "./engine/saved";
 import * as taste from "./engine/taste";
+import { filterByFollowers, parseTier } from "./engine/filter";
 import { artistsOverlap } from "./engine/normalize";
 import type { AnalyzedTrack } from "./engine/types";
 
@@ -681,10 +682,15 @@ async function startServer() {
       // final loop - scoring costs the same either way - so this is free, and it is the only way to
       // tell a DJ how deep the crate actually goes ("17-32 of 214") instead of just handing them 16.
       const ranked = findMatches(seed, sortBy, matchPriority, RANKED_CEILING, alreadyDug);
-      const matches = ranked.slice(0, MATCHES_SENT);
+      // The follower filter on the server, where it can reach past the 64 the browser receives. Off
+      // unless CRATE_SERVER_FILTER is set; with it off the browser filters as it always did. See
+      // engine/filter.ts for why it never pads and never re-sorts.
+      const serverFiltered = !!process.env.CRATE_SERVER_FILTER && parseTier(followerFilter) !== "any";
+      const pool = serverFiltered ? filterByFollowers(ranked, parseTier(followerFilter)) : ranked;
+      const matches = pool.slice(0, MATCHES_SENT);
       const librarySize = db.countTracks();
       console.log(`   seed: ${seed.artist} - ${seed.title} | ${seed.bpm} BPM | key ${toCamelot(seed.pitch, seed.mode) ?? "unknown"} | energy ${seed.energy ?? "unknown"} | source ${seed.source}`);
-      console.log(`   ${matches.length} matches sent of ${ranked.length} found, from a library of ${librarySize} tracks`);
+      console.log(`   ${matches.length} matches sent of ${pool.length} found${serverFiltered ? ` (${followerFilter} filter on the server, ${ranked.length} before it)` : ""}, from a library of ${librarySize} tracks`);
 
       // withPlayback can cost a Deezer call per track, so refreshing all 64 would make every search
       // four times slower and eat the quota the preview job needs. Only the first page is refreshed
@@ -762,7 +768,7 @@ async function startServer() {
         tracks: results,
         seed_track: seedTrack,
         total_matches: results.length,
-        total_found: ranked.length,
+        total_found: pool.length,
         page_size: PAGE_SIZE,
         library_size: librarySize,
         message: results.length === 0
