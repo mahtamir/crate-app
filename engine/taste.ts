@@ -56,14 +56,20 @@ const RANK_DEPTH = 80;
 const MIN_RANKED = 40;
 
 /**
- * The three depths a candidate is drawn from. Never two from one band: the whole question is
- * whether Crate's own ranking predicts the ear, and two tracks off the top of page one would be
- * near-identical on every number it has.
+ * The three depths a candidate is drawn from, and the exact rank taken from each.
+ *
+ * Never two from one band: the whole question is whether Crate's own ranking predicts the ear, and
+ * two tracks off the top of page one would be near-identical on every number it has.
+ *
+ * The rank is FIXED rather than drawn at random inside the band, so everyone judging a given seed
+ * judges the same three records. That is what makes "did Dokatanna and Mahta agree on this track"
+ * a question with an answer - with a random pick per person they would be rating different music
+ * and could only ever be compared as averages, which is what the brief rules out.
  */
 const BANDS = [
-  { band: "top", from: 1, to: 5 },
-  { band: "mid", from: 16, to: 30 },
-  { band: "deep", from: 40, to: RANK_DEPTH },
+  { band: "top", at: 3, from: 1, to: 5 },
+  { band: "mid", at: 23, from: 16, to: 30 },
+  { band: "deep", at: 60, from: 40, to: RANK_DEPTH },
 ] as const;
 
 /** The quiz always runs on the app's default settings, and stores that it did. */
@@ -71,10 +77,8 @@ export const QUIZ_PRIORITY: MatchPriority = "balanced";
 export const QUIZ_FILTERS = { followers: "any", sort: "match" };
 
 /**
- * The seeds behind `/tastetest?picked=1` - chosen by Mahta on 2026-10-19 and written as she typed
- * them, give or take the word order. Everyone else is asked about their own past searches; this
- * list exists only because her own history is 825 searches deep and would bury a deliberate choice.
- * `npm run seedcheck -- --picked` says whether each one still resolves on the live pool.
+ * Seeds Mahta chose by hand on 2026-10-19, written as she typed them give or take the word order.
+ * They open the shared list. `npm run seedcheck -- --picked` says which still resolve.
  */
 export const PICKED_SEEDS = [
   "Carl Finlow - Anomaly",
@@ -83,6 +87,73 @@ export const PICKED_SEEDS = [
   "100hz - The Field",
   "Bloodtone - Axiom",
 ];
+
+/**
+ * Whose past searches the shared list is built from, by the name stored on their device.
+ *
+ * Everyone answers the SAME list, including people who never searched these tracks - they are DJs,
+ * and judging whether two records sit together does not require having looked one of them up.
+ * One list is also the only way to ask whether two people agree about a particular track rather
+ * than comparing two averages.
+ */
+export const SHARED_PEOPLE = ["Matt", "Dokatanna", "Rafaan", "himan"];
+
+/**
+ * Searches whose text resolves to a record the person plainly did not mean, checked by hand on
+ * 2026-10-19. "reflex blue" finds Reflex - Blue Suede Shoes when the artist Reflex Blue is in the
+ * library; "jerome hill" finds Jerome - Silent Hill when they meant Jerome Hill. An answer about
+ * the wrong seed tells us nothing. Matched on the whole typed query, so "Jerome hill plastic jam"
+ * - which resolves correctly - is untouched.
+ */
+const EXCLUDED_QUERIES = new Set(["reflex blue", "jerome hill"]);
+
+/** How many seeds the shared list holds, and how far back to look per person to fill it. */
+export const SHARED_SEED_LIMIT = 24;
+const SCAN_PER_PERSON = 30;
+
+/**
+ * The shared list, cached: building it resolves up to a hundred search strings against the whole
+ * track table, which is far too slow to repeat on every page load. Ten minutes is long enough that
+ * a test session never pays for it twice and short enough that a fix lands without a restart.
+ */
+let sharedCache: { at: number; seeds: SeedOption[] } | null = null;
+const SHARED_CACHE_MS = 10 * 60 * 1000;
+
+/**
+ * One fixed list of seeds for everybody: Mahta's hand-picked ones first, then the four testers'
+ * own past searches taken in turn - one from each, round after round - so no single person's taste
+ * fills the list. The order is the same for everyone and does not change between people.
+ */
+export function sharedSeeds(limit = SHARED_SEED_LIMIT): SeedOption[] {
+  if (sharedCache && Date.now() - sharedCache.at < SHARED_CACHE_MS) return sharedCache.seeds;
+
+  const out = resolveQueries(PICKED_SEEDS);
+  const seen = new Set(out.map((s) => s.seedTrackId));
+
+  const byPerson = SHARED_PEOPLE.map((name) => {
+    const row = store
+      .prepare("SELECT device_id FROM devices WHERE name = ? COLLATE NOCASE ORDER BY created_at ASC LIMIT 1")
+      .get(name) as { device_id: string } | undefined;
+    return row ? seedsForDevice(row.device_id, SCAN_PER_PERSON) : [];
+  });
+
+  for (let round = 0; out.length < limit; round++) {
+    let addedThisRound = false;
+    for (const list of byPerson) {
+      if (out.length >= limit) break;
+      const s = list[round];
+      if (!s || seen.has(s.seedTrackId)) continue;
+      seen.add(s.seedTrackId);
+      out.push(s);
+      addedThisRound = true;
+    }
+    // Every list is exhausted; the shared set is simply smaller than the cap.
+    if (!addedThisRound && byPerson.every((l) => round >= l.length)) break;
+  }
+
+  sharedCache = { at: Date.now(), seeds: out };
+  return out;
+}
 
 export interface SeedOption {
   seedTrackId: number;
@@ -148,7 +219,8 @@ export function seedsForDevice(deviceId: string, limit = 60): SeedOption[] {
     GROUP BY lower(trim(detail)) ORDER BY last DESC
   `).all(deviceId) as { q: string; last: string }[];
 
-  return resolveQueries(rows.map((r) => r.q), limit);
+  const usable = rows.map((r) => r.q).filter((q) => !EXCLUDED_QUERIES.has(q.trim().toLowerCase()));
+  return resolveQueries(usable, limit);
 }
 
 /** The same list built from a given set of queries - how a hand-picked seed set is resolved. */
@@ -178,11 +250,12 @@ export function buildQuiz(deviceId: string, seedTrackId: number): Quiz | null {
   if (ranked.length < MIN_RANKED) return null;
 
   const chosen: ChosenCandidate[] = [];
-  for (const { band, from, to } of BANDS) {
-    // Ranks are 1-based, as a person reads them off a page, so rank N is index N-1.
+  for (const { band, at, from, to } of BANDS) {
+    // Ranks are 1-based, as a person reads them off a page, so rank N is index N-1. A short list
+    // falls back to the deepest rank the band still has rather than dropping the band entirely.
     const last = Math.min(to, ranked.length);
     if (last < from) continue;
-    const rank = from + Math.floor(Math.random() * (last - from + 1));
+    const rank = Math.min(at, last);
     const m = ranked[rank - 1];
     chosen.push({ trackId: m.track.id, band, rank, score: m.score });
   }

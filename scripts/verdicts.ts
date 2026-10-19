@@ -83,6 +83,29 @@ async function main() {
       if (decided < 20) console.log(`  n=${decided} is small. Treat this as a hint, not a rate.`);
     }
   }
+  // Everyone answers the same seeds, so "did these two agree about THIS track" is answerable.
+  // Printed as who-picked-what, never as an agreement score: Mahta's answers are the reference -
+  // Crate is her crate - and a tester disagreeing with her is not a tie to be averaged away.
+  const bySeed = new Map<number, { who: string; pick: string }[]>();
+  for (const v of all) {
+    const band = v.candidates.find((c) => c.trackId === v.pickedTrackId)?.band;
+    bySeed.set(v.seedTrackId, [
+      ...(bySeed.get(v.seedTrackId) ?? []),
+      { who: v.who, pick: v.pickedNone ? "none" : band ?? "?" },
+    ]);
+  }
+  const shared = [...bySeed].filter(([, rows]) => new Set(rows.map((r) => r.who)).size > 1);
+  if (shared.length > 0) {
+    console.log(`\n${"=".repeat(96)}\nSeeds more than one person answered\n`);
+    for (const [seedId, rows] of shared) {
+      const picks = rows.map((r) => `${r.who}: ${r.pick}`).join("  ·  ");
+      const same = new Set(rows.map((r) => r.pick)).size === 1 ? "AGREE" : "differ";
+      console.log(`  ${same.padEnd(6)} ${name(seedId)}`);
+      console.log(`         ${picks}`);
+    }
+    console.log(`\n  ${shared.length} seeds answered by more than one person.`);
+  }
+
   console.log("\nReported per person on purpose: averaging different people's taste builds a matching engine for nobody.\n");
 }
 

@@ -541,10 +541,9 @@ async function startServer() {
   app.get("/api/tastetest/seeds", (req, res) => {
     const deviceId = tasteDevice(req, res);
     if (!deviceId) return;
-    // ?picked=1 is the hand-picked set, chosen with Mahta rather than read from her history: her
-    // own 825 searches would bury five deliberate seeds. Everyone else gets their own searches.
-    const seeds = req.query.picked === "1" ? taste.resolveQueries(taste.PICKED_SEEDS) : taste.seedsForDevice(deviceId);
-    res.json({ seeds, answered: taste.verdictCount(deviceId) });
+    // One list for everybody, so two people's answers about the same track can be compared
+    // directly instead of only as averages. Built in engine/taste.ts.
+    res.json({ seeds: taste.sharedSeeds(), answered: taste.verdictCount(deviceId) });
   });
 
   app.get("/api/tastetest/quiz", (req, res) => {
@@ -568,7 +567,10 @@ async function startServer() {
     const played = req.body?.playedMs && typeof req.body.playedMs === "object" ? req.body.playedMs : {};
     const result = taste.saveVerdict(deviceId, seedTrackId, pickedTrackId, Number(req.body?.seedPlayedMs) || 0, played);
     if (result.status === "no_quiz") return res.status(409).json({ error: "That round expired - start the seed again." });
-    res.json({ ok: true, reveal: result.reveal, answered: taste.verdictCount(deviceId) });
+    // The reveal is deliberately NOT sent. Mahta asked for no results on screen, and it is the
+    // safer choice anyway: learning what rank won round three would colour round four. What each
+    // track was is in the stored row, and `npm run verdicts` prints it afterwards.
+    res.json({ ok: true, answered: taste.verdictCount(deviceId) });
   });
 
   // SEARCH: analyze the seed (database first), grow the library around it, match against the library
