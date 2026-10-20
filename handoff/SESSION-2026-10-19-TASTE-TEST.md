@@ -315,7 +315,18 @@ label wins ≥65%; stored field — 99% Wilson lower bound above 50% with ≥10 
 directions; steadiness — 95% Wilson lower bound of "same track again" above 1/3 with ≥8 compared rounds
 (8 of 12 passes, 7 of 12 does not).
 
-**Proposed, not built, awaiting Mahta's yes — "small-artist preference" test (test copy only):**
+**BUILT 2026-10-20 on branch `claude/boost` (NOT on `main`; test copy only):** `CRATE_SMALL_ARTIST_BONUS`
+in `engine/match.ts` (`smallArtistFactor`: full under 5,000 fans, none from 50,000 up or when unknown,
+log-scale between; capped at 0.1; never for the seed's own artist; unset = identical ranking, checked).
+Blind quiz `?mode=boost` (two tracks: best newcomer on page one with the boost at 0.04 = 1.18 points vs the best
+track it pushed off page one; `boostPair` in `engine/taste.ts`). Pre-set bar: **at least 12 decided seeds, 95%
+Wilson lower bound above 50% (10 of 12)**; a miss does not prove the boost useless because her picks repeat
+only ~42%. Tools, all read-only: `npm run seedcheck -- --boost`, `npm run boostcheck` (20 random seeds + cost
+line), `npm run boostcheck -- "Artist - Title"`, `npm run verdicts` (boost section). Tested on planted
+databases only (planted small artist enters at page-one rank 9, pushes off old rank 16; unchanged seed gives
+no pair; switch restored exactly); never run against the live library yet. The proposal below is kept for the record.
+
+**Original proposal, awaiting Mahta's yes — "small-artist preference" test (test copy only):**
 1. A matching switch, e.g. `CRATE_SMALL_ARTIST_BONUS`, off by default (unset = byte-identical ranking),
    favouring artists with fewer fans; size chosen from the live pool, not from this data. Must brief
    Mahta first (CLAUDE.md "no silent changes to matching") and be tested on planted answers.

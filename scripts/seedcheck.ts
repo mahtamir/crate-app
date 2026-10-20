@@ -65,6 +65,26 @@ async function main() {
     process.exit(1);
   }
 
+  // --boost: how many seeds does the small-artist boost change on page one? That is how many seeds
+  // the blind boost quiz can use, so it sets the size of the experiment before anyone listens.
+  if (process.argv.includes("--boost")) {
+    const { sharedSeeds, boostPair } = await import("../engine/taste");
+    const shared = sharedSeeds();
+    let ok = 0;
+    console.log(`\nSHARED QUIZ LIST (${shared.length} seeds) - does the boost change page one?\n`);
+    for (const so of shared) {
+      const seed = db.findByDbId(so.seedTrackId)!;
+      const pair = boostPair(seed);
+      if (pair) ok++;
+      console.log(`  ${(seed.artist + " - " + seed.title).slice(0, 46).padEnd(46)} ${pair ? `in: #${String(pair.inn.rank).padStart(2)} ${String(pair.inn.m.track.artistFans ?? "?").padStart(6)} fans   out: was #${String(pair.out.rank).padStart(2)} ${String(pair.out.m.track.artistFans ?? "?").padStart(7)} fans` : "no change"}`);
+    }
+    console.log(`\n  ${ok} of ${shared.length} shared seeds can fill a boost pair. The bar needs 12 decided seeds, so fewer than 12 here means the experiment is too small.`);
+    const sample = [...db.samplePlayableInBand(0, 115, 10), ...db.samplePlayableInBand(115, 136, 10), ...db.samplePlayableInBand(136, 400, 10)];
+    const okS = sample.filter((seed) => boostPair(seed)).length;
+    console.log(`  Random sample of ${sample.length} playable seeds: ${okS} change on page one.\n`);
+    return;
+  }
+
   // --label: how many seeds can fill the LABEL quiz (a same-label track by another artist inside
   // the first 100 ranks, and a different-label track at a similar rank)? Reports the shared quiz
   // list and a random sample of the whole pool, so the second figure is a rate and the first is

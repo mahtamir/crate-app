@@ -22,6 +22,17 @@ const PASS_MARK = 0.65;
  *  same-label one must win at least 65% of the times either is picked. At 50% a shared label tells
  *  us nothing about the ear. */
 const LABEL_PASS_MARK = 0.65;
+/** The small-artist test (2026-10-20), bar fixed before anyone listened: across at least 12 decided
+ *  seeds, the 95% Wilson lower bound of "picked the track the boost brings in" must be above 50% - for
+ *  12 decided that means 10 of 12. A "none of them" is not a win. Her picks repeat only ~42% of the
+ *  time (retestcheck), so this can only ever detect a strong preference; a miss does not prove the
+ *  boost useless, it means no strong effect was heard. */
+const BOOST_MIN_DECIDED = 12;
+function wilsonLow95(k: number, n: number): number {
+  if (n === 0) return 0;
+  const z = 1.96, p = k / n, z2 = z * z;
+  return (p + z2 / (2 * n) - z * Math.sqrt((p * (1 - p)) / n + z2 / (4 * n * n))) / (1 + z2 / n);
+}
 /** Answers where nothing was really listened to are shown but kept out of the rate. */
 const MIN_LISTEN_MS = 5000;
 
@@ -39,7 +50,8 @@ async function main() {
   if (careful) console.log("\n*** SECOND SITTING (careful listening) - not the first sitting ***");
   const all = every.filter((v) => v.mode === (careful ? "retest" : "depth"));
   const labelAll = every.filter((v) => v.mode === "label");
-  if (all.length === 0 && labelAll.length === 0) {
+  const boostAll = every.filter((v) => v.mode === "boost");
+  if (all.length === 0 && labelAll.length === 0 && boostAll.length === 0) {
     console.log("\nNo answers stored yet.\n");
     return;
   }
@@ -140,6 +152,33 @@ async function main() {
       for (const v of rows) {
         const picked = v.pickedNone ? "none" : v.candidates.find((c) => c.trackId === v.pickedTrackId)?.band ?? "?";
         console.log(`     ${name(v.seedTrackId)}  -> picked ${picked}  (same-label rank ${v.candidates.find((c) => c.band === "label_same")?.rank}, other rank ${v.candidates.find((c) => c.band === "label_other")?.rank})`);
+      }
+    }
+  }
+
+  // The small-artist experiment, per person, never merged.
+  if (boostAll.length > 0) {
+    console.log(`\n${"=".repeat(96)}\nSMALL-ARTIST EXPERIMENT - is the track the boost brings onto page one better than the one it pushes off?\n`);
+    const people = new Map<string, typeof boostAll>();
+    for (const v of boostAll) people.set(`${v.who}\u0000${v.deviceId}`, [...(people.get(`${v.who}\u0000${v.deviceId}`) ?? []), v]);
+    for (const [key, rows] of people) {
+      const [who] = key.split("\u0000");
+      let inn = 0, out = 0, none = 0;
+      for (const v of rows) {
+        const band = v.candidates.find((c) => c.trackId === v.pickedTrackId)?.band;
+        if (v.pickedNone) none++; else if (band === "boost_in") inn++; else if (band === "boost_out") out++;
+      }
+      const decided = inn + out;
+      console.log(`  ${who}: boost's track ${inn} · the one it pushed off ${out} · none ${none}   (${rows.length} seeds)`);
+      if (decided < BOOST_MIN_DECIDED) console.log(`  Only ${decided} decided seeds - fewer than ${BOOST_MIN_DECIDED}, so no verdict yet.`);
+      else {
+        const low = wilsonLow95(inn, decided);
+        console.log(`  Boost's track won ${inn} of ${decided} (${Math.round((100 * inn) / decided)}%, 95% lower bound ${low.toFixed(2)}). Bar set before listening: lower bound above 0.50. ${low > 0.5 ? "PASS - a strong preference for the boosted track." : "NOT A PASS: no strong preference heard."}`);
+      }
+      for (const v of rows) {
+        const picked = v.pickedNone ? "none" : v.candidates.find((c) => c.trackId === v.pickedTrackId)?.band ?? "?";
+        const bi = v.candidates.find((c) => c.band === "boost_in"), bo = v.candidates.find((c) => c.band === "boost_out");
+        console.log(`     ${name(v.seedTrackId).slice(0, 40).padEnd(40)} picked ${picked.padEnd(10)} in: ${name(bi?.trackId ?? 0).slice(0, 34)} (page-one rank ${bi?.rank}) | out: ${name(bo?.trackId ?? 0).slice(0, 34)} (was rank ${bo?.rank})`);
       }
     }
   }

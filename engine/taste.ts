@@ -200,8 +200,54 @@ interface ChosenCandidate {
  * identically, to see whether the same ear picks the same track again. If it does not, the first
  * answers were partly noise and nothing built on them can be trusted; if it does, they can.
  */
-export type QuizMode = "depth" | "label" | "retest";
-export const parseMode = (raw: unknown): QuizMode => (raw === "label" ? "label" : raw === "retest" ? "retest" : "depth");
+export type QuizMode = "depth" | "label" | "retest" | "boost";
+export const parseMode = (raw: unknown): QuizMode => (raw === "label" ? "label" : raw === "retest" ? "retest" : raw === "boost" ? "boost" : "depth");
+
+/**
+ * The ONE size the small-artist test uses, fixed before anyone listened (2026-10-20): 0.04 is the most
+ * the lift can add, 1.18 points - the same as the related-artist lift. Not tuned: if it fails, a bigger
+ * number is not tried on the same ears, because that is how a chance result gets picked.
+ */
+export const BOOST_TEST_SIZE = 0.04;
+
+/** Runs `fn` with the small-artist switch forced to `size` (or removed), then puts it back exactly. */
+function withBonus<T>(size: number | null, fn: () => T): T {
+  const had = Object.prototype.hasOwnProperty.call(process.env, "CRATE_SMALL_ARTIST_BONUS");
+  const prev = process.env.CRATE_SMALL_ARTIST_BONUS;
+  if (size === null) delete process.env.CRATE_SMALL_ARTIST_BONUS;
+  else process.env.CRATE_SMALL_ARTIST_BONUS = String(size);
+  try { return fn(); }
+  finally {
+    if (had) process.env.CRATE_SMALL_ARTIST_BONUS = prev as string;
+    else delete process.env.CRATE_SMALL_ARTIST_BONUS;
+  }
+}
+
+const BOOST_PAGE = 16;
+
+/**
+ * The pair for the small-artist quiz: what the boost would change on page one of a search.
+ *
+ * Page one is computed twice for the same seed - switch off, then at BOOST_TEST_SIZE - which is
+ * safe to do in one process because findMatches is synchronous and withBonus restores the switch.
+ * IN: the best-ranked track that is on the boosted page but was not on the plain one.
+ * OUT: the best-ranked track that was on the plain page and fell off. Best-vs-best is the strict
+ * comparison, not the flattering one: the newcomer is set against the most deserving loss. Only this
+ * first pair is tested when several tracks change. Null when the boost changes nothing on page one.
+ */
+export function boostPair(seed: AnalyzedTrack): {
+  inn: { rank: number; m: ReturnType<typeof findMatches>[number] };
+  out: { rank: number; m: ReturnType<typeof findMatches>[number] };
+} | null {
+  const off = withBonus(null, () => findMatches(seed, "match", QUIZ_PRIORITY, 60));
+  const on = withBonus(BOOST_TEST_SIZE, () => findMatches(seed, "match", QUIZ_PRIORITY, 60));
+  const offPage = new Set(off.slice(0, BOOST_PAGE).map((m) => m.track.id));
+  const onPage = new Set(on.slice(0, BOOST_PAGE).map((m) => m.track.id));
+  const i = on.slice(0, BOOST_PAGE).findIndex((m) => !offPage.has(m.track.id));
+  const o = off.slice(0, BOOST_PAGE).findIndex((m) => !onPage.has(m.track.id));
+  if (i < 0 || o < 0) return null;
+  return { inn: { rank: i + 1, m: on[i] }, out: { rank: o + 1, m: off[o] } };
+}
 
 const quizzes = new Map<string, ChosenCandidate[]>();
 const quizKey = (deviceId: string, seedTrackId: number, mode: QuizMode) => `${deviceId}:${seedTrackId}:${mode}`;
@@ -300,6 +346,26 @@ export function resolveQueries(queries: string[], limit = 60): SeedOption[] {
 export function buildQuiz(deviceId: string, seedTrackId: number, mode: QuizMode = "depth"): Quiz | null {
   const seed = db.findByDbId(seedTrackId);
   if (!seed || !seed.previewUrl) return null;
+
+  if (mode === "boost") {
+    const pair = boostPair(seed);
+    if (!pair) return null;
+    const picks: ChosenCandidate[] = [
+      { trackId: pair.inn.m.track.id, band: "boost_in", rank: pair.inn.rank, score: pair.inn.m.score },
+      { trackId: pair.out.m.track.id, band: "boost_out", rank: pair.out.rank, score: pair.out.m.score },
+    ];
+    quizzes.set(quizKey(deviceId, seedTrackId, mode), picks);
+    return {
+      seedTrackId: seed.id,
+      seedArtist: seed.artist,
+      seedTitle: seed.title,
+      seedBpm: Math.round(seed.bpm),
+      seedPreviewUrl: seed.previewUrl,
+      candidates: shuffle(
+        picks.map((c) => ({ candidateId: c.trackId, previewUrl: (db.findByDbId(c.trackId) as AnalyzedTrack).previewUrl ?? "" })),
+      ).filter((c) => c.previewUrl),
+    };
+  }
 
   if (mode === "label") {
     const ranked = findMatches(seed, "match", QUIZ_PRIORITY, LABEL_RANK_DEPTH);

@@ -216,6 +216,43 @@ function sceneBonus(seed: AnalyzedTrack, cand: AnalyzedTrack): { bonus: number; 
  */
 const RELATED_ARTIST_BONUS = 0.04;
 
+/**
+ * A gentle lift for smaller artists, OFF unless CRATE_SMALL_ARTIST_BONUS is set to a positive number.
+ *
+ * Why it exists (handoff/SESSION-2026-10-19-TASTE-TEST.md §3.5): in Mahta's careful quiz she picked the
+ * smaller artist in 18 of 23 rounds, and no tester has saved a track by an artist over 50k fans
+ * (0 of 103). Nothing in the ranking favoured the size of the artist at all; the follower filter only
+ * hid tracks in the browser. This is a LEAD from small samples (about 1 in 5 chance one of 21 fields
+ * clears the bar by luck), so it ships as a switch to be judged by ear before anyone sees it.
+ *
+ * The value is the MOST it can add, in the same units as the other lifts (0.04 = 1.18 points, the same
+ * as the related-artist lift; every 0.01 is 0.29 points). It is capped at 0.1 so a typo cannot swamp
+ * the sound. Like every lift here it only ever adds: a big or unknown artist loses nothing, they just
+ * do not gain. It is not given to a track by the seed's own artist, for the reason sceneBonus gives -
+ * it would spend itself pushing the searched artist back up the page.
+ *
+ * Read at call time, so a diagnostic can run one search both ways. Under 5k fans the full value; over
+ * 50k nothing; in between it falls away on a log scale (the tiers the app already uses).
+ */
+const UNDERGROUND_FANS = 5000;
+const ESTABLISHED_FANS = 50000;
+const SMALL_ARTIST_CAP = 0.1;
+
+/** 1 for an underground artist, 0 for an established or unknown one, falling smoothly between. */
+export function smallArtistFactor(fans: number | null): number {
+  if (typeof fans !== "number" || !Number.isFinite(fans) || fans < 0) return 0;
+  if (fans <= UNDERGROUND_FANS) return 1;
+  if (fans >= ESTABLISHED_FANS) return 0;
+  return (Math.log10(ESTABLISHED_FANS) - Math.log10(fans)) / (Math.log10(ESTABLISHED_FANS) - Math.log10(UNDERGROUND_FANS));
+}
+
+function smallArtistBonus(seed: AnalyzedTrack, cand: AnalyzedTrack): number {
+  const raw = Number(process.env.CRATE_SMALL_ARTIST_BONUS);
+  if (!process.env.CRATE_SMALL_ARTIST_BONUS || !Number.isFinite(raw) || raw <= 0) return 0;
+  if (artistsOverlap(seed.artist, cand.artist)) return 0;
+  return Math.min(raw, SMALL_ARTIST_CAP) * smallArtistFactor(cand.artistFans);
+}
+
 export function scoreCandidate(
   seed: AnalyzedTrack,
   cand: AnalyzedTrack,
@@ -275,6 +312,8 @@ export function scoreCandidate(
   const compared = parts.map((p) => p.name);
   if (scene.reason) compared.push(scene.reason);
   if (isRelated) compared.push("related artist");
+  const small = smallArtistBonus(seed, cand);
+  if (small > 0) compared.push("small artist");
 
   if (relation !== "same") compared.push(`${relation}-time`);
 
@@ -296,7 +335,7 @@ export function scoreCandidate(
     (seed.valence !== null ? w.valence : 0);
   const reach = seedWeight / fullWeight;
 
-  const bonus = scene.bonus + (isRelated ? RELATED_ARTIST_BONUS : 0);
+  const bonus = scene.bonus + (isRelated ? RELATED_ARTIST_BONUS : 0) + small;
   const combined = similarity + bonus;
   return {
     track: cand,

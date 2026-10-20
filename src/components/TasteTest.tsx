@@ -50,7 +50,7 @@ export const TasteTest: React.FC = () => {
   // ?mode=label runs the label experiment; ?mode=retest is a second sitting on songs already answered,
   // to see whether the same ear picks the same track again. Same page, same blindness.
   const rawMode = new URLSearchParams(window.location.search).get('mode');
-  const mode = rawMode === 'label' ? 'label' : rawMode === 'retest' ? 'retest' : 'depth';
+  const mode = rawMode === 'label' ? 'label' : rawMode === 'retest' ? 'retest' : rawMode === 'boost' ? 'boost' : 'depth';
 
   const [seeds, setSeeds] = useState<SeedOption[] | null>(null);
   const [at, setAt] = useState(0);
