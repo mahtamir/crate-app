@@ -372,6 +372,38 @@ export function blockedByGenre(t: AnalyzedTrack): boolean {
 }
 
 /**
+ * CRATE_POOL_CUTOFF=YYYY-MM-DD: match as if the library held only what was stored BEFORE that day.
+ * Unset - or anything that is not a plain date - means today's behaviour, byte for byte.
+ *
+ * Why it exists: the pool roughly doubled in the weeks testers began saying matches went general,
+ * and nothing can say whether that, or the ranking, is the cause. This replays the same ranking
+ * code over the older pool so two pages for one seed can be put side by side and judged blind
+ * (`npm run poolcompare`). It is a TEST switch: set it on a copy of the app that reads a COPY of
+ * the database, never on the live server.
+ *
+ * It is not a perfect replay, and the gaps are on purpose left as they are:
+ *  - A track's date is `analyzed_at`, set when it was first stored. A row re-analysed from a better
+ *    source carries the later date, so a few old tracks read as new.
+ *  - Label and genre are blanked on any track (and the seed) whose release lookup ran on or after
+ *    the cutoff, so the scene bonuses fire at the rate they did then. The artist tags the genre
+ *    guard reads, and the related-artist links, have no dates and are today's.
+ *  - Today's rules (the guard, the bonuses) run over the old tracks. Only the pool is rolled back.
+ * Read on every search, not once, so a script can compare a list with and without it.
+ */
+export function poolCutoff(): string | null {
+  const v = (process.env.CRATE_POOL_CUTOFF ?? "").trim();
+  return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null;
+}
+
+/** The track as it stood on the cutoff day: no label or genre that was looked up after it. */
+function asOf(t: AnalyzedTrack, cutoff: string): AnalyzedTrack {
+  if (t.releaseCheckedAt && t.releaseCheckedAt >= cutoff && (t.label !== null || t.genres.length > 0)) {
+    return { ...t, label: null, genres: [] };
+  }
+  return t;
+}
+
+/**
  * `alreadyDug` are tracks already used as a seed in this digging session. Matching works both ways,
  * so the track someone just came from scores near the top of its own match's list - following a match
  * handed back the previous song as the best result and most of the previous list with it, which reads
@@ -396,7 +428,11 @@ export function findMatches(
     ? db.relatedArtistIds(seed.deezerArtistId)
     : undefined;
 
-  const scored = db.findByBpmWindow(seed.bpm, tempoWindow(seed.bpm))
+  // Unset, this is `seed` and the unfiltered pool and nothing below differs from before.
+  const cutoff = poolCutoff();
+  const scoredSeed = cutoff ? asOf(seed, cutoff) : seed;
+  const pool = db.findByBpmWindow(seed.bpm, tempoWindow(seed.bpm));
+  const scored = (cutoff ? pool.filter((t) => t.analyzedAt < cutoff) : pool)
     // sameRecording, not an exact title: a live take or a remaster of the searched track is the
     // searched track. "Everything I Know About Love - Live" slipped through as a separate song and
     // then took the number two slot against the studio version it came from. A REMIX still counts as
@@ -408,7 +444,12 @@ export function findMatches(
     .filter((t) => !!t.previewUrl)
     // Pop, rock, metal and world records sitting at the same tempo. Off unless CRATE_GENRE_GUARD=1.
     .filter((t) => !blockedByGenre(t))
-    .map((t) => scoreCandidate(seed, t, priority, relatedIds))
+    .map((t) => {
+      if (!cutoff) return scoreCandidate(seed, t, priority, relatedIds);
+      // Scored as it stood then, but handed back as stored today so a page shows true labels.
+      const m = scoreCandidate(scoredSeed, asOf(t, cutoff), priority, relatedIds);
+      return m ? { ...m, track: t } : null;
+    })
     .filter((m): m is ScoredMatch => m !== null)
     .sort((a, b) => b.score - a.score || a.bpmDelta - b.bpmDelta);
 

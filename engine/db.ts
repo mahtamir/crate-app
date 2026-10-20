@@ -108,6 +108,7 @@ function rowToTrack(r: any): AnalyzedTrack {
     genres: r.genres ? String(r.genres).split("|").filter(Boolean) : [],
     source: r.source as AnalysisSource,
     analyzedAt: r.analyzed_at,
+    releaseCheckedAt: r.release_checked_at ?? null,
   };
 }
 

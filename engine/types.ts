@@ -41,4 +41,7 @@ export interface AnalyzedTrack extends TrackIdentity, AudioFeatures {
   id: number;
   source: AnalysisSource;
   analyzedAt: string;
+  /** When the label and genre lookup ran (null = never asked). Only read by CRATE_POOL_CUTOFF, to
+   *  tell whether the label on a track existed yet on the date being replayed. */
+  releaseCheckedAt?: string | null;
 }

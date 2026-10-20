@@ -36,7 +36,8 @@
     "verdicts": "tsx scripts/verdicts.ts",
     "filtercheck": "tsx scripts/filtercheck.ts",
     "fieldcheck": "tsx scripts/fieldcheck.ts",
-    "retestcheck": "tsx scripts/retestcheck.ts"
+    "retestcheck": "tsx scripts/retestcheck.ts",
+    "poolcompare": "tsx scripts/poolcompare.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
