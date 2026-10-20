@@ -94,7 +94,11 @@ async function main() {
   const ids = (p: Match[]) => p.map((m) => m.track.id).join(",");
 
   console.log(`\nPOOL COMPARE  -  library ${playable} playable tracks, ${before} (${Math.round((100 * before) / playable)}%) stored before ${cutoff}.`);
-  console.log(`Bar, fixed before looking: the OLDER pool must win on at least 7 of 8 chosen seeds. 6 of 8 is a lean, not a pass.\n`);
+  console.log(`Bar, fixed before looking: the OLDER pool must win on at least 7 of 8 chosen seeds. 6 of 8 is a lean, not a pass.`);
+  // The live app runs with the genre guard on (set in its .env). A run without it shows pages no tester sees.
+  console.log(process.env.CRATE_GENRE_GUARD
+    ? `Genre guard: ON (as on the live app).\n`
+    : `Genre guard: OFF  <-- the live app runs it ON. These pages are NOT what testers see. Run again with DOTENV_CONFIG_PATH=/root/Crate/.env in front.\n`);
 
   // Known-answer control: a cutoff after everything must change nothing.
   const probeSeed = seeds.map((q) => db.findByQuery(q)).find((s) => s);
