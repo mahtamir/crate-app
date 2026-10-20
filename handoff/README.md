@@ -8,7 +8,7 @@ people, so every file says where its facts came from and marks what is uncertain
 ## Read in this order
 
 **Newest (2026-10-19/20): read [SESSION-2026-10-19-TASTE-TEST.md](SESSION-2026-10-19-TASTE-TEST.md) first** - the taste quiz,
-its results, the one lead (she picks smaller artists), a live bug on `main`, and the next step.
+its results, the small-artist boost test (failed 2026-10-20, matching left unchanged), and what is still untried (section 10).
 
 **Starting a matching session? Read [NEXT-SESSION.md](NEXT-SESSION.md) first** (2026-10-15) - the
 brief, what to read, what to measure, what Mahta wants back.

@@ -32,10 +32,12 @@ stale local `data/crate.sqlite` (there is none in the cloud container).
 8. **Pool drift is plausible and partly measured:** 5 of 24 seeds had their rank-3/23/60 tracks change
    within about 14 hours (MEASURED). Why is UNKNOWN. The full cause of the 10-12→10-19 slide is still
    **not established**. See §6.
-9. **A quiz bug is live on `main`**: Confirm saved the last-played clip as 0 s. Fixed only on
-   `claude/retest`. See §2.
-10. **Proposed next step (not built, needs Mahta's yes):** a switch that gently favours smaller artists,
-   off by default, judged blind by ear on 8 seeds with the bar fixed first (§8).
+9. **The quiz timing bug (Confirm saved the last clip as 0 s) is fixed and merged to `main` (`272605f`, 2026-10-20).**
+   It reaches the live site only when Mahta runs the deploy on the server (§1). Whether she has: UNKNOWN.
+10. **2026-10-20, the small-artist boost was built and tested blind and FAILED its pre-set bar:** the boost's
+   track won **9 of 22 (41%)**, bar was 10 of 12+ (95% lower bound 0.23). Decision: **matching is left
+   exactly as it is; the boost stays off and unmerged** (branch `claude/boost`). See §3.8. After this, every
+   idea that could be judged by Mahta's pick-one-of-three ear has been tried and none helped (§10).
 
 ---
 
@@ -43,12 +45,13 @@ stale local `data/crate.sqlite` (there is none in the cloud container).
 
 | thing | state |
 |---|---|
-| `main` | `64dbf45` — the taste test as first built (includes the listening-time bug) |
-| `claude/taste-test` | same commit as `main` |
+| `main` | `272605f` — the taste test, the timing-bug fix, the second sitting and the read-only tools; **no matching code changed**. The follower filter and label quiz are on it too, off unless switched on |
+| `claude/taste-test` | older, `64dbf45` (superseded) |
 | `claude/curated-test` | `132d794` — adds the server-side follower filter (`CRATE_SERVER_FILTER`, off), the **label quiz** (`?mode=label`), `npm run filtercheck`, `npm run seedcheck -- --label` |
 | `claude/fieldcheck` | `e8d4410` — adds `npm run fieldcheck` |
 | `claude/retest` | `07f2715` + this file — adds the **timing-bug fix**, the **second sitting** (`?mode=retest`), `npm run retestcheck`, `--careful` on `verdicts` and `fieldcheck`. **Superset of all of the above.** |
-| `~/Crate-test` (port 3001) | runs `claude/retest` with `CRATE_GENRE_GUARD=1 CRATE_SERVER_FILTER=1`. It **shares the live database**, so searches there grow the real library |
+| `claude/boost` | `3c16ed2` — adds `CRATE_SMALL_ARTIST_BONUS` (off by default), `?mode=boost`, `boostcheck`, `seedcheck --boost`. **Tested, failed, not merged, kept as a record.** |
+| `~/Crate-test` (port 3001) | on 2026-10-20 runs `claude/boost` (was `claude/retest`) with `CRATE_GENRE_GUARD=1 CRATE_SERVER_FILTER=1`. It **shares the live database**, so searches there grow the real library |
 | `~/Crate` (live) | on `main`. **Deploy completion was never shown to the cloud session.** Dokatanna's 4 quiz answers at 12:04 on 10-19 imply `/tastetest` was reachable on the live site. Verify: `cd ~/Crate && git log --oneline -1` |
 
 **What `claude/retest` changes versus `main`** (10 files, +762 −28): no matching code. The one change on
@@ -165,6 +168,32 @@ Code and planted tests exist (§5). Rules she set: keep ranking order, never re-
 popularity, never pad ("curated better than lots of not-matched ones"), look no deeper than
 `CRATE_FILTER_DEPTH` (default 200, my choice, tunable).
 
+### 3.8 Small-artist boost (`?mode=boost`, branch `claude/boost`) — FAILED
+**What it was.** `CRATE_SMALL_ARTIST_BONUS` (engine/match.ts): artists under 5,000 fans get the full lift,
+none from 50,000 up or when the fan count is unknown, log-scale between, never for the seed's own artist,
+capped at 0.1; unset = identical ranking (tested). The quiz showed, per shared seed, the best-ranked
+track the boost brings onto page one (16) against the best-ranked track it pushes off, order shuffled, no
+scores. Size fixed before listening at 0.04 (= 1.18 points, the related-artist lift); a bigger size is NOT to be
+tried on the same ears.
+**Feasibility (MEASURED, `seedcheck -- --boost`):** controls right; 24 of 24 shared seeds changed page one.
+~14 were a clear small-for-big swap; ~8 were small vs small.
+**A mechanism seen on one seed (MEASURED, `boostcheck -- "Dj Babatr - No Stop"`):** the boosted page was 16 of 16
+at 10.0, and a track already at 10.0 (plain #2) fell off page one. Many tracks tie at the ceiling and the
+tie goes to tempo distance (`match.ts`, read earlier), so the boost reshuffles the top rather than nudging it
+(8 of 16 tracks changed on that seed).
+**Result (MEASURED, `verdicts`, account `Test`, 24 seeds):** boost's track **9**, the one it pushed off **13**,
+none **2**. 9 of 22 decided = 41%, 95% lower bound 0.23. Pre-set bar: ≥12 decided and lower bound above 0.50
+(10 of 12). **NOT A PASS.** 13 of 22 for the old order is itself not distinguishable from a coin flip
+(lower bound about 0.39), so the honest reading is "her ear sees no strong difference", with a slight lean
+away from the boost.
+**By-hand check from the pasted output (not a tool, 10 songs, not a rate):** where the pushed-off track was a
+big artist (≳40k fans) against a small one, she picked the big one 6 times, the small one 4. So the lead in
+§0 item 5 ("she picks smaller artists") did **not** carry over into a direct test.
+**Gaps:** the boost section of `verdicts` does not print seconds heard and does not drop thin listens (the
+first sitting had many 1–3 s clips), so it is unknown whether these 22 answers were properly listened to.
+Adding a listening-time column is a print-only change and was offered; Mahta said stop here.
+**Nobody else answered this quiz;** it is one ear.
+
 ---
 
 ## 4. Why did live matching get worse? — what is and is not known
@@ -244,6 +273,8 @@ They open the database read-only, refuse a missing file, and never print `.env`.
 | `npm run fieldcheck` / `-- --careful` | 21 stored fields vs the picks; 99% Wilson bar; hash control; self-test first |
 | `npm run retestcheck` | do the two sittings agree; bar 8 of 12 |
 | `npm run filtercheck` / `-- "Artist - Title"` | old filtered page vs server-filtered page |
+| `npm run boostcheck` / `-- "Artist - Title"` (branch `claude/boost` only) | plain vs boosted page one: 20 random seeds with the cost line, or one seed in full |
+| `npm run seedcheck -- --boost` (branch `claude/boost` only) | how many shared seeds the boost changes on page one |
 
 All refuse a missing or small (<10,000 playable/tracks) database — `engine/db.ts` creates an empty one at
 import otherwise (§9.4 of the previous session). Each runs a known-answer control or self-test first.
@@ -315,18 +346,10 @@ label wins ≥65%; stored field — 99% Wilson lower bound above 50% with ≥10 
 directions; steadiness — 95% Wilson lower bound of "same track again" above 1/3 with ≥8 compared rounds
 (8 of 12 passes, 7 of 12 does not).
 
-**Proposed, not built, awaiting Mahta's yes — "small-artist preference" test (test copy only):**
-1. A matching switch, e.g. `CRATE_SMALL_ARTIST_BONUS`, off by default (unset = byte-identical ranking),
-   favouring artists with fewer fans; size chosen from the live pool, not from this data. Must brief
-   Mahta first (CLAUDE.md "no silent changes to matching") and be tested on planted answers.
-2. A blind, read-only comparison tool: same seed, page 1 with and without the switch, order shuffled,
-   8 seeds, **bar fixed first: the boosted page better on at least 6 of 8**, per person, never merged.
-3. Include the server-side follower filter in the same listening test (its own bar).
-4. Only if both pass: expose as a visible user control defaulting to current behaviour.
-Also worth doing in this order: (a) merge `claude/retest` to `main` to fix the live timing bug;
-(b) the time-machine switch (§4); (c) run measurements A, D, E; (d) a binary per-track
-"belongs / doesn't belong" quiz as a steadier instrument than pick-one-of-three (UNTESTED idea);
-(e) the Essentia 200-clip test only after licences are asked about.
+**Decision 2026-10-20 (Mahta): stop testing knobs. Matching stays exactly as it is.** Small-artist boost
+failed its bar (§3.8) and is not merged. Bars fixed for that test, kept for the record: ≥12 decided seeds and a
+95% Wilson lower bound above 50% on "picked the boost's track". Nothing is built and waiting. The follower
+filter has no result (no pasted `filtercheck`, no verdict) and stays off.
 
 **Open questions:** is `main` on `64dbf45` on the server? Why did the server's pull ask for a password?
 Who is "Test" (assumed Mahta)? Why 92 saves on 10-04? What changed the rank-3/23/60 tracks of five seeds
@@ -340,3 +363,39 @@ Plain words, one screen, one command per message, end with the next step, say ho
 undo it. She is not an engineer and has ADHD. Brief her **before** touching matching. Commands run on the
 server (`root@srv8359654402:~/Crate-test` for tools, `~/Crate` for live). Never print a `.env`. Set the
 pass mark before listening and never move it. After one wrong explanation, measure — do not theorise.
+
+---
+
+## 10. Where this leaves the real problem (mismatches, vibe, style, genre) — written 2026-10-20
+
+Mahta's closing words: "after all still have no idea what to do about mismatches and several vibe and
+style and genres?" Nothing in this session answers that, and the document should not pretend it does.
+
+**What was tried and what it taught.**
+* Does the ranking predict her ear? No (50% / 43%; bar 65%). Does a shared label? Untestable at this size.
+  Does any stored field? One lead (smaller artists, 18 of 23), and the direct test of it (§3.8) did not
+  confirm it. Does a small-artist boost? No (41%).
+* Her pick-one-of-three answers repeat only 42% of the time (chance 33%). **The instrument is too noisy to
+  judge small changes**, so more weight/bonus tweaking judged this way will keep returning "no". That is
+  the main reason to stop this line, not that the ideas were all bad.
+* The code did not change after 10-08. What changed after is the **pool** (more tracks, more labels and
+  genres filled in, growth only from tester searches). §4 lists the evidence; the cause is not established.
+
+**Untried, in the order a fresh session should consider them (each needs Mahta's yes; brief her first):**
+1. **Time machine (§4).** The only experiment that tests the one candidate cause that is not her ears: does
+   an older pool (tracks first stored before 10-09) rank better than today's? Read-only, reversible, no
+   deletion. Needs a pre-set bar and a blind comparison.
+2. **Measurement D** (`handoff/measurements/m_d.sh`): what flagged seed/match pairs have in common versus
+   saved ones. The most direct evidence about *which* matches are called wrong; run it before anything else
+   that needs listening. A, B, E are cheaper still and have never been run.
+3. **A steadier instrument:** a per-track "belongs / doesn't belong" quiz instead of pick one of three. UNTESTED
+   idea; a steadiness test (same track judged twice) must pass before its results are used for anything.
+4. **Tell users less than the system knows:** the 0–10 score is a monotonic stretch (cannot reorder) and
+   is overconfident; Mahta asked about hiding it and making sort/filter do real work. A UI change, not a
+   matching change; judge by whether testers' flags move, not by one ear.
+5. **Outside ears for genre/vibe** (Essentia, shelved: licence is non-commercial/AGPL, ~29 core-hours for
+   53k clips by arithmetic, no aarch64 wheels). Only after the licence question is answered.
+
+**Not to repeat:** a bigger boost on the same ears; choosing weights from `data/crate.sqlite` (stale);
+explaining matching from a grep; counting a post-hoc subgroup as a result.
+
