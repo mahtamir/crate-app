@@ -1,0 +1,47 @@
+PLANTED ANSWERS (written before running anything). CUT = 2026-10-12. Days are UTC.
+
+Tracks (id: artist - title, bpm, playable?, fans, source, arrived, label, genres, label-checked)
+ 10 Alpha - Dark One     128 P   3000 reccobeats       10-05 Kompakt     Electro|Techno  10-06
+ 15 Iota - Restamped     120 -   null reccobeats       10-18 -           -               -      (low id, late date = re-stamp)
+ 20 Beta - Night Drive   126 P  20000 reccobeats       10-05 Kompakt     Electro         10-13
+ 30 Gamma - Slow Thing   100 -  80000 reccobeats       10-10 -           -               10-17 (checked, no label)
+ 40 Delta - Peak Time    130 P 200000 reccobeats       10-12 Drumcode    Techno|Dance    10-13
+ 50 Epsilon - Pop Song    64 P 900000 reccobeats       10-13 Sony        Pop             10-14
+ 60 Zeta - Keyless Seed  128 P   1500 reccobeats-audio 10-14 -           -               -     (no key)
+ 70 Eta - Bpm Only       140 P  40000 deezer-bpm       10-15 Eta Records Electro         10-15 (no key)
+ 80 Delta - Second Peak  131 -  200000 reccobeats      10-16 Drumcode    Techno          10-17
+Grown-from artists: Alpha(101) 10-05, Delta(104) 10-12.  Related links: 101-102, 104-105.
+
+A  per day: 10-05 added2 play2 seedArt1 related1 <5k1 5-50k1 115-135:2 lbl2
+            10-10 added1 play0 | 10-12 added1 play1 seedArt1 >50k1 115-135:1 lbl1
+            10-13 added1 play1 related1 >50k1 <100:1 lbl1 | 10-14 added1 play1 clip1 <5k1 115-135:1 lbl0
+            10-15 added1 play1 bpmOnly1 5-50k1 135-150:1 lbl1 | 10-16 added1 play0 | 10-18 added1 play0
+   before: added3 play2 -> seedArt50 related50 <5k50 5-50k50 115-135:100 lbl100
+   after : added6 play4 -> seedArt25 related25 clip25 bpmOnly25 <5k25 5-50k25 >50k50 <100:25 115-135:50 135-150:25 lbl75
+   genres before: Electro 2 (100%), Techno 1 (50%). after: Dance/Electro/Pop/Techno/(no genre) 1 each (25%)
+   labels before: Kompakt 2t/2a. after: Drumcode, Eta Records, Sony, (no label) 1t/1a each
+   grown per day: 10-05 1 Alpha; 10-12 1 Delta.   re-stamped rows: 1
+
+B  label checks per day: 10-06 1 (lbl1 genre1 old1) | 10-13 2 (lbl2 genre2 old1 new1) | 10-14 1 (lbl1 new1)
+                         10-15 1 (lbl1 new1) | 10-17 2 (lbl1 none1 old1 new1)
+   preview checks: 10-12 1, 10-17 1.  related asked: 10-05 1, 10-12 1, 10-14 1.  tags asked: 10-13 1
+   coverage of playable (label%=genre%): 10-05 2pl 0% | 10-06..10-11 2pl 50% | 10-12 3pl 33% | 10-13 4pl 75%
+                                         10-14 5pl 80% | 10-15..10-19 6pl 83%
+   genre words now (6 playable): Electro 3 50%, Techno 2 33%, Dance 1 17%, Pop 1 17%
+
+C  per day (registered only): 10-06 people1 srch2 uniq1 flag1 undo0 net1 Vibe1 | 10-07 flag1 undo1 net0
+      10-08 save1 | 10-14 people2 srch2 uniq2 flag1 net1 Genre1 | 10-15 people1 srch2 uniq1 flag1 Tempo1
+      10-16 people1 srch1 uniq1 flag1 (no reason) unreg1 | 10-17 srch1 uniq1 flag1 Vibe1 | 10-18 save1 like1 play3
+   before: people1 srch2 uniq1 flag2 undo1 net1 rate1.00 save1   after: people2 srch6 uniq5 flag4 undo0 net4 rate0.80 save1
+   per device: Kave (joined 09-20) before uniq1 net1, after uniq1 net1 | Rafan (joined 10-13) before 0/0, after uniq4 net3
+
+D  live flags: before 1 (F1 Alpha->Beta), after 4 (F3 Delta->Epsilon, F4 Eta->Delta, F6 "daft nob"->Delta, F5 Alpha->Beta)
+   before: n1 seedFound1 qSearched1 sameLabel1 sharedGenre1 liftLabel0 liftGenre0 related1 halfDbl0 far0 candNew0 cand>50k0 seedKeyless0
+   after : n4 seedFound3 qSearched3 sameLabel1 sharedGenre1 liftLabel1 liftGenre0 related2 halfDbl1 far1 candNew3 cand>50k3 seedKeyless1
+   saves before: n1 (seed Alpha, cand Beta) sameLabel1 sharedGenre1 liftLabel0 related1 candNew0
+   saves after : n1 (seed Beta, cand Alpha) sameLabel1 sharedGenre1 liftLabel1 related1 candNew0 ; seed-saved-itself 1
+   baselines: 67% of playable arrived on/after cut (4/6); 33% of playable >50k (2/6)
+
+E  distinct searches (registered): before 1 -> found1 reccobeats1 keyless0 fresh0 label1 links1 <5k1
+   after 5 -> found4 unresolved1 (Daft Nobody) reccobeats2 clip1 bpmOnly1 keyless2 fresh2 label3 links2 <5k2 5-50k1 >50k1
+   per day: 10-06 1/1 rb1 | 10-14 2/2 rb1 clip1 keyless1 fresh1 | 10-15 1/1 bpm1 keyless1 fresh1 | 10-16 1/0 | 10-17 1/1 rb1
