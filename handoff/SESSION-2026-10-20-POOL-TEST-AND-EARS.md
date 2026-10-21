@@ -1,0 +1,158 @@
+# SESSION 2026-10-20/21 — is it the pool, who fills page one, and can audio "ears" see her taste
+
+Branch `claude/stoic-fermi-kel1b4` (not merged to `main`). Read after `SESSION-2026-10-19-TASTE-TEST.md`.
+Tags: **MEASURED** (a printout Mahta pasted, or a run in the cloud container), **VERIFIED-CODE**, **INFERRED**,
+**UNKNOWN**. Every bar below was fixed before the data was looked at. Nothing here changed what testers see.
+
+---
+
+## 0. Summary
+
+1. **The pool wave of 10-06..10-12 is NOT what made matches general.** Blind test, 8 seeds, bar "older pool wins
+   5 of 6 picks": it won 3 of 6 (**FAIL**). Without the one close call, 2 of 5. Separately, 41% of the tracks on
+   today's pages arrived after 10-06, against 41% of the pool: **new arrivals are not over-represented at the top.**
+2. **78% of the playable pool arrived as fan-out only** (artists nobody searched or added), but it was already 74% before
+   10-06. Fan-out is not the same as junk: it includes the neighbours of Mahta's hand-picked artists. Holding it all
+   would hide most of the library. The plan to "hold fan-out" was wrong and is withdrawn.
+3. **Mahta's own taste is steady at artist level**: 17 of 20 repeated answers identical (85%; bar 16). This is the first
+   steady instrument (the pick-one-of-three quiz repeated 42%). 40 yes, 18 no, 2 unsure on the 60 artists that fill page one most.
+4. **Page one is very spread out**: 960 slots, 761 distinct artists, 15.1 labels per 16-card page, the 10 most frequent
+   artists 6% of slots. The 18 she rejects fill **5.2% of slots** (0.8 card per page); all 60 reviewed artists fill 18.9%.
+   A hold list is safe but small; hand-reviewing page one cannot scale (long tail).
+5. **Sound-based "ears" see her taste.** Essentia (free, open models) separates her yes from her no at artist level:
+   AUC **0.786** (bar 0.75 and above the 99th percentile of shuffled labels, 0.718). It runs at ~1.6 s per 30 s clip and
+   ~880 MB. **It cannot run on the live server (957 MB RAM total).**
+6. Not yet shown: that re-ranking a seed's candidates by sound gives better PAGES. That test (section 8) is in progress.
+7. The first version of Crate (Sep 26 scaffold) had a scene axis: a hand-typed sub-genre per catalogue track, 25% of the
+   score, plus a relevance gate. It was fake (seed values invented from keywords) and the rebuild `d19b81a` deleted it.
+   Tempo + key were 50% of the score from the start. Nothing replaced the scene axis.
+
+---
+
+## 1. What exists on the branch (all read-only except the one test-only switch)
+
+| thing | what it does |
+|---|---|
+| `CRATE_POOL_CUTOFF=YYYY-MM-DD` (`engine/match.ts`) | matching ignores tracks stored on/after that day and blanks label/genre looked up on/after it. Unset = byte-identical (checked against the old code on a planted library). Test copy only. |
+| `npm run poolcompare` | seeds as two pages (older pool / today), random order, key in `/tmp/poolcompare-key.txt`. Says whether the genre guard is on (it was off in the first run: the worktree had no `.env`; fixed `f6f78c6`). |
+| `npm run artistreview` | the artists that fill page one for 60 real tester searches, shuffled, with a Deezer link; `--round 2` repeats 20; `--score "<r1>" "<r2>"` checks steadiness (bar fixed: 16 of 20 identical, 18 answered twice). Counts go to `/tmp/artistreview-facts.txt`. |
+| `npm run pageexport` | one line per seed: Deezer ids of the top 80 candidates with rank, BPM, score. For trying a re-rank elsewhere. |
+
+Server facts (MEASURED 10-21): **957 MB RAM total, ~550 MB available; 25 GB disk, 17 GB free; Python 3.10.12.**
+The tools run from a git worktree `~/Crate-pc` (detached at the branch tip, `node_modules` symlinked) against
+`~/backups/work-copy.sqlite`, a copy of `~/backups/crate-2026-10-20-07-35.sqlite` (VACUUM INTO snapshot, 58,895 tracks,
+integrity ok). Undo: `cd ~/Crate && git worktree remove --force ~/Crate-pc && rm ~/backups/work-copy.sqlite`.
+Always pass `DOTENV_CONFIG_PATH=/root/Crate/.env` so the guard is on.
+
+---
+
+## 2. The pool test (poolcompare, cutoff 2026-10-06)
+
+Library 53,280 playable, 31,656 (59%) stored before the cutoff. Seeds: Ignez, Fred again.., Finit, 100Hz, Bloodtone,
+Tejada, GRoost, Front 242 (3 of Mahta's picked seeds were not in the library; 8 resolved). She judged 7.
+
+| seed | she picked | older pool was | |
+|---|---|---|---|
+| 1 Ignez | B | A | today's |
+| 2 Fred again.. | B | A | today's |
+| 3 Finit (close call) | A | A | older |
+| 4 100Hz | A | A | older |
+| 5 Bloodtone | B | A | today's |
+| 6 Tejada | "so close" = same | | |
+| 7 GRoost | A | A | older |
+| 8 Front 242 | not judged | | |
+
+Older won 3 of 6 picks (bar 5 of 6). Pages for Ignez and Fred shared 12 of 16 tracks.
+Caveats: one ear that repeats imperfectly; the replay is close, not exact (`analyzed_at` is the first-stored date;
+artist tags and related links have no dates; today's rules run on the old tracks); older notes (45k stored "~10-05")
+do not line up exactly with 31,656 playable before 10-06, so the date split is approximate.
+**Date match, not a cause:** `342ffea` (10-06) raised extras per related artist from 8 to 25, the day the wave began
+(19,430 playable arrived 10-06..10-12). The test says that wave did not push the bad matches up.
+
+## 3. Where the pool came from (`/tmp/core.js`, MEASURED)
+
+Playable by artist origin: seed list 5% (2,827), searched/added by someone 17% (8,870), fan-out only 78% (41,583).
+By period: before 10-06 74% fan-out; 10-06..10-12 83%; 10-13 on 88%. Intake: 31,656 / 19,430 / 2,194 per period.
+120 of the 202 seed-list names were found in the library (names are typed by hand, so B undercounts and A too).
+
+## 4. The artist review
+
+Method: searches testers really ran (everyone in turn, 60 distinct seeds), real matching, top 60 artists by page-one
+slots, shuffled, one playable link each, one question: *would I want this artist in my crate?* (y/n/u; taste, not genre).
+Round 1 (10-20) and round 2 (10-21, 20 artists repeated): **17 of 20 identical (85%), STEADY**. #20 written "not sure,
+n probably" was scored as `u`; scored as `n` it also passes (same 17).
+
+- **YES (40):** Reflex Blue; Cabaret Nocturne; COMPUTER DATA; Adam Pits; Reptant; Setaoc Mass; 1tbsp; Derrick May;
+  OFFL1NX; Kobosil; 3Phaz; Floxytek; Abdul Raeva; Warmduscher/Kai Tracid/Der Verfall; D.Dan; Len Faki; Andy Stott;
+  Call Me Sleeper; Acidus; Phil Berg; Cousin; Demuja; Cirkle; Amadeezy; Dj Babatr; Autarkic; 6EJOU; Beau Didier;
+  You Man; Chlär; SHDW/Obscure Shape; Camion Bazar; Sera J; Atrice; Jon Hopkins; Alignment; Altinbas; I Hate Models;
+  Laurent Garnier; Barker.
+- **NO (18):** Electric Universe; Venom Hardtek; Angelo Ferreri; Mark Broom; Lemtom; QZB; Borrowed Identity; ATOEM;
+  AIROD; BAUGRUPPE90; Synapson; Adrianwave; Delgres; Bon Entendeur; Amelie Lens; AC13; Beborn Beton; Andain.
+- **UNSURE (2):** X-COAST; 999999999.
+
+First look at the rejects (58 artists, **not a finding**): 11 of 18 have under 5k fans; 3 have over 100k; Laurent Garnier
+(108k) is a yes and Amelie Lens (103k) a no, so fame is not the rule; two no's carry drum & bass tags and two trance
+tags, but Alignment and Jon Hopkins have trance tags and are yes. Metadata does not read her taste.
+Facts file: 960 slots, 761 artists, top-10 = 6%, 15.1 labels per page. Interpretation (INFERRED): "less diversity"
+is not repeated artists or labels; it is more likely too many different styles on one page.
+
+## 5. Half/double time, and Spotify (answered while reading)
+
+- Half-time candidate with otherwise identical numbers scores 6.3 against 10.0; with a same-label lift 8.7; with label and
+  related-artist lift 9.9 (real function, synthetic tracks). A DnB track stored at half tempo would get full credit
+  against an 87 BPM seed; nothing can detect that. The Fred again.. page (`explain`, 10-20, MEASURED) was all 140 BPM,
+  same key, 12 ties at 10.0, related-artist lift fired on 0 of the top 30: half-time was not the cause there.
+- Spotify (read 10-20): since Nov 2024 new apps lose audio features, audio analysis, related artists, recommendations;
+  Feb 2026 dev mode needs a Premium owner, 5 users, search max 10, no artist followers/popularity. ReccoBeats already
+  carries Spotify-era numbers, so adding Spotify adds no new numbers. Artist genres are not listed as removed (unconfirmed).
+  Sources: developer.spotify.com blog 2024-11-27, 2026-02-06 and the February 2026 migration guide.
+
+## 6. Essentia ("ears")
+
+Install (cloud container, x86_64, 4 cores, 16 GB, Python 3.13): `pip install --pre essentia-tensorflow` (698 MB venv);
+models Discogs-EffNet embedding (18 MB) + genre_discogs400 head (2 MB). 1.57 s per clip, peak 883 MB (MEASURED).
+- **16-clip probe (hand-picked, NOT a rate):** styles were sensible: QZB/AC13 drum & bass, Electric Universe psy-trance,
+  AIROD goa trance, Angelo Ferreri house, Beborn Beton synth-pop, Kobosil and Laurent Garnier techno, Derrick May acid house.
+- **Pre-registered test on all 58 y/n artists** (one clip each, leave-one-out: mean cosine similarity to the other yes
+  minus to the other no; AUC; pass = AUC ≥ 0.75 AND above the 99th percentile of 5,000 label shuffles):
+  **AUC 0.786 vs 0.718 — PASS.** The 400-style vector (information only, not pre-registered) read 0.844.
+  Limits: 58 artists, one ear, one clip each, artist-vs-artist (not seed-vs-candidate); I had seen the top styles of 16 of
+  these clips before computing.
+- **Licence (essentia.upf.edu/licensing_information.html, read 10-21):** library "Affero GPLv3, for non-commercial
+  applications"; models "CC BY-NC-ND 4.0 for non-commercial use", proprietary licence on request. "Non-commercial" is not
+  defined. Mahta's decision: the app is free and unpaid, **no email for now**; revisit before charging, sponsorship, ads
+  or going public. Practical limits kept: no copying/sharing the models, batch job only, credit Essentia (MTG-UPF).
+  Not legal advice.
+- **Deezer:** clips are analysed and deleted at once; only numbers are kept (the helper's reading of Deezer's guidelines,
+  "local/offline storage of audio strictly forbidden", is unconfirmed).
+- **The live server cannot host it** (957 MB RAM). Heavy analysis must run elsewhere; the server keeps only the vectors.
+  Whole pool by arithmetic: 53k clips × ~1.6 s ≈ 24 core-hours plus download time (~31 h one core, ~8 h on four).
+  Fresh preview URLs cost one Deezer API call each, which shares the live quota: a batch job must stop on
+  `deezer.isQuotaExhausted()`.
+
+## 7. Mistakes made this session (read before trusting anything above)
+
+1. `poolcompare` was first run without the live `.env`, so the genre guard was off and the first printed pages were not what
+   testers see. Cause: I copied the command from tools that were run from `~/Crate` and did not carry the env over. Caught
+   from the other session's habit of setting `DOTENV_CONFIG_PATH`; the tool now prints the guard's state (`f6f78c6`).
+2. I proposed holding all fan-out arrivals. Mahta's `core.js` output showed fan-out is 78% of the pool and includes the
+   neighbours of her curated artists. Withdrawn.
+3. I dropped one entry (rank 65) when copying the Front 242 export line by hand; a rank-sequence check caught it, then my
+   first repair searched for the wrong text. Lesson: validate anything transcribed, and look at the file before patching.
+4. I first described the Essentia result to Mahta as "passed" for a question it had not tested (seed-to-candidate pages).
+   Corrected in the same conversation: the artist-level test says the numbers hold her taste, not that pages improve.
+
+## 8. In progress / next
+
+- **Seed-level sound re-rank test (cloud run):** 8 seeds, top-80 candidates from `pageexport`; Page A = today's top 16, Page B =
+  the same 80 re-ranked by cosine similarity of the Essentia embedding to the seed (tempo gate kept, ≤3 per artist, embedding
+  not the style vector, fixed before computing). Blind A/B, key held by the session. **Bar: the sound page wins 7 of 8 chosen
+  seeds (6 of 7, 5 of 6; at least 6 judged).** Result: see the conversation / next handoff.
+- If it passes: plan the pool-wide analysis off the server; store vectors in a new additive table; blend into matching behind a
+  switch, default off; test on the copy first. If it fails: drop Essentia.
+- Hold list of the 18 rejects: safe, small (5.2% of slots), not shipped.
+- Optional: other DJs answer the same 20 repeated artists to see whether her taste generalises (never merged with hers).
+- Still open from before: how the 10-12 label/genre jump happened, Kave's report, tester activity collapse after 10-14.
+
+How to work with Mahta: unchanged. Plain words, one screen, one command per message, say how to check and how to undo.

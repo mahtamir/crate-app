@@ -10,6 +10,11 @@ people, so every file says where its facts came from and marks what is uncertain
 **Newest (2026-10-19/20): read [SESSION-2026-10-19-TASTE-TEST.md](SESSION-2026-10-19-TASTE-TEST.md) first** - the taste quiz,
 its results, the small-artist boost test (failed 2026-10-20, matching left unchanged), and what is still untried (section 10).
 
+**Latest (2026-10-19 to 10-21), read these before anything else about matching:**
+[SESSION-2026-10-19-TASTE-TEST.md](SESSION-2026-10-19-TASTE-TEST.md), then
+[SESSION-2026-10-20-POOL-TEST-AND-EARS.md](SESSION-2026-10-20-POOL-TEST-AND-EARS.md) (branch `claude/stoic-fermi-kel1b4`:
+the pool test failed its bar, who fills page one, and audio "ears" that can see Mahta's taste).
+
 **Starting a matching session? Read [NEXT-SESSION.md](NEXT-SESSION.md) first** (2026-10-15) - the
 brief, what to read, what to measure, what Mahta wants back.
 
