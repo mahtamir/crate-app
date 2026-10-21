@@ -187,8 +187,18 @@ whoBox.addEventListener("input", function(){ who = whoBox.value.replace(/[^\w .-
 document.getElementById("copy").addEventListener("click", function(){
   var txt = document.getElementById("out").textContent, btn = this;
   function ok(){ btn.textContent = "Copied"; setTimeout(function(){ btn.textContent = "Copy answers"; }, 1500); }
-  function fallback(){ var r = document.createRange(); r.selectNodeContents(document.getElementById("out")); var sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); btn.textContent = "Selected: now copy it"; }
-  if (window.isSecureContext && navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, fallback); else fallback();
+  function select(){ var r = document.createRange(); r.selectNodeContents(document.getElementById("out")); var sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); btn.textContent = "Selected: now copy it"; }
+  /* This page is served over plain http, where navigator.clipboard does not exist on phones. The older
+     route - select a hidden textarea and ask the browser to copy - still works there. */
+  function oldWay(){
+    var ta = document.createElement("textarea"), done = false;
+    ta.value = txt; ta.setAttribute("readonly", ""); ta.style.cssText = "position:fixed;top:0;left:0;opacity:0;font-size:16px";
+    document.body.appendChild(ta); ta.focus(); ta.select(); ta.setSelectionRange(0, txt.length);
+    try { done = document.execCommand("copy"); } catch (e) {}
+    document.body.removeChild(ta);
+    if (done) ok(); else select();
+  }
+  if (window.isSecureContext && navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, oldWay); else oldWay();
 });
 render();
 /* self test, only when the address ends in #selftest: play the first track and report whether time moves */
