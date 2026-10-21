@@ -1,5 +1,5 @@
 import React from 'react';
-import { Compass, Bookmark, UserPlus, Star } from 'lucide-react';
+import { Compass, Bookmark, UserPlus, Star, LogOut } from 'lucide-react';
 import { useSavedCount } from '../lib/collections';
 import { cn } from '../lib/utils';
 
@@ -10,10 +10,11 @@ interface ViewTabsProps {
   onChange: (view: MainView) => void;
   onInvite?: () => void;
   onWhatsNew?: () => void;
+  onSignOut?: () => void;
   hasUnreadNews?: boolean;
 }
 
-export const ViewTabs: React.FC<ViewTabsProps> = ({ active, onChange, onInvite, onWhatsNew, hasUnreadNews }) => {
+export const ViewTabs: React.FC<ViewTabsProps> = ({ active, onChange, onInvite, onWhatsNew, onSignOut, hasUnreadNews }) => {
   const savedCount = useSavedCount();
 
   const tabClass = (isActive: boolean) =>
@@ -64,6 +65,20 @@ export const ViewTabs: React.FC<ViewTabsProps> = ({ active, onChange, onInvite, 
           title="Invite a friend"
         >
           <UserPlus className="w-3.5 h-3.5" />
+        </button>
+      )}
+      {onSignOut && (
+        <button
+          type="button"
+          onClick={onSignOut}
+          className={cn(
+            'w-7 h-7 flex items-center justify-center rounded-[4px] border-[1.5px] border-transparent text-[#A8A8B8] hover:text-white hover:border-[#47106B] cursor-pointer',
+            !onWhatsNew && !onInvite && 'ml-auto'
+          )}
+          aria-label="Sign out"
+          title="Sign out"
+        >
+          <LogOut className="w-3.5 h-3.5" />
         </button>
       )}
     </div>

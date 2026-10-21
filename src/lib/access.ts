@@ -3,7 +3,8 @@
 import axios from 'axios';
 import { clearAllSaved } from './collections';
 import { clearAllVotes } from './votes';
-import { clearSyncState } from './savedPush';
+import { clearSyncState, readSyncState } from './savedPush';
+import { syncSavedWithServer } from './savedSync';
 
 const DEVICE_KEY = 'crate.device.v1';
 
@@ -133,4 +134,31 @@ export function inviteCodeFromUrl(): string | null {
   const pathMatch = window.location.pathname.match(/^\/invite\/([^/]+)$/);
   if (pathMatch) return decodeURIComponent(pathMatch[1]);
   return new URLSearchParams(window.location.search).get('invite');
+}
+
+/**
+ * One last upload of anything that never reached the server (a save made offline), so signing out
+ * cannot lose it. True when nothing unsynced is left; false when the server could not be reached.
+ */
+export async function flushBeforeSignOut(deviceId: string): Promise<boolean> {
+  await syncSavedWithServer(deviceId);
+  return !readSyncState().dirty;
+}
+
+/**
+ * Signs this browser out. Saved tracks and "not a match" marks live on the server under the login,
+ * so clearing this browser's copy loses nothing - it only stops the next person on a shared browser
+ * from seeing them. Getting back in is the beta pass (or the invite code) as ever. Nothing is sent
+ * to the server: clearing the local lists never pushes a delete.
+ */
+export function signOut(): void {
+  try {
+    localStorage.removeItem(DEVICE_KEY);
+    localStorage.removeItem('crate.searchHistory.v1');
+  } catch {
+    // Storage unavailable - the reload that follows starts from the sign-in screen anyway
+  }
+  clearAllSaved();
+  clearAllVotes();
+  clearSyncState();
 }

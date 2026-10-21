@@ -15,6 +15,46 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-10-21-sound-match',
+    date: '2026-10-21',
+    icon: 'AudioLines',
+    tag: 'Improved',
+    title: 'Matches now go by how a track sounds',
+    body: 'Techno for a house track? Drum & bass for Fred again..? That was on me \u{1F624} Matches used to go by tempo, key and mood only. Now Crate also listens, so the vibe is much closer. Still not perfect — flag the ones that miss, that’s how it keeps getting better.',
+  },
+  {
+    id: '2026-10-21-sign-out',
+    date: '2026-10-21',
+    icon: 'LogOut',
+    tag: 'Added',
+    title: 'Sign out',
+    body: 'Lending your phone, or switching to another one? The arrow at the top right signs you out \u{1F6AA} Your saves stay on your account. Keep your beta pass handy, that’s how you get back in.',
+  },
+  {
+    id: '2026-10-21-pool',
+    date: '2026-10-21',
+    icon: 'Library',
+    tag: 'Added',
+    title: 'Crate’s at 54k tracks you can hear',
+    body: 'It was 45k last time \u{1F4C8} More to dig through, and every one of them plays.',
+  },
+  {
+    id: '2026-10-15-waveform-tap',
+    date: '2026-10-15',
+    icon: 'AudioWaveform',
+    tag: 'Improved',
+    title: 'Tap the waveform, play from there',
+    body: 'Tap anywhere on a waveform and it plays from that spot \u{1F446} The intro / drop / outro buttons are gone — they were guessing. You pick the bit you want to hear.',
+  },
+  {
+    id: '2026-10-10-artist-list-tap',
+    date: '2026-10-10',
+    icon: 'MousePointerClick',
+    tag: 'Fixed',
+    title: 'Songs in an artist’s list open every time',
+    body: 'Some songs in an artist’s catalogue did nothing when you tapped them \u{1F644} Fixed. It opens exactly the one you picked.',
+  },
+  {
     id: '2026-10-07-previews',
     date: '2026-10-07',
     icon: 'Play',

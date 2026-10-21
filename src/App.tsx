@@ -21,6 +21,7 @@ import { StartTest } from './components/StartTest';
 import { TasteTest } from './components/TasteTest';
 import { FeedbackBubble } from './components/FeedbackBubble';
 import { WhatsNewSheet } from './components/WhatsNewSheet';
+import { SignOutDialog } from './components/SignOutDialog';
 import { hasUnreadNews } from './lib/whatsNew';
 import { getStoredDevice, pingDevice, fetchMyPass, DeviceInfo } from './lib/access';
 import { syncSavedWithServer } from './lib/savedSync';
@@ -94,6 +95,7 @@ function AccessGatedApp() {
 function MainApp({ device }: { device: DeviceInfo }) {
   const [isInvitePanelOpen, setIsInvitePanelOpen] = useState(false);
   const [isWhatsNewOpen, setIsWhatsNewOpen] = useState(false);
+  const [isSignOutOpen, setIsSignOutOpen] = useState(false);
   const [hasUnread, setHasUnread] = useState(false);
 
   useEffect(() => {
@@ -276,6 +278,7 @@ function MainApp({ device }: { device: DeviceInfo }) {
   if (activeView !== 'search') backLayers.push(() => setActiveView('search'));
   if (isInvitePanelOpen) backLayers.push(() => setIsInvitePanelOpen(false));
   if (isWhatsNewOpen) backLayers.push(() => setIsWhatsNewOpen(false));
+  if (isSignOutOpen) backLayers.push(() => setIsSignOutOpen(false));
   if (isFullScreenPlayerOpen) backLayers.push(() => setIsFullScreenPlayerOpen(false));
 
   const depth = backLayers.length;
@@ -633,6 +636,7 @@ function MainApp({ device }: { device: DeviceInfo }) {
           active={activeView}
           onChange={setActiveView}
           onInvite={() => setIsInvitePanelOpen(true)}
+          onSignOut={() => setIsSignOutOpen(true)}
           onWhatsNew={() => {
             // Only the star's badge clears here. Marking the entries read is left to the sheet, on
             // close - otherwise they are already "seen" by the time it renders and it can never show
@@ -779,6 +783,18 @@ function MainApp({ device }: { device: DeviceInfo }) {
         )}
 
         {isWhatsNewOpen && <WhatsNewSheet onClose={() => setIsWhatsNewOpen(false)} />}
+
+        {isSignOutOpen && (
+          <SignOutDialog
+            device={device}
+            onClose={() => setIsSignOutOpen(false)}
+            onSignedOut={() => {
+              audioEngine.stop();
+              // A full reload, not a state reset: it drops every in-memory list and lands on the sign-in screen
+              window.location.replace('/');
+            }}
+          />
+        )}
 
         <FeedbackBubble deviceId={device.deviceId} hasDockedPlayer={!!currentTrack} />
       </div>
