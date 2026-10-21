@@ -170,7 +170,7 @@ on 6 seeds and is 1.2 and 1.7 BPM on GRoost and Front 242. All candidates had al
 was not in the export, so the key cost is not measured. The one miss is the EBM seed at 166 BPM.
 Limits: one ear (hers repeats imperfectly), 8 seeds, a pass exactly at the bar, candidate set limited to today's top 80.
 
-Next, in this order (nothing built into the app yet):
+Next, in this order (step 3 is now BUILT on branch `claude/stoic-fermi-kel1b4`, switch default OFF - see section 9):
 1. **Replicate with other ears:** the same page shown to 2 to 3 DJ testers, each answering alone, never merged. Bar fixed now:
    at least 2 of 3 pick the sound page on 6 or more of the 8 seeds. Optionally also fresh seeds (testers' real searches).
 2. **Pool-wide analysis off the server:** about 53k clips; ~9 h on four cores; resumable; only vectors kept (1280 floats, or a
@@ -186,3 +186,34 @@ Other: hold list of the 18 rejects (5.2% of slots) is safe but small and not shi
 (label/genre jump on 10-12, Kave's report, tester activity collapse after 10-14) are unchanged.
 
 How to work with Mahta: unchanged. Plain words, one screen, one command per message, say how to check and how to undo.
+
+## 9. The engine feature (built 2026-10-21, switch OFF by default, not on the live server)
+
+What was added, and what it does NOT touch:
+- `engine/sound.ts` - decode a stored float16 vector (lookup table), length-1 scaling, cosine, and the display score
+  (`SOUND_FLOOR` 0.472 / `SOUND_CEIL` 0.880: **provisional, set from 8 seeds**, recalibrate on the live pool).
+- `engine/db.ts` - new table `track_sound (track_id PK, dim, vec BLOB)` (created empty at startup, nothing else changes),
+  `soundVectors(ids)`, `saveSoundVectors(rows)`, `soundCoverage()`. Reads 81 rows per search, never the whole table.
+- `engine/match.ts` - `CRATE_SOUND_RERANK=1` re-orders the first 80 of today's list (after the tempo gate, the genre guard
+  and the 3-per-artist cap) by cosine to the seed. Seed with no vector => today's list untouched. Candidate with no vector =>
+  goes after those with one, in its old order. Past 80 => old order. The shown score follows the new order and never rises
+  down the page. Unset (or anything but "1") => the old code path; the planted-library fingerprint of the switch-off pages is
+  identical to commit 87e9952 (sha1 e8aa4b2e...).
+- `server.ts` - one sentence added to `match_reasoning` when a match was ordered by sound. Nothing else.
+- `scripts/soundtest.ts` (`npm run soundtest`): throwaway library with three planted "scenes" (vectors in scenes, tempo/key/mood
+  random). Known answers: old order cannot see scenes (10 of top 30 = chance); sound order gives 29 of 30; switch-off and
+  empty-table pages identical; partial vectors, seed without vector, malformed row. All pass.
+- `scripts/soundimport.ts` (`npm run soundimport -- index.tsv vectors.f16 [--write]`): dry run by default; checks each vector's
+  track id exists AND its Deezer id matches; refuses a small DB. Tested on a planted DB with real vectors (bad rows counted, not written).
+- `scripts/soundcompare.ts` (`npm run soundcompare`): blind today-vs-sound pages from the real engine, key in /tmp, two controls
+  (sound page is a re-ordering of today's 80; similarities never rise). Bar fixed first: all but one of the chosen seeds.
+- Decoder cross-checked against numpy on 939 real vectors: six cosines equal to six decimals.
+- `analyze_pool.py` (off-repo) now trims torn files on restart.
+
+Limits to remember: tracks stored after the last import have no vector (fall back to today's order) - a periodic top-up run
+is needed if this ships. The score range is provisional. Licence: Essentia AGPL-3.0, models CC BY-NC-ND 4.0 non-commercial;
+ask MTG-UPF before any paid/ad/public use. Nothing here has been shown to a tester.
+
+Order of work from here: (1) whole-pool analysis finishes (off-server, resumable, pushes chunks to `claude/pool-vectors`);
+(2) `soundimport` into a COPY of the live DB; (3) `soundcompare` with her, with `DOTENV_CONFIG_PATH=/root/Crate/.env`; (4) DJ pages
+(`handoff/tests/sound-page-test.html`) for 2-3 DJs, each alone; (5) only then a test copy of the app with the switch on.

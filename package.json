@@ -39,7 +39,10 @@
     "retestcheck": "tsx scripts/retestcheck.ts",
     "poolcompare": "tsx scripts/poolcompare.ts",
     "artistreview": "tsx scripts/artistreview.ts",
-    "pageexport": "tsx scripts/pageexport.ts"
+    "pageexport": "tsx scripts/pageexport.ts",
+    "soundimport": "tsx scripts/soundimport.ts",
+    "soundcompare": "tsx scripts/soundcompare.ts",
+    "soundtest": "tsx scripts/soundtest.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

@@ -726,7 +726,7 @@ async function startServer() {
           underground_score: m.score,
           confidence: m.confidence,
           tempo_relation: m.tempoRelation,
-          match_reasoning: `Compared on ${m.compared.join(", ")}; ${m.bpmDelta.toFixed(1)} BPM apart.`,
+          match_reasoning: `Compared on ${m.compared.join(", ")}; ${m.bpmDelta.toFixed(1)} BPM apart.${m.soundSimilarity !== undefined ? ` Ordered by sound: ${m.soundSimilarity.toFixed(2)} similar.` : ""}`,
           confidence_reasoning: `Measured on both: ${m.compared.join(", ")}. Data: ${describeSource(t.source)} (this track), ${describeSource(seed.source)} (your search).`,
           follower_category: followerTier(t.artistFans),
           artist_follower_count: orUndefined(t.artistFans),

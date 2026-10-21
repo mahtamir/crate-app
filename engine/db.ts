@@ -78,6 +78,50 @@ db.exec(`
   )
 `);
 
+// What each track sounds like (engine/sound.ts): one float16 vector per track, filled in by
+// scripts/soundimport.ts from an analysis done off the server. Empty until then, and an empty table
+// changes nothing - the re-rank falls back to today's order for any track it has no row for.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS track_sound (
+    track_id INTEGER PRIMARY KEY,
+    dim      INTEGER NOT NULL,
+    vec      BLOB NOT NULL
+  )
+`);
+
+/** The stored sound vectors for these tracks, as raw bytes. Tracks with none are simply absent. */
+export function soundVectors(trackIds: number[]): Map<number, Uint8Array> {
+  const out = new Map<number, Uint8Array>();
+  if (trackIds.length === 0) return out;
+  const marks = trackIds.map(() => "?").join(",");
+  const rows = db.prepare(`SELECT track_id, vec FROM track_sound WHERE track_id IN (${marks})`).all(...trackIds) as { track_id: number; vec: Uint8Array }[];
+  for (const r of rows) out.set(r.track_id, r.vec);
+  return out;
+}
+
+/** Stores (or replaces) sound vectors, all or nothing. Returns how many rows were written. */
+export function saveSoundVectors(rows: { trackId: number; dim: number; vec: Uint8Array }[]): number {
+  const ins = db.prepare("INSERT OR REPLACE INTO track_sound (track_id, dim, vec) VALUES (?, ?, ?)");
+  db.exec("BEGIN");
+  try {
+    for (const r of rows) ins.run(r.trackId, r.dim, r.vec);
+    db.exec("COMMIT");
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
+  return rows.length;
+}
+
+/** How much of the playable library has a sound vector - the share the re-rank can speak for. */
+export function soundCoverage(): { playable: number; withSound: number } {
+  const one = (sql: string) => (db.prepare(sql).get() as { n: number }).n;
+  return {
+    playable: one("SELECT COUNT(*) AS n FROM tracks WHERE preview_url IS NOT NULL AND preview_url != ''"),
+    withSound: one("SELECT COUNT(*) AS n FROM track_sound s JOIN tracks t ON t.id = s.track_id WHERE t.preview_url IS NOT NULL AND t.preview_url != ''"),
+  };
+}
+
 function rowToTrack(r: any): AnalyzedTrack {
   return {
     id: r.id,

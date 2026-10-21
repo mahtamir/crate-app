@@ -3,6 +3,7 @@
 import * as db from "./db";
 import { sourceReliability } from "./adapters";
 import { artistsOverlap, normalize, normalizeTitle, sameRecording } from "./normalize";
+import { SOUND_HEAD, cosine, decodeSound, soundRerankOn, soundScore } from "./sound";
 import type { AnalyzedTrack } from "./types";
 
 const MAX_PER_ARTIST = 3;
@@ -148,6 +149,8 @@ export interface ScoredMatch {
   /** Same tempo, or half/double time - a real mix, but not a straight beatmatch. */
   tempoRelation: TempoRelation;
   compared: string[];        // which dimensions contributed
+  /** Cosine of the two tracks' sound vectors (-1..1). Only set when CRATE_SOUND_RERANK ordered this one. */
+  soundSimilarity?: number;
 }
 
 /** 0-10 confidence: share of the comparison that was measured, times the least reliable source. */
@@ -404,6 +407,47 @@ function asOf(t: AnalyzedTrack, cutoff: string): AnalyzedTrack {
 }
 
 /**
+ * CRATE_SOUND_RERANK=1: re-order the best SOUND_HEAD matches by how alike they SOUND to the seed
+ * (cosine of the Essentia vectors in track_sound) instead of by the tempo/key/mood score. Everything
+ * the old ranking decided - which tracks are allowed in, the tempo gate, the genre guard, the cap per
+ * artist - has already happened by here; this only changes the order inside that set.
+ *
+ * Falls back to today's order, untouched, whenever it cannot do better:
+ *  - the seed has no vector (a track stored after the last sound import): the list is returned as is;
+ *  - a candidate has no vector: it goes after the ones that do, in its old order.
+ * Past SOUND_HEAD the list keeps its old order. The displayed score follows the new order: sound
+ * score where there is one, and nobody further down the page ever reads higher than the row above.
+ */
+function rerankBySound(seed: AnalyzedTrack, picked: ScoredMatch[]): ScoredMatch[] {
+  const head = picked.slice(0, SOUND_HEAD);
+  const tail = picked.slice(SOUND_HEAD);
+  const stored = db.soundVectors([seed.id, ...head.map((m) => m.track.id)]);
+  const seedBlob = stored.get(seed.id);
+  const seedVec = seedBlob ? decodeSound(seedBlob) : null;
+  if (!seedVec) return picked;
+
+  const heard: ScoredMatch[] = [];
+  const unheard: ScoredMatch[] = [];
+  for (const m of head) {
+    const blob = stored.get(m.track.id);
+    const vec = blob ? decodeSound(blob) : null;
+    if (!vec) { unheard.push(m); continue; }
+    const sim = cosine(seedVec, vec);
+    heard.push({ ...m, soundSimilarity: sim, score: soundScore(sim), compared: [...m.compared, "sound"] });
+  }
+  // Array.prototype.sort is stable, so equal cosines keep today's relative order.
+  heard.sort((a, b) => (b.soundSimilarity as number) - (a.soundSimilarity as number));
+
+  const out: ScoredMatch[] = [];
+  let ceiling = 10;
+  for (const m of [...heard, ...unheard, ...tail]) {
+    ceiling = Math.min(ceiling, m.score);
+    out.push(m.score > ceiling ? { ...m, score: ceiling } : m);
+  }
+  return out;
+}
+
+/**
  * `alreadyDug` are tracks already used as a seed in this digging session. Matching works both ways,
  * so the track someone just came from scores near the top of its own match's list - following a match
  * handed back the previous song as the best result and most of the previous list with it, which reads
@@ -453,17 +497,21 @@ export function findMatches(
     .filter((m): m is ScoredMatch => m !== null)
     .sort((a, b) => b.score - a.score || a.bpmDelta - b.bpmDelta);
 
-  // Keep the list varied: at most a few tracks per artist
+  // Keep the list varied: at most a few tracks per artist. With the sound re-rank on, the list is
+  // built at least SOUND_HEAD deep so there is a head to re-order; switched off, `want` is `limit`.
+  const rerank = soundRerankOn();
+  const want = rerank ? Math.max(limit, SOUND_HEAD) : limit;
   const perArtist = new Map<string, number>();
-  const picked: ScoredMatch[] = [];
+  let picked: ScoredMatch[] = [];
   for (const m of scored) {
     const a = normalize(m.track.artist);
     const n = perArtist.get(a) ?? 0;
     if (n >= MAX_PER_ARTIST) continue;
     perArtist.set(a, n + 1);
     picked.push(m);
-    if (picked.length >= limit) break;
+    if (picked.length >= want) break;
   }
+  if (rerank) picked = rerankBySound(seed, picked).slice(0, limit);
 
   if (sort === "bpm-asc") picked.sort((a, b) => a.track.bpm - b.track.bpm);
   else if (sort === "bpm-desc") picked.sort((a, b) => b.track.bpm - a.track.bpm);
