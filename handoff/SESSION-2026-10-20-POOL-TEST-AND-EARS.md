@@ -22,7 +22,8 @@ Tags: **MEASURED** (a printout Mahta pasted, or a run in the cloud container), *
 5. **Sound-based "ears" see her taste.** Essentia (free, open models) separates her yes from her no at artist level:
    AUC **0.786** (bar 0.75 and above the 99th percentile of shuffled labels, 0.718). It runs at ~1.6 s per 30 s clip and
    ~880 MB. **It cannot run on the live server (957 MB RAM total).**
-6. Not yet shown: that re-ranking a seed's candidates by sound gives better PAGES. That test (section 8) is in progress.
+6. **Re-ranking a seed's candidates by sound gave pages she preferred on 7 of 8 seeds (bar 7 of 8: PASS, exactly at the bar).**
+   One ear, 8 seeds, blind. Needs a replication (other DJs' ears, fresh seeds) before anything is built into the app. Section 8.
 7. The first version of Crate (Sep 26 scaffold) had a scene axis: a hand-typed sub-genre per catalogue track, 25% of the
    score, plus a relevance gate. It was fake (seed values invented from keywords) and the rebuild `d19b81a` deleted it.
    Tempo + key were 50% of the score from the start. Nothing replaced the scene axis.
@@ -143,16 +144,45 @@ models Discogs-EffNet embedding (18 MB) + genre_discogs400 head (2 MB). 1.57 s p
 4. I first described the Essentia result to Mahta as "passed" for a question it had not tested (seed-to-candidate pages).
    Corrected in the same conversation: the artist-level test says the numbers hold her taste, not that pages improve.
 
-## 8. In progress / next
+## 8. The seed-level sound re-rank test, and what is next
 
-- **Seed-level sound re-rank test (cloud run):** 8 seeds, top-80 candidates from `pageexport`; Page A = today's top 16, Page B =
-  the same 80 re-ranked by cosine similarity of the Essentia embedding to the seed (tempo gate kept, ≤3 per artist, embedding
-  not the style vector, fixed before computing). Blind A/B, key held by the session. **Bar: the sound page wins 7 of 8 chosen
-  seeds (6 of 7, 5 of 6; at least 6 judged).** Result: see the conversation / next handoff.
-- If it passes: plan the pool-wide analysis off the server; store vectors in a new additive table; blend into matching behind a
-  switch, default off; test on the copy first. If it fails: drop Essentia.
-- Hold list of the 18 rejects: safe, small (5.2% of slots), not shipped.
-- Optional: other DJs answer the same 20 repeated artists to see whether her taste generalises (never merged with hers).
-- Still open from before: how the 10-12 label/genre jump happened, Kave's report, tester activity collapse after 10-14.
+Cloud run: 8 seeds, top-80 candidates from `pageexport` (645 unique clips, 633 analysed in 628 s on 4 workers, 13 had no
+Deezer preview). Page A = today's top 16, Page B = the same 80 re-ranked by cosine similarity of the 1280-number Essentia
+embedding to the seed's embedding (tempo gate kept, at most 3 per artist). Embedding, not the style vector, fixed before
+computing. Shown blind on a private page with A/B randomised per seed; the key was not opened until she answered.
+**Bar (fixed first): the sound page wins 7 of 8 chosen seeds (6 of 7, 5 of 6; at least 6 judged).**
+
+| seed | she picked | sound page was | tracks shared by both pages |
+|---|---|---|---|
+| 1 Ignez - Euphoria | A | A | 2 of 16 |
+| 2 Fred again.. - I Luv U | B | B | 2 |
+| 3 Finit (Andy Bros remix) | B | B | 8 |
+| 4 100Hz - The Field | A | A | 2 |
+| 5 Bloodtone - Axiom | A | A | 4 |
+| 6 John Tejada - Feel It | B | B | 3 |
+| 7 GRoost - Plague | B | B | 3 |
+| 8 Front 242 - Matrix MegaHertz | A | **B (today's page won)** | 5 |
+
+**Sound page chosen on 7 of 8 = PASS, exactly at the bar (about 1 in 28 by luck).**
+What it costs (from the export, MEASURED): the sound page averages 8.4/10 on the old tempo+key+mood score against 9.2 for
+today's page, reaching an average of rank 30 to 48 in today's list; mean tempo distance to the seed stays under 1 BPM
+on 6 seeds and is 1.2 and 1.7 BPM on GRoost and Front 242. All candidates had already passed the ±6.5% tempo gate. Key
+was not in the export, so the key cost is not measured. The one miss is the EBM seed at 166 BPM.
+Limits: one ear (hers repeats imperfectly), 8 seeds, a pass exactly at the bar, candidate set limited to today's top 80.
+
+Next, in this order (nothing built into the app yet):
+1. **Replicate with other ears:** the same page shown to 2 to 3 DJ testers, each answering alone, never merged. Bar fixed now:
+   at least 2 of 3 pick the sound page on 6 or more of the 8 seeds. Optionally also fresh seeds (testers' real searches).
+2. **Pool-wide analysis off the server:** about 53k clips; ~9 h on four cores; resumable; only vectors kept (1280 floats, or a
+   smaller reduction checked against the full vectors first). The server's 957 MB RAM rules out running it there.
+   The cloud machine can fetch an id list from the live site over http (checked), so no new code is needed on the server to hand
+   it over; run in chunks and bring results back as a file.
+3. **A new additive table of vectors and a switch, default off:** re-rank only the top ~80 candidates that already passed the
+   tempo gate; seeds or candidates with no vector keep today's behaviour. Test on the copy, then a few DJs, then decide.
+4. A seed searched for the first time has no vector until the next batch: it gets today's ranking that first time.
+
+If it fails the replication: drop Essentia; nothing changed for testers.
+Other: hold list of the 18 rejects (5.2% of slots) is safe but small and not shipped; open items from earlier sessions
+(label/genre jump on 10-12, Kave's report, tester activity collapse after 10-14) are unchanged.
 
 How to work with Mahta: unchanged. Plain words, one screen, one command per message, say how to check and how to undo.
