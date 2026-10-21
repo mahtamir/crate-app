@@ -691,6 +691,10 @@ async function startServer() {
       const pool = serverFiltered ? filterByFollowers(ranked, parseTier(followerFilter)) : ranked;
       const matches = pool.slice(0, MATCHES_SENT);
       const librarySize = db.countTracks();
+      if (process.env.CRATE_SOUND_RERANK === "1") {
+        const bySound = matches.filter((m) => m.soundSimilarity !== undefined).length;
+        console.log(`   sound order: ${bySound} of ${matches.length} sent ordered by sound${bySound === 0 ? " (fell back to the usual order)" : ""}`);
+      }
       console.log(`   seed: ${seed.artist} - ${seed.title} | ${seed.bpm} BPM | key ${toCamelot(seed.pitch, seed.mode) ?? "unknown"} | energy ${seed.energy ?? "unknown"} | source ${seed.source}`);
       console.log(`   ${matches.length} matches sent of ${pool.length} found${serverFiltered ? ` (${followerFilter} filter on the server, ${ranked.length} before it)` : ""}, from a library of ${librarySize} tracks`);
 
