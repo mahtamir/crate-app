@@ -124,7 +124,11 @@ async function main() {
   const dbRaw = new (await import("node:sqlite")).DatabaseSync(process.env.CRATE_DB_PATH!);
   for (const id of dropped) dbRaw.prepare("DELETE FROM track_sound WHERE track_id = ?").run(id);
   dbRaw.close();
+  // Default guard (90% of the head must have a vector): at half coverage the list must be left as today's.
+  check("below the coverage guard, the list is today's (half the head has vectors)", JSON.stringify(page(true, 120)) === JSON.stringify(page(false, 120)));
+  process.env.CRATE_SOUND_MIN_COVERAGE = "0";                  // guard off, to test the fallback order itself
   const part = page(true, 120);
+  delete process.env.CRATE_SOUND_MIN_COVERAGE;
   const head = part.slice(0, 80);
   const firstUnheard = head.findIndex((m) => m.soundSimilarity === undefined);
   check("with partial vectors, vectored tracks come first", firstUnheard > 0 && head.slice(firstUnheard).every((m) => m.soundSimilarity === undefined) && head.slice(0, firstUnheard).every((m) => m.soundSimilarity !== undefined), `${firstUnheard} with sound, then ${head.length - firstUnheard} without`);

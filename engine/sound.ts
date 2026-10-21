@@ -20,6 +20,17 @@ export function soundRerankOn(): boolean {
 export const SOUND_HEAD = 80;
 
 /**
+ * The share of the head (seed excluded) that must have a vector before the re-rank acts. Below it the list
+ * is left exactly as today's: a half-fingerprinted library would otherwise float the few fingerprinted
+ * tracks to the top whatever they sound like, and sink the rest. Set CRATE_SOUND_MIN_COVERAGE=0 to always
+ * act (the old behaviour), or e.g. 0.5 to be looser. Default 0.9.
+ */
+export function soundMinCoverage(): number {
+  const v = Number(process.env.CRATE_SOUND_MIN_COVERAGE);
+  return process.env.CRATE_SOUND_MIN_COVERAGE !== undefined && process.env.CRATE_SOUND_MIN_COVERAGE !== "" && v >= 0 && v <= 1 ? v : 0.9;
+}
+
+/**
  * Where the 0-10 display score for a sound match lives. Cosine between a seed and the 80 candidates
  * the tempo gate lets through, pooled over the 8 test seeds: 5th percentile 0.472, 99th 0.880.
  * PROVISIONAL - set from 8 seeds, so recalibrate on the live pool (npm run soundcompare prints the

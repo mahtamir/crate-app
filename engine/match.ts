@@ -3,7 +3,7 @@
 import * as db from "./db";
 import { sourceReliability } from "./adapters";
 import { artistsOverlap, normalize, normalizeTitle, sameRecording } from "./normalize";
-import { SOUND_HEAD, cosine, decodeSound, soundRerankOn, soundScore } from "./sound";
+import { SOUND_HEAD, cosine, decodeSound, soundMinCoverage, soundRerankOn, soundScore } from "./sound";
 import type { AnalyzedTrack } from "./types";
 
 const MAX_PER_ARTIST = 3;
@@ -414,6 +414,7 @@ function asOf(t: AnalyzedTrack, cutoff: string): AnalyzedTrack {
  *
  * Falls back to today's order, untouched, whenever it cannot do better:
  *  - the seed has no vector (a track stored after the last sound import): the list is returned as is;
+ *  - fewer than CRATE_SOUND_MIN_COVERAGE (default 0.9) of the head have a vector: the list is returned as is;
  *  - a candidate has no vector: it goes after the ones that do, in its old order.
  * Past SOUND_HEAD the list keeps its old order. The displayed score follows the new order: sound
  * score where there is one, and nobody further down the page ever reads higher than the row above.
@@ -425,6 +426,9 @@ function rerankBySound(seed: AnalyzedTrack, picked: ScoredMatch[]): ScoredMatch[
   const seedBlob = stored.get(seed.id);
   const seedVec = seedBlob ? decodeSound(seedBlob) : null;
   if (!seedVec) return picked;
+  // Too few of the head have a vector to speak for it: leave today's list alone.
+  const withVector = head.filter((m) => { const b = stored.get(m.track.id); return !!b && !!decodeSound(b); }).length;
+  if (head.length === 0 || withVector / head.length < soundMinCoverage()) return picked;
 
   const heard: ScoredMatch[] = [];
   const unheard: ScoredMatch[] = [];
