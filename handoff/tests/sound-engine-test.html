@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Page A or B</title>
+<style>
+/* Layout: sticky answer strip on top, one card per seed with two short lists, one player bar fixed at the bottom. */
+:root{
+  --bg:#f3f1ee; --panel:#ffffff; --fg:#1d1b19; --muted:#6b665f; --line:#ddd8d1;
+  --accent:#b3361e; --accent-fg:#ffffff; --pick:#e9efe6; --pickline:#4c7a45; --now:#fbeee9;
+  --mono:ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#171615; --panel:#222120; --fg:#ece8e2; --muted:#a39d94; --line:#37342f;
+  --accent:#ef7a5f; --accent-fg:#1a1210; --pick:#26331f; --pickline:#79a66f; --now:#33211c; color-scheme:dark}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:15px;line-height:1.45;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 110px}
+.wrap{max-width:900px;margin:0 auto}
+header.top{padding:18px 0 8px}
+h1{font-size:25px;line-height:1.15;margin:0 0 8px;text-wrap:balance}
+.lead{margin:0 0 6px;max-width:62ch}
+.rule{color:var(--muted);font-size:13.5px;max-width:70ch;margin:0}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.bar .count{font-weight:600}
+.bar code{font-family:var(--mono);font-size:13px;background:var(--panel);border:1px solid var(--line);padding:4px 8px;border-radius:4px;min-width:0;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
+.bar input{font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:4px;background:var(--panel);color:var(--fg);width:8.5em}
+button{font:inherit;cursor:pointer}
+button.copy{font-weight:600;background:var(--accent);color:var(--accent-fg);border:0;border-radius:4px;padding:7px 12px}
+button:focus-visible,label.opt:focus-within,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.seed{margin-top:20px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px}
+.seed h2{font-size:18px;margin:0;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.seed h2 .n{font-family:var(--mono);color:var(--muted);font-size:13px}
+.seed .meta{color:var(--muted);font-size:13px;margin:2px 0 12px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:700px){.cols{grid-template-columns:1fr}}
+.col{min-width:0;border:1px solid var(--line);border-radius:5px;padding:8px 10px}
+.col.picked{background:var(--pick);border-color:var(--pickline)}
+.col h3{margin:0 0 4px;font-size:13px;letter-spacing:.08em;text-transform:uppercase}
+ol{list-style:none;margin:0;padding:0}
+li{display:grid;grid-template-columns:40px 1fr auto;gap:8px;align-items:center;padding:3px 0;border-top:1px solid var(--line)}
+li:first-child{border-top:0}
+li.on{background:var(--now);border-radius:4px}
+li .t{min-width:0;overflow-wrap:anywhere}
+li .t b{font-weight:600}
+li .bpm{font-family:var(--mono);font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.pb{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--accent);font-size:14px;display:grid;place-items:center;padding:0}
+li.on .pb,.seedplay.on{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.seedplay{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);background:var(--bg);color:var(--accent);border-radius:999px;padding:5px 12px;font-size:13px;font-weight:600}
+.choose{margin-top:12px;display:flex;gap:8px;flex-wrap:wrap}
+label.opt{border:1px solid var(--line);border-radius:5px;padding:9px 12px;cursor:pointer;display:flex;gap:8px;align-items:center;background:var(--bg)}
+label.opt input{accent-color:var(--accent)}
+label.opt.on{border-color:var(--pickline);background:var(--pick);font-weight:600}
+footer{margin-top:24px;color:var(--muted);font-size:13px;max-width:70ch}
+#player{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--panel);border-top:1px solid var(--line);
+  padding:10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+#player .row{max-width:900px;margin:0 auto;display:flex;gap:12px;align-items:center}
+#pp{width:44px;height:44px;border-radius:50%;border:0;background:var(--accent);color:var(--accent-fg);font-size:16px;flex:none}
+#np{min-width:0;flex:1}
+#np .who{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#np .st{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#prog{height:4px;background:var(--line);border-radius:2px;margin-top:5px;overflow:hidden}
+#prog i{display:block;height:100%;width:0;background:var(--accent)}
+#dz{font-size:12.5px;color:var(--accent);text-decoration:none;font-weight:600;flex:none}
+</style></head><body>
+<div class="wrap">
+<header class="top">
+  <h1>Page A or Page B?</h1>
+  <p class="lead">For each seed, hear it, then tap the play buttons on the six tracks of each page. Pick the page with more of the same scene and feeling as the seed. Ignore how well they would mix.</p>
+  <p class="rule">Judge each seed on its own and do not change an answer after you finish. "Can't tell" is a real answer. Which page is which stays hidden until you have answered.</p>
+</header>
+<div class="bar"><span class="count" id="count"></span><label>Your name <input id="who" type="text" maxlength="30" autocomplete="off"></label><code id="out">no answers yet</code><button class="copy" id="copy" type="button">Copy answers</button></div>
+<main id="main"></main>
+<footer>When you finish, tap Copy answers (or press and hold the answers text to select it) and send it to Mahta in a message. Page order is random for every seed. Each page is the six tracks it would show first.</footer>
+</div>
+<div id="player"><div class="row"><button id="pp" type="button" aria-label="Play or pause">&#9654;</button>
+  <div id="np"><div class="who" id="npwho">Tap any play button</div><div class="st" id="npst">Clips are 30 seconds</div><div id="prog"><i id="progi"></i></div></div>
+  <a id="dz" href="#" target="_blank" rel="noopener" hidden>Open in Deezer</a></div></div>
+<script>
+var DATA = [{"n": 1, "name": "Ignez - Euphoria", "bpm": 138, "seedId": "2613853622", "A": [{"id": "560442792", "who": "D.Dan", "title": "Sudan Sedan", "bpm": 138}, {"id": "852379722", "who": "Captain Hook", "title": "Bungee Jump (Protonica Remix)", "bpm": 138}, {"id": "2206283367", "who": "Alignment", "title": "Inner Voice", "bpm": 138}, {"id": "1512992202", "who": "Kosh", "title": "Chaos in the City", "bpm": 138}, {"id": "2077916007", "who": "Altinbas", "title": "Tenacity", "bpm": 140}, {"id": "883666052", "who": "MRD", "title": "First Love", "bpm": 138}], "B": [{"id": "2030097547", "who": "Kuss", "title": "Into The Bright Shadow", "bpm": 139}, {"id": "2804674602", "who": "UFO95", "title": "LAVANDE 01 [240107.2]", "bpm": 138}, {"id": "883666052", "who": "MRD", "title": "First Love", "bpm": 138}, {"id": "2206633997", "who": "Marco Faraone", "title": "Matter of Perspective", "bpm": 138}, {"id": "764497412", "who": "Charlie Sparks (UK)", "title": "Foreign Whispers (Original Mix)", "bpm": 138}, {"id": "711821462", "who": "Charlie Sparks (UK)", "title": "Foreign Whispers", "bpm": 138}]}, {"n": 2, "name": "Fred again.. - I Luv U", "bpm": 140, "seedId": "3698773792", "A": [{"id": "1688364377", "who": "Darzack", "title": "Inflorescence", "bpm": 140}, {"id": "2584810132", "who": "Genex", "title": "Shake It (Beau Didier Remix)", "bpm": 140}, {"id": "3547768811", "who": "D.Dan", "title": "Surfacing", "bpm": 140}, {"id": "2235062427", "who": "SHDW", "title": "The Last Seduction", "bpm": 140}, {"id": "2687938952", "who": "SERA J", "title": "Funk", "bpm": 140}, {"id": "2561651312", "who": "Kangding Ray", "title": "Serotonin", "bpm": 140}], "B": [{"id": "1555245742", "who": "Luca Agnelli", "title": "Thermionic (Nico Moreno remix)", "bpm": 140}, {"id": "1764301267", "who": "Kuss", "title": "Questioning (Kaiser Remix)", "bpm": 140}, {"id": "2894690091", "who": "Funk Assault", "title": "Corporate Cages", "bpm": 140}, {"id": "3085533671", "who": "Chlär", "title": "Fortress of Illusion", "bpm": 139}, {"id": "1246137652", "who": "Mayeul", "title": "Rendlesham Incident (2016 Original Mix)", "bpm": 140}, {"id": "1073856802", "who": "Mayeul", "title": "Rendlesham Incident", "bpm": 140}]}, {"n": 3, "name": "Phunkadelica, Andy Bros - Finit - Andy Bros Remix", "bpm": 118, "seedId": "1555602042", "A": [{"id": "418814302", "who": "Claro Intelecto", "title": "Amino Acid", "bpm": 118}, {"id": "130170796", "who": "747", "title": "Formula (Hypocrite Remix)", "bpm": 118}, {"id": "2205268577", "who": "Red Axes", "title": "Sipoor", "bpm": 118}, {"id": "964338112", "who": "Velmondo", "title": "Infinity (Marvin & Guy Remix)", "bpm": 118}, {"id": "98233646", "who": "cv313", "title": "Dimensional (Live at Club Air Tokyo Japan)", "bpm": 118}, {"id": "972547542", "who": "Kimshies", "title": "Fucked Up Mama (Cabaret Nocturne Remix)", "bpm": 118}], "B": [{"id": "964338112", "who": "Velmondo", "title": "Infinity (Marvin & Guy Remix)", "bpm": 118}, {"id": "2195620457", "who": "Butane", "title": "Inferno Jack (Kalabrese remix)", "bpm": 120}, {"id": "2206765807", "who": "Desire", "title": "Don't Call (Guy Gerber Rework - Radio Edit)", "bpm": 120}, {"id": "1023435232", "who": "You Man", "title": "Altered States", "bpm": 118}, {"id": "140963777", "who": "Talaboman", "title": "The Ghosts Hood", "bpm": 119}, {"id": "567233662", "who": "Stevie R", "title": "Horizon (HearThuG Remix)", "bpm": 118}]}, {"n": 4, "name": "100Hz - The Field (Original Mix)", "bpm": 131, "seedId": "16689942", "A": [{"id": "2907248201", "who": "Layton Giordani", "title": "Better Than U Thought", "bpm": 131}, {"id": "2412787485", "who": "Eats Everything", "title": "Vaccine", "bpm": 131}, {"id": "2221739627", "who": "Radio Cargo", "title": "Cry on the dancefloor", "bpm": 131}, {"id": "2684433552", "who": "Herr Krank", "title": "Only Friends (Sun Mix)", "bpm": 131}, {"id": "1014421932", "who": "Kenneth Bager", "title": "Farmacia (Homage To Frankfurt) (Carl Cox Remix Edit)", "bpm": 131}, {"id": "3527848631", "who": "Project Pitchfork", "title": "Darkness (Real Fucking Evil Mix by God Module)", "bpm": 132}], "B": [{"id": "830143452", "who": "Nachtbraker", "title": "Fatoe Morgana", "bpm": 130}, {"id": "2721526902", "who": "Subjoi", "title": "Doin' Fine", "bpm": 132}, {"id": "519544642", "who": "Sweely", "title": "A Bit Too Much", "bpm": 132}, {"id": "1511708112", "who": "Black Loops", "title": "The Leopold Swag", "bpm": 130}, {"id": "1648916262", "who": "Stones Taro", "title": "Dry Flower", "bpm": 132}, {"id": "11713408", "who": "Los Hermanos", "title": "Quetzel", "bpm": 130}]}, {"n": 5, "name": "Bloodtone - Axiom", "bpm": 124, "seedId": "1287430202", "A": [{"id": "1601991722", "who": "Demuja", "title": "Life", "bpm": 124}, {"id": "3228257141", "who": "Booka Shade", "title": "Electric Birds", "bpm": 124}, {"id": "1145410892", "who": "Raär", "title": "Sometimes I Hear Sirens", "bpm": 124}, {"id": "2795158232", "who": "Helsloot", "title": "Superstition", "bpm": 124}, {"id": "2107201487", "who": "Stereoclip", "title": "Fall From Grace", "bpm": 124}, {"id": "2322211545", "who": "Demuja", "title": "Peggy", "bpm": 124}], "B": [{"id": "2291257975", "who": "Lynnic", "title": "Zuhara (Extended Mix)", "bpm": 124}, {"id": "1783147127", "who": "Angara", "title": "Nightfall (Extended Mix)", "bpm": 124}, {"id": "1417306242", "who": "Ben C", "title": "Sapphire (Original Mix)", "bpm": 125}, {"id": "3253961701", "who": "Hurlee", "title": "In the Movement (Original Mix)", "bpm": 123}, {"id": "3228257141", "who": "Booka Shade", "title": "Electric Birds", "bpm": 124}, {"id": "145175530", "who": "Alex Stein", "title": "Pipe Dream", "bpm": 124}]}, {"n": 6, "name": "John Tejada - Feel It", "bpm": 126, "seedId": "1266226442", "A": [{"id": "2206742227", "who": "Guy Gerber", "title": "Disorientation (Reboot Remix)", "bpm": 126}, {"id": "1249351702", "who": "Monkey Safari", "title": "Can't Sleep", "bpm": 126}, {"id": "349590421", "who": "Sis", "title": "Final Chant", "bpm": 126}, {"id": "2422451915", "who": "Pan-Pot", "title": "Confronted (Dapayk Remix)", "bpm": 126}, {"id": "2769098321", "who": "Flabaire", "title": "Inwards (Original Mix)", "bpm": 126}, {"id": "133559816", "who": "Fluxion", "title": "Origin", "bpm": 126}], "B": [{"id": "71575223", "who": "Secret Cinema", "title": "Supertek (Original Mix)", "bpm": 126}, {"id": "17803076", "who": "Super Flu", "title": "Ueber", "bpm": 126}, {"id": "2317215555", "who": "Youandewan", "title": "On A Hired Sofa", "bpm": 126}, {"id": "1715713287", "who": "Ninetoes", "title": "Finder (Carl Cox Remix)", "bpm": 126}, {"id": "133559816", "who": "Fluxion", "title": "Origin", "bpm": 126}, {"id": "70794208", "who": "Special Request", "title": "Mindwash (Anthony Shakir Remix)", "bpm": 126}]}, {"n": 7, "name": "GRoost - Plague", "bpm": 112, "seedId": "2532308991", "A": [{"id": "3702877512", "who": "Yann Polewka", "title": "Dressed Like a Fella (Ethyène Remix)", "bpm": 112}, {"id": "1590130332", "who": "The Field", "title": "Is This Power", "bpm": 112}, {"id": "497176672", "who": "Orbital", "title": "Analogue Test Oct 16 (Bonus Track)", "bpm": 112}, {"id": "1702925047", "who": "Smash Stereo", "title": "Glory", "bpm": 112}, {"id": "56972251", "who": "Clark", "title": "Fantasm Planes", "bpm": 112}, {"id": "2637246512", "who": "Suki", "title": "Entering the Microverse (Sunrise Mix) (Sunrise Mix)", "bpm": 112}], "B": [{"id": "2692272222", "who": "Revizia", "title": "Inferno", "bpm": 110}, {"id": "916538382", "who": "BrokinPaper", "title": "66023C", "bpm": 110}, {"id": "1643674992", "who": "Mobiius", "title": "Choke", "bpm": 110}, {"id": "2280746527", "who": "Extra Terra", "title": "STEEL", "bpm": 113}, {"id": "2415512705", "who": "One True God", "title": "Heaven", "bpm": 110}, {"id": "1858045007", "who": "Lazerpunk", "title": "Countach (instrumental)", "bpm": 110}]}, {"n": 8, "name": "Front 242 - Matrix MegaHertz", "bpm": 166, "seedId": "34988191", "A": [{"id": "129229274", "who": "Black Tiger Sex Machine", "title": "Infected (Convex Remix)", "bpm": 165}, {"id": "723902672", "who": "Om Unit", "title": "Ruins", "bpm": 165}, {"id": "13509378", "who": "Suicide Commando", "title": "The Exit", "bpm": 165}, {"id": "2657440612", "who": "Jayron", "title": "Kick Selector", "bpm": 165}, {"id": "1925733457", "who": "Angelspit", "title": "Wolf", "bpm": 166}, {"id": "2722162212", "who": "Jayron", "title": "falling for you", "bpm": 165}], "B": [{"id": "1745305497", "who": "Omaks", "title": "5AM", "bpm": 165}, {"id": "1026676652", "who": "Zeds Dead", "title": "Sound Of The Underground (Holly Remix)", "bpm": 170}, {"id": "723902672", "who": "Om Unit", "title": "Ruins", "bpm": 165}, {"id": "1951324577", "who": "Protokseed", "title": "Danse Tribale 2.0", "bpm": 165}, {"id": "2768234741", "who": "Ivy Lab", "title": "Woodland Princess", "bpm": 168}, {"id": "2657440612", "who": "Jayron", "title": "Kick Selector", "bpm": 165}]}];
+var VERSION = "engine-top6";
+var KEY = "soundenginetest-v1";
+var USE_PROXY = location.hostname === "crate-ai.duckdns.org";
+var SILENT = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+var answers = {}, who = "";
+try { answers = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; who = localStorage.getItem(KEY + "-who") || ""; } catch (e) {}
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(answers)); } catch (e) {} }
+function el(tag, attrs, kids){
+  var e = document.createElement(tag);
+  for (var k in (attrs||{})) { if (k === "text") e.textContent = attrs[k]; else if (k === "class") e.className = attrs[k]; else e.setAttribute(k, attrs[k]); }
+  (kids||[]).forEach(function(c){ e.appendChild(c); });
+  return e;
+}
+/* ---- one player for the whole page ---- */
+var audio = new Audio(); audio.preload = "none";
+var cache = {}, unlocked = false, token = 0, cur = null;
+function resolve(id, cb){
+  if (cache[id]) return cb(cache[id]);
+  var name = "__dz" + id + "_" + Math.floor(Math.random()*1e6), done = false, s = document.createElement("script");
+  function cleanup(){ try { delete window[name]; } catch (e) { window[name] = undefined; } if (s.parentNode) s.parentNode.removeChild(s); }
+  window[name] = function(d){ if (done) return; done = true; var r = (d && d.preview) ? {url:d.preview} : {err:"There is no clip for this one"}; cache[id] = r; cleanup(); cb(r); };
+  s.onerror = function(){ if (done) return; done = true; cleanup(); cb({err:"Could not reach Deezer, try again"}); };
+  setTimeout(function(){ if (done) return; done = true; cleanup(); cb({err:"Deezer took too long, try again"}); }, 9000);
+  s.src = "https://api.deezer.com/track/" + id + "?output=jsonp&callback=" + name;
+  document.head.appendChild(s);
+}
+function setNow(item, status, isPlaying){
+  cur = item;
+  document.getElementById("npwho").textContent = item ? item.who + " – " + item.title : "Tap any play button";
+  document.getElementById("npst").textContent = status;
+  var dz = document.getElementById("dz");
+  if (item) { dz.href = "https://www.deezer.com/track/" + item.id; dz.hidden = false; } else dz.hidden = true;
+  document.getElementById("pp").innerHTML = isPlaying ? "&#10074;&#10074;" : "&#9654;";
+  var rows = document.querySelectorAll("[data-tid]");
+  for (var i = 0; i < rows.length; i++) {
+    var on = item && rows[i].getAttribute("data-tid") === item.id;
+    rows[i].classList.toggle("on", !!on);
+    var b = rows[i].querySelector(".pb, .seedplay-b"); if (b && b.classList.contains("pb")) b.innerHTML = (on && isPlaying) ? "&#10074;&#10074;" : "&#9654;";
+  }
+}
+function playItem(item){
+  if (cur && cur.id === item.id && audio.src && audio.src.indexOf("data:") !== 0 && !audio.error) { // same track: toggle
+    if (audio.paused) { audio.play(); } else { audio.pause(); }
+    return;
+  }
+  if (!unlocked) { audio.src = SILENT; var p = audio.play(); if (p && p.catch) p.catch(function(){}); unlocked = true; } // lets iOS play after the lookup
+  var my = ++token;
+  setNow(item, "Loading…", false);
+  resolve(item.id, function(r){
+    if (my !== token) return;
+    if (r.err) { setNow(item, r.err, false); return; }
+    audio.src = USE_PROXY ? "/api/audio-proxy?url=" + encodeURIComponent(r.url) : r.url;
+    var p2 = audio.play(); if (p2 && p2.catch) p2.catch(function(){ setNow(item, "Tap play to start", false); });
+  });
+}
+audio.addEventListener("playing", function(){ if (cur) setNow(cur, "Playing", true); });
+audio.addEventListener("pause", function(){ if (cur && !audio.ended && audio.src.indexOf("data:") !== 0) setNow(cur, "Paused", false); });
+audio.addEventListener("ended", function(){ if (cur) setNow(cur, "Finished", false); document.getElementById("progi").style.width = "0"; });
+audio.addEventListener("timeupdate", function(){ if (audio.duration) document.getElementById("progi").style.width = (100 * audio.currentTime / audio.duration) + "%"; });
+audio.addEventListener("error", function(){ if (cur && audio.src.indexOf("data:") !== 0) setNow(cur, "Could not play this one. Try Open in Deezer", false); });
+document.getElementById("pp").addEventListener("click", function(){ if (!cur) return; if (audio.paused) { if (audio.src && audio.src.indexOf("data:") !== 0) audio.play(); else playItem(cur); } else audio.pause(); });
+/* ---- the page ---- */
+function listFor(letter, items, seedN){
+  var col = el("div", {"class":"col", "id":"col-"+seedN+"-"+letter}, [el("h3", {text:"Page "+letter})]);
+  var ol = el("ol");
+  items.forEach(function(t){
+    var btn = el("button", {"class":"pb", type:"button", "aria-label":"Play "+t.who+" – "+t.title}); btn.innerHTML = "&#9654;";
+    btn.addEventListener("click", function(){ playItem(t); });
+    ol.appendChild(el("li", {"data-tid":t.id}, [btn, el("span", {"class":"t"}, [el("b", {text:t.who}), document.createTextNode(" – " + t.title)]), el("span", {"class":"bpm", text:t.bpm+" BPM"})]));
+  });
+  col.appendChild(ol);
+  return col;
+}
+var main = document.getElementById("main");
+DATA.forEach(function(s){
+  var sec = el("section", {"class":"seed"});
+  var seedItem = {id:s.seedId, who:s.name.split(" - ")[0], title:s.name.split(" - ").slice(1).join(" - ") || s.name};
+  var sb = el("button", {"class":"seedplay", type:"button", "data-tid":s.seedId}); sb.innerHTML = "&#9654; Hear the seed";
+  sb.addEventListener("click", function(){ playItem(seedItem); });
+  sec.appendChild(el("h2", {}, [el("span", {"class":"n", text:"SEED "+s.n}), el("span", {text:s.name}), sb]));
+  sec.appendChild(el("p", {"class":"meta", text:s.bpm+" BPM"}));
+  sec.appendChild(el("div", {"class":"cols"}, [listFor("A", s.A, s.n), listFor("B", s.B, s.n)]));
+  var choose = el("div", {"class":"choose", role:"radiogroup", "aria-label":"Answer for seed "+s.n});
+  [["A","Page A is more related"],["B","Page B is more related"],["S","Can’t tell"]].forEach(function(o){
+    var id = "r-"+s.n+"-"+o[0];
+    var inp = el("input", {type:"radio", name:"seed"+s.n, id:id, value:o[0]});
+    inp.addEventListener("change", function(){ answers[s.n] = o[0]; save(); render(); });
+    choose.appendChild(el("label", {"class":"opt", "for":id, "id":"lab-"+id}, [inp, document.createTextNode(o[1])]));
+  });
+  sec.appendChild(choose);
+  main.appendChild(sec);
+});
+function render(){
+  var parts = [], done = 0;
+  DATA.forEach(function(s){
+    var a = answers[s.n];
+    ["A","B","S"].forEach(function(l){ document.getElementById("r-"+s.n+"-"+l).checked = (a === l); document.getElementById("lab-r-"+s.n+"-"+l).className = "opt" + (a === l ? " on" : ""); });
+    ["A","B"].forEach(function(l){ document.getElementById("col-"+s.n+"-"+l).className = "col" + (a === l ? " picked" : ""); });
+    if (a) { done++; parts.push(s.n + (a === "S" ? "same" : a)); }
+  });
+  document.getElementById("count").textContent = done + " of " + DATA.length + " answered";
+  document.getElementById("out").textContent = parts.length ? ((who ? who + ": " : "") + parts.join("  ") + "  [" + VERSION + "]") : "no answers yet";
+}
+var whoBox = document.getElementById("who"); whoBox.value = who;
+whoBox.addEventListener("input", function(){ who = whoBox.value.replace(/[^\w .-]/g, "").trim(); try { localStorage.setItem(KEY + "-who", who); } catch (e) {} render(); });
+document.getElementById("copy").addEventListener("click", function(){
+  var txt = document.getElementById("out").textContent, btn = this;
+  function ok(){ btn.textContent = "Copied"; setTimeout(function(){ btn.textContent = "Copy answers"; }, 1500); }
+  function select(){ var r = document.createRange(); r.selectNodeContents(document.getElementById("out")); var sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); btn.textContent = "Selected: now copy it"; }
+  /* This page is served over plain http, where navigator.clipboard does not exist on phones. The older
+     route - select a hidden textarea and ask the browser to copy - still works there. */
+  function oldWay(){
+    var ta = document.createElement("textarea"), done = false;
+    ta.value = txt; ta.setAttribute("readonly", ""); ta.style.cssText = "position:fixed;top:0;left:0;opacity:0;font-size:16px";
+    document.body.appendChild(ta); ta.focus(); ta.select(); ta.setSelectionRange(0, txt.length);
+    try { done = document.execCommand("copy"); } catch (e) {}
+    document.body.removeChild(ta);
+    if (done) ok(); else select();
+  }
+  if (window.isSecureContext && navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, oldWay); else oldWay();
+});
+render();
+/* self test, only when the address ends in #selftest: play the first track and report whether time moves */
+if (location.hash === "#selftest") {
+  var first = DATA[0].A[0];
+  playItem(first);
+  setTimeout(function(){ document.title = "SELFTEST status=" + document.getElementById("npst").textContent + " t=" + audio.currentTime.toFixed(2) + " src=" + (audio.src||"").slice(0,40); }, 6000);
+}
+</script>
+</body></html>
