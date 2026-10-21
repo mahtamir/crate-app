@@ -38,7 +38,8 @@
     "fieldcheck": "tsx scripts/fieldcheck.ts",
     "retestcheck": "tsx scripts/retestcheck.ts",
     "poolcompare": "tsx scripts/poolcompare.ts",
-    "artistreview": "tsx scripts/artistreview.ts"
+    "artistreview": "tsx scripts/artistreview.ts",
+    "pageexport": "tsx scripts/pageexport.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
