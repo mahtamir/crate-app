@@ -217,3 +217,62 @@ ask MTG-UPF before any paid/ad/public use. Nothing here has been shown to a test
 Order of work from here: (1) whole-pool analysis finishes (off-server, resumable, pushes chunks to `claude/pool-vectors`);
 (2) `soundimport` into a COPY of the live DB; (3) `soundcompare` with her, with `DOTENV_CONFIG_PATH=/root/Crate/.env`; (4) DJ pages
 (`handoff/tests/sound-page-test.html`) for 2-3 DJs, each alone; (5) only then a test copy of the app with the switch on.
+
+## 10. It went live (2026-10-21) - read this first, then the open items
+
+**State at the end of the session.** `main` = `ae9b93c`. Mahta ran, on the server, in this order: (1) `soundimport --write` into the LIVE
+database (51,289 vectors written, 0 skipped, **51,289 of 53,983 playable = 95.0%**), (2) `git pull origin main && npm run build &&`
+append `CRATE_SOUND_RERANK=1` to `/root/Crate/.env` `&& pm2 restart crate` (at `94fecc6`). Backup taken first:
+`~/backups/live-before-sound.sqlite` (59,546 tracks). She then said, in her words, that a few searches were "so much better now".
+**NOT VERIFIED - do this before anything else:** (a) the `sound order: N of M sent ordered by sound` log line was never pasted back -
+run one search, then `pm2 logs crate --lines 40 --nostream | grep -E "seed:|sound order"` and `grep -c '^CRATE_SOUND_RERANK=1' ~/Crate/.env`;
+(b) pm2 printed `injected env (4)` after the restart, one fewer than the 5 settings expected, which is unexplained; (c) the last deploy
+(`ae9b93c`: sign-out + What's New) was handed to her but **not confirmed run** - `cd ~/Crate && git log --oneline -1`.
+
+**What testers got.** (1) Sound ordering: the first 80 matches (after the tempo gate, the genre guard and the 3-per-artist cap) are
+re-ordered by cosine of Essentia Discogs-EffNet vectors (`engine/sound.ts`, `findMatches` in `engine/match.ts`). A list is left exactly as
+before when the seed has no vector, or fewer than 90% of its head have one (`CRATE_SOUND_MIN_COVERAGE`, default 0.9). Shown score =
+cosine stretched over **0.472 / 0.880, PROVISIONAL, set from 8 seeds** (pooled seed-to-candidate cosine: p1 0.375, p5 0.472, median 0.694,
+p95 0.846, p99 0.880). Each search logs `sound order: N of M ...` when the switch is on. (2) **Sign out**: arrow icon top right
+(`src/components/SignOutDialog.tsx`, `signOut()` in `src/lib/access.ts`); the dialog shows the beta pass first; clears the phone's local
+copy only (no delete is sent to the server); offline unsynced saves need a second tap. Tested in headless Chromium against a mocked
+server; "log back in with the pass and the saves return" was read in the code, not tested. (3) What's New: one entry, "Matching got
+better" (`src/content/changelog.ts`). Her call: nothing else listed.
+
+**Evidence, and the bar that was NOT met.** The DJ bar fixed beforehand was: at least 2 of 3 DJs pick the sound page on 6 of 8 seeds.
+Readings: Mahta 7 of 8 (external experiment, 16 per page); Dokatanna 6 of 8 (meets); Sahar joon 5 sound / 1 today's / 2 "same" (below 6 of 8,
+5 of the 6 chosen); Mahta again on the real app's pages 6 of 7 with 1 "same" - **provisional: the key file on the server was never pasted
+back; I mapped pages to the experiment's key by track content** (the engine's top 6 matched the experiment's top 6 on all 8 seeds, so the
+engine reproduces the experiment). A third DJ never took it, so the pre-set bar was not met. Mahta decided to go live anyway. These were
+the same 8 seeds every time, so the engine run was a repeat, not an independent test. Where the sound page lost: Front 242 (EBM, 166 BPM)
+for Mahta (first run) and Dokatanna; John Tejada for Mahta (engine run); Bloodtone for Dokatanna; Finit for Sahar. Not investigated.
+
+**How the fingerprints were made (reproducible).** 53,258 tracks, 5 machines x ~1.6 clips/s; every track accounted for once; 51,289 vectors;
+1,969 without (1,961 no preview, 7 too short, 1 broken 10-byte clip). Merged set = branch `claude/pool-vectors-all` (27 chunks, `checkpoint.py
+restore`). Worker package = branch `claude/pool-worker` (`worker/setup.sh`, `control.sh` known-answer check, `analyze_pool.py`, `saver.sh`,
+`merge_all.py`); the setup is `pip install --pre essentia-tensorflow` plus one 18 MB model file. 51 tracks done by two machines gave cosine
+1.000000 across machines. Server copies: `~/sound-data` (git worktree of that branch), `~/sound-run` (restored 131 MB). Licence unchanged:
+Essentia AGPL-3.0, models CC BY-NC-ND 4.0 non-commercial; **ask MTG-UPF before charging, ads or going public.**
+
+**Open items, in the order they matter**
+1. **Scoring and ranking is what Mahta wants next.** Facts a new session needs: the old score (tempo 0.30, key 0.20, energy, valence,
+   danceability, instrumentalness) still chooses WHICH 80 enter the head and orders everything past rank 80; sound only reorders inside
+   that head. Key is ignored inside the head now. Untried ideas: choose candidates by sound from a wider pool than 80; blend sound with
+   key/tempo instead of replacing them; recalibrate the shown 0-10 (provisional range, not measured on live); how ties and the 10.0
+   pile-up read under the new score. Method that worked: pre-register the bar, blind A/B, a control with a known answer, never merge
+   people's answers. The 10-12 rules in CLAUDE.md still apply (read the whole path before speaking, measure after one wrong theory).
+2. **New tracks have no vector.** Fan-out growth adds songs daily; they are ranked the old way, and a search whose neighbours are mostly new
+   silently falls back (the `sound order:` line shows it). No top-up tool exists yet: build `soundmissing` (export playable tracks with no
+   `track_sound` row) and a coverage number; fingerprinting must run OFF the server (957 MB RAM) - one cloud machine does ~1,000 songs in ~10 min.
+3. **Measuring from now on:** `.env` on the server now carries the sound switch, so any script run with `DOTENV_CONFIG_PATH=/root/Crate/.env`
+   (poolcompare, artistreview, pageexport, the hidden taste quiz) now runs WITH sound ordering. Answers collected before 10-21 (taste quiz,
+   artist review) were about the old ranking - do not mix them with new ones.
+4. **Clean-up on the server (Mahta's call):** public test pages `~/Crate/dist/ab-7k3q9x.html` and `eng-4k8w2q.html` (obscure but public over
+   http); the `crate-test` pm2 process (port 3001, shares the live database); `~/Crate-pc`, `~/sound-data`, `~/sound-run`. Cloud scratch
+   (venv, models) is gone at session end and rebuilt by `worker/setup.sh`.
+
+**Mistakes this session (so they are not repeated).** I said the analysis "runs by itself" while background jobs started without tracking had
+died (about an hour lost) - use tracked background tasks and say what cannot be seen. The first worker launch failed because the cloud
+environment's setup script runs `npm` in the project and the data branch had no `package.json`. I scored the engine test provisionally by
+track content before the real key existed (disclosed). I estimated 8 hours for the fingerprints; five machines did it in about 100 minutes.
+The copy button on the DJ page failed over plain http (fixed with a textarea copy).

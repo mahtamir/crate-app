@@ -7,6 +7,10 @@ people, so every file says where its facts came from and marks what is uncertain
 
 ## Read in this order
 
+**NEWEST (2026-10-21/22): sound ordering is LIVE on `main` (`ae9b93c`).** Read section 10 of
+[SESSION-2026-10-20-POOL-TEST-AND-EARS.md](SESSION-2026-10-20-POOL-TEST-AND-EARS.md) first: what is live, what is NOT verified, the
+evidence and the bar that was not met, and the open items (scoring and ranking is next). STATE.md below predates it.
+
 **Newest (2026-10-19/20): read [SESSION-2026-10-19-TASTE-TEST.md](SESSION-2026-10-19-TASTE-TEST.md) first** - the taste quiz,
 its results, the small-artist boost test (failed 2026-10-20, matching left unchanged), and what is still untried (section 10).
 

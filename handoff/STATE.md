@@ -4,6 +4,11 @@ Written 2026-10-11. Every number here is from the live server unless it says oth
 
 ---
 
+> **UPDATE 2026-10-21 (overrides section 1 where they differ):** the server deployed `main` through `94fecc6`, sound ordering is ON
+> (`CRATE_SOUND_RERANK=1` in `.env`), the live database has a `track_sound` table (51,289 vectors), and `main` is now `ae9b93c`
+> (sign-out button, one What's New entry). The 7 commits the server lacked (taste quiz, off-by-default follower filter) shipped with it.
+> Details and what is unverified: `SESSION-2026-10-20-POOL-TEST-AND-EARS.md` section 10.
+
 ## 1. What is deployed right now
 
 - **Branch: `main`.** As of 2026-10-12 `main` holds the whole app — 191 commits. Work on `main`.
