@@ -47,7 +47,7 @@ const check = (name: string, ok: boolean, detail = "") => { if (!HASH_ONLY) cons
 
 async function main() {
   const db = await import("../engine/db");
-  const { findMatches } = await import("../engine/match");
+  const { findMatches, lastSoundOutcome } = await import("../engine/match");
 
   // Three scenes, a hundred tracks each. Tempo 120-128, everything else random.
   const centres = [0, 1, 2].map(() => Array.from({ length: DIM }, gauss));
@@ -86,6 +86,9 @@ async function main() {
   // 1. Empty table: switch on changes nothing.
   const onEmpty = page(true, 120);
   check("switch ON, no vectors stored: same list as OFF", JSON.stringify(offBefore) === JSON.stringify(onEmpty));
+  check("log reason, empty table: no seed vector", lastSoundOutcome()?.reason === "no seed vector", JSON.stringify(lastSoundOutcome()));
+  page(false, 30);
+  check("log reason, switch off: nothing attempted (null)", lastSoundOutcome() === null);
 
   // Store a vector for every track: centre of its scene plus noise.
   const vecOf = (scene: number) => centres[scene].map((x) => x + 0.6 * gauss());
@@ -101,6 +104,8 @@ async function main() {
   const oldTop = ids(offBefore).slice(0, 30).filter((id) => sceneOf.get(id) === 0).length;
   const on = page(true, 120);
   const onTop = ids(on).slice(0, 30).filter((id) => sceneOf.get(id) === 0).length;
+  const fullOutcome = lastSoundOutcome();
+  check("log reason, every vector stored: ordered, whole head heard", fullOutcome?.reason === "ordered" && fullOutcome.head === 80 && fullOutcome.withVector === 80, JSON.stringify(fullOutcome));
   check("old ranking cannot see scenes (control)", oldTop < 22, `${oldTop} of the top 30 are the seed's scene (about 10 expected by chance)`);
   check("sound ranking puts the seed's scene on top", onTop >= 28, `${onTop} of the top 30`);
   check("same set of tracks in the first 80, only re-ordered", [...ids(on).slice(0, 80)].sort((a, b) => a - b).join() === [...ids(offBefore).slice(0, 80)].sort((a, b) => a - b).join());
@@ -117,6 +122,8 @@ async function main() {
     "reccobeats",
   );
   check("a seed with no vector gets today's list", JSON.stringify(page(true, 40, fresh)) === JSON.stringify(page(false, 40, fresh)));
+  page(true, 40, fresh);
+  check("log reason, seed has no vector: no seed vector", lastSoundOutcome()?.reason === "no seed vector", JSON.stringify(lastSoundOutcome()));
 
   // 5. Half the candidates have no vector: they follow the ones that do, in their old order.
   const dropped = new Set(tracks.filter((_, i) => i % 2 === 1).map((t) => t.id));
@@ -126,9 +133,14 @@ async function main() {
   dbRaw.close();
   // Default guard (90% of the head must have a vector): at half coverage the list must be left as today's.
   check("below the coverage guard, the list is today's (half the head has vectors)", JSON.stringify(page(true, 120)) === JSON.stringify(page(false, 120)));
+  page(true, 120);
+  const thin = lastSoundOutcome();
+  check("log reason, half the head has vectors: head too thin, counts are the real ones", thin?.reason === "head too thin" && thin.head === 80 && thin.withVector > 0 && thin.withVector < 72, JSON.stringify(thin));
   process.env.CRATE_SOUND_MIN_COVERAGE = "0";                  // guard off, to test the fallback order itself
   const part = page(true, 120);
+  const looseOutcome = lastSoundOutcome();
   delete process.env.CRATE_SOUND_MIN_COVERAGE;
+  check("log reason, guard off with partial vectors: ordered, fewer than the whole head heard", looseOutcome?.reason === "ordered" && looseOutcome.withVector < looseOutcome.head, JSON.stringify(looseOutcome));
   const head = part.slice(0, 80);
   const firstUnheard = head.findIndex((m) => m.soundSimilarity === undefined);
   check("with partial vectors, vectored tracks come first", firstUnheard > 0 && head.slice(firstUnheard).every((m) => m.soundSimilarity === undefined) && head.slice(0, firstUnheard).every((m) => m.soundSimilarity !== undefined), `${firstUnheard} with sound, then ${head.length - firstUnheard} without`);
