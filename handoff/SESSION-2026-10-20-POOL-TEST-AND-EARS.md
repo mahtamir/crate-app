@@ -280,3 +280,5 @@ died (about an hour lost) - use tracked background tasks and say what cannot be 
 environment's setup script runs `npm` in the project and the data branch had no `package.json`. I scored the engine test provisionally by
 track content before the real key existed (disclosed). I estimated 8 hours for the fingerprints; five machines did it in about 100 minutes.
 The copy button on the DJ page failed over plain http (fixed with a textarea copy).
+
+**Update 2026-10-22:** the two public test pages (`ab-7k3q9x.html`, `eng-4k8w2q.html`) were deleted from `~/Crate/dist` (`test pages left: 0`). First fallback count on live: 6 of 16 `sound order:` log lines fell back (not a rate; see `NEXT-SESSION-SCORING.md` section 3, item 3).

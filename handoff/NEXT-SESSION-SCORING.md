@@ -71,6 +71,13 @@ read in full and what you skimmed, in the same answer.
    the gap between rank 1 and rank 16, whether the number tells a DJ which to try first.
 3. **How often does a search fall back?** (seed without a vector, or fewer than 90% of its head fingerprinted). Count from `pm2 logs crate`:
    lines `sound order: N of M` vs `(fell back ...)`. New tracks have no vector; no top-up tool exists yet.
+   **First reading, 2026-10-22 (Mahta pasted it): 16 `sound order:` lines, 6 of them `fell back` (~1 in 3).** NOT A RATE: 16 lines, some searches
+   log twice, seeds unknown. **Untested hypothesis:** the main cause is a SEED that was not in the library when the vectors were made (a new
+   song someone types in is analysed at search time and has no vector - the server cannot fingerprint it, 957 MB RAM). The log does not say
+   which cause it was: add the reason to the log line first (no seed vector / head coverage x%), then count again over a few days.
+   **Ideas to test if seed-less fallbacks are common:** a stand-in seed vector from the same artist's other fingerprinted tracks (artist
+   centroid); fingerprinting a new seed's 30 s clip off-server on demand (a small cloud service; costs money and needs the licence question
+   settled); a lower coverage guard. Check each against blind pages before shipping.
 4. The head is capped at 3 tracks per artist **before** the re-rank, so sound cannot bring back a 4th track by the same artist - intended, unverified.
 5. Whether tempo, key, scene (label/related) bonuses should still count at all once sound is in. Untested.
 6. "Too many different styles on one page" (her words, INFERRED) - is a page's coherence measurable on the vectors (mean pairwise cosine)?
