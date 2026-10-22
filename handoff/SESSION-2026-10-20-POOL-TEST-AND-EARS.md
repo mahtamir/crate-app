@@ -226,7 +226,8 @@ append `CRATE_SOUND_RERANK=1` to `/root/Crate/.env` `&& pm2 restart crate` (at `
 `~/backups/live-before-sound.sqlite` (59,546 tracks). She then said, in her words, that a few searches were "so much better now".
 **VERIFIED 2026-10-22 on the live server (Mahta pasted it): three searches (Paradox Obscur - Mantras, Sestrica - Sudden Epiphany,
 The Field - Is This Power) each logged `sound order: 64 of 64 sent ordered by sound`, and `grep -c '^CRATE_SOUND_RERANK=1' .env` = 1. So the
-switch is read and the re-rank is running; point (b) below no longer matters. Still NOT verified: (c) only.**
+switch is read and the re-rank is running; point (b) below no longer matters. (c) also checked: the server's `~/Crate` is at `ae9b93c` (sign-out + What's New pulled); that the build and pm2 restart ran after the pull
+was not shown - open the app and look for the arrow icon top right and the green star.**
 (Original note, kept:) (a) the `sound order: N of M sent ordered by sound` log line was never pasted back -
 run one search, then `pm2 logs crate --lines 40 --nostream | grep -E "seed:|sound order"` and `grep -c '^CRATE_SOUND_RERANK=1' ~/Crate/.env`;
 (b) pm2 printed `injected env (4)` after the restart, one fewer than the 5 settings expected, which is unexplained; (c) the last deploy
