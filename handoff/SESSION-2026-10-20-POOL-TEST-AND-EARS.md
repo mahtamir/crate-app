@@ -224,7 +224,10 @@ Order of work from here: (1) whole-pool analysis finishes (off-server, resumable
 database (51,289 vectors written, 0 skipped, **51,289 of 53,983 playable = 95.0%**), (2) `git pull origin main && npm run build &&`
 append `CRATE_SOUND_RERANK=1` to `/root/Crate/.env` `&& pm2 restart crate` (at `94fecc6`). Backup taken first:
 `~/backups/live-before-sound.sqlite` (59,546 tracks). She then said, in her words, that a few searches were "so much better now".
-**NOT VERIFIED - do this before anything else:** (a) the `sound order: N of M sent ordered by sound` log line was never pasted back -
+**VERIFIED 2026-10-22 on the live server (Mahta pasted it): three searches (Paradox Obscur - Mantras, Sestrica - Sudden Epiphany,
+The Field - Is This Power) each logged `sound order: 64 of 64 sent ordered by sound`, and `grep -c '^CRATE_SOUND_RERANK=1' .env` = 1. So the
+switch is read and the re-rank is running; point (b) below no longer matters. Still NOT verified: (c) only.**
+(Original note, kept:) (a) the `sound order: N of M sent ordered by sound` log line was never pasted back -
 run one search, then `pm2 logs crate --lines 40 --nostream | grep -E "seed:|sound order"` and `grep -c '^CRATE_SOUND_RERANK=1' ~/Crate/.env`;
 (b) pm2 printed `injected env (4)` after the restart, one fewer than the 5 settings expected, which is unexplained; (c) the last deploy
 (`ae9b93c`: sign-out + What's New) was handed to her but **not confirmed run** - `cd ~/Crate && git log --oneline -1`.
