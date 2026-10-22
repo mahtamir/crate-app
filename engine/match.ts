@@ -419,16 +419,35 @@ function asOf(t: AnalyzedTrack, cutoff: string): AnalyzedTrack {
  * Past SOUND_HEAD the list keeps its old order. The displayed score follows the new order: sound
  * score where there is one, and nobody further down the page ever reads higher than the row above.
  */
+/**
+ * Why the last search was or was not ordered by sound. Written by rerankBySound and read by the server
+ * right after findMatches returns, only to put the reason in the log: it never feeds back into ranking.
+ * Both calls are synchronous, so two searches cannot interleave between the write and the read.
+ */
+export interface SoundOutcome {
+  reason: "ordered" | "no seed vector" | "head too thin" | "no candidates";
+  /** Candidates in the head, and how many of them had a usable vector. */
+  head: number;
+  withVector: number;
+}
+let lastSound: SoundOutcome | null = null;
+/** Null when the switch is off (nothing was attempted). */
+export function lastSoundOutcome(): SoundOutcome | null {
+  return lastSound;
+}
+
 function rerankBySound(seed: AnalyzedTrack, picked: ScoredMatch[]): ScoredMatch[] {
   const head = picked.slice(0, SOUND_HEAD);
   const tail = picked.slice(SOUND_HEAD);
   const stored = db.soundVectors([seed.id, ...head.map((m) => m.track.id)]);
   const seedBlob = stored.get(seed.id);
   const seedVec = seedBlob ? decodeSound(seedBlob) : null;
-  if (!seedVec) return picked;
+  if (!seedVec) { lastSound = { reason: "no seed vector", head: head.length, withVector: 0 }; return picked; }
   // Too few of the head have a vector to speak for it: leave today's list alone.
   const withVector = head.filter((m) => { const b = stored.get(m.track.id); return !!b && !!decodeSound(b); }).length;
-  if (head.length === 0 || withVector / head.length < soundMinCoverage()) return picked;
+  if (head.length === 0) { lastSound = { reason: "no candidates", head: 0, withVector: 0 }; return picked; }
+  if (withVector / head.length < soundMinCoverage()) { lastSound = { reason: "head too thin", head: head.length, withVector }; return picked; }
+  lastSound = { reason: "ordered", head: head.length, withVector };
 
   const heard: ScoredMatch[] = [];
   const unheard: ScoredMatch[] = [];
@@ -504,6 +523,7 @@ export function findMatches(
   // Keep the list varied: at most a few tracks per artist. With the sound re-rank on, the list is
   // built at least SOUND_HEAD deep so there is a head to re-order; switched off, `want` is `limit`.
   const rerank = soundRerankOn();
+  lastSound = null;
   const want = rerank ? Math.max(limit, SOUND_HEAD) : limit;
   const perArtist = new Map<string, number>();
   let picked: ScoredMatch[] = [];

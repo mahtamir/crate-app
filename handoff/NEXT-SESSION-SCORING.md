@@ -83,6 +83,11 @@ read in full and what you skimmed, in the same answer.
 6. "Too many different styles on one page" (her words, INFERRED) - is a page's coherence measurable on the vectors (mean pairwise cosine)?
 7. Cause of the 10-12..10-19 "slide" is still not established (taste-test doc section 4).
 
+**Log line now says why (built 2026-10-22 on branch `claude/focused-euler-2z55fy`, NOT yet on the server):** each search prints ONE line
+`sound order: N of M sent ordered by sound [(fell back ...)] | why: <ordered | no seed vector | head too thin (x of y have a vector) | no candidates> | seed: Artist - Title (id, source, key)`.
+Lines logged before the deploy have no `why:`. Count over a few days with `pm2 logs crate --lines 2000 --nostream | grep "sound order:" | grep -o "why: [a-z ]*" | sort | uniq -c`.
+Known-answer checks for every reason are in `npm run soundtest`; the switch-off fingerprint is unchanged (e8aa4b2e...).
+
 ## 3b. CASE 1 (measured 2026-10-22): Dokatanna, "still the same, anything but related"
 
 Dokatanna (the DJ who picked the sound page on 6 of 8 in the test) told Mahta directly, the night of 10-21, that matches were "still the same"
