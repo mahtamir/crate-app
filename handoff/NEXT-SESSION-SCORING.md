@@ -1,0 +1,127 @@
+# NEXT SESSION - scoring and ranking (written 2026-10-22)
+
+**Goal:** make the order and the 0-10 numbers on a match list reflect "same vibe, same scene, same feeling" - what Crate is for
+(`GOALS.md`; Mahta, 2026-10-20: "the crate core never was beatmatch"). The first step is already live: since 2026-10-21 the first 80
+matches of every search are re-ordered by how the tracks SOUND (Essentia vectors). This session digs into the scoring that sits
+under and around that, finds what is still wrong, builds the research helpers to test fixes, and ships only what passes a bar set
+BEFORE looking.
+
+Mahta is the owner, **not an engineer, ADHD**: short plain answers, one command per message, "how to check it worked", "how to undo",
+end with the next step, say "I haven't checked" when you haven't. Everything runs on the server (`root@srv8359654402:~/Crate`);
+her laptop has nothing. Read `../learner.md` before your first reply.
+
+---
+
+## 1. Read, in this order (and say which parts you read in full)
+
+`CLAUDE.md` rule 1 applies: **grep locates, it does not explain.** Read each path end to end before speaking about it; label what you
+read in full and what you skimmed, in the same answer.
+
+**Docs (all in `handoff/`, read in full unless noted)**
+1. `README.md`, then `STATE.md` (its top note of 2026-10-21 overrides section 1).
+2. `SESSION-2026-10-20-POOL-TEST-AND-EARS.md` - **all of it, section 10 first.** What is live, what is unverified, the evidence, the
+   open items, the mistakes.
+3. `SESSION-2026-10-19-TASTE-TEST.md` - the pick-one-of-three quiz: the ranking did not predict her ear (top beat deep 10 of 20;
+   NOT A PASS), her repeats were noisy (42%), the small-artist boost failed blind (9 of 22). Section 10 = what is still untried.
+4. `MATCHING.md` (the engine as of 10-11 - verify against the code, it has changed), `AUDIT-RESULTS.md`, `DECISIONS.md` (dead ends:
+   do not repeat energy-out-of-score or MusicBrainz scene lift), `FEEDBACK.md`, `GOALS.md`, `QUEUE.md`.
+
+**Code (read in full)**
+- `engine/match.ts` - the whole scoring path. Map: `WEIGHT_PRESETS` (balanced = bpm .30, key .20, energy .15, valence .15,
+  danceability .10, instrumentalness .10); `tempoWindow` / `tempoMatch` (+-6.5% gate, half/double time x0.55); `camelotCompatibility`;
+  `scoreCandidate` (weights, the keyless-seed stand-in, `reach`); `sceneBonus` (same label +0.08 = ~2.35 pts, shared genre +0.02) and
+  `RELATED_ARTIST_BONUS` (+0.04); `spreadScore` with `SCORE_FLOOR`/`SCORE_CEIL` = 0.65 / 0.99; `blockedByGenre` (the guard);
+  `findMatches` (gate -> guard -> score -> sort by score then bpmDelta -> max 3 per artist -> `rerankBySound` on the first 80);
+  `poolCutoff` (test-only replay switch).
+- `engine/sound.ts` (vectors, cosine, `SOUND_HEAD` 80, `soundMinCoverage` 0.9, `SOUND_FLOOR`/`SOUND_CEIL` 0.472 / 0.880 **provisional**).
+- `engine/db.ts` (`track_sound`, `soundVectors`, `saveSoundVectors`, `soundCoverage`, `findByBpmWindow`), `engine/types.ts`.
+- `server.ts` - the search route: `findMatches(seed, sortBy, matchPriority, RANKED_CEILING, alreadyDug)`, what is sent (`match_score` =
+  `m.score`, `match_reasoning`, the `sound order:` log line). `src/components/ScoreBadges.tsx` + `TrackCard.tsx`: how the number is shown.
+- Context you may need: `engine/discover.ts` (growth; fan-out decides the pool), `engine/adapters.ts` (sources and reliability),
+  `engine/analyze.ts`, `engine/normalize.ts`, `engine/filter.ts`, `engine/taste.ts` (the hidden quiz uses `findMatches`).
+- Tests/tools you inherit: `scripts/soundtest.ts` (planted-library checks, run it after any change to `findMatches`),
+  `soundcompare.ts` (blind today-vs-sound pages, key in /tmp, two controls), `soundimport.ts`, `pageexport.ts`, `poolcompare.ts`,
+  `artistreview.ts`, and the older `calibrate`, `explain`, `scores`, `why`, `depth`, `bands`, `notmatch`, `fieldcheck`, `labellift`, `guard`.
+  **Caution:** the live `.env` now carries `CRATE_SOUND_RERANK=1`, so any script run with `DOTENV_CONFIG_PATH=/root/Crate/.env` measures the
+  NEW order. To diagnose the OLD score put `CRATE_SOUND_RERANK=0` in front of the command (dotenv does not overwrite a value already set,
+  and only the exact value `1` switches sound on). Check the first line of any output that says which order it used.
+- Data/branches: `claude/pool-vectors-all` (all 51,289 vectors, `checkpoint.py restore`), `claude/pool-worker` (the parallel-machine package),
+  `claude/boost` (failed experiment, unmerged). `main` is the home branch.
+
+## 2. What we accomplished in matching (so it is not redone)
+
+- **Found:** the old score cannot hear scene. `npm run explain` readings (10-15) showed key (and weakly tempo) separating candidates while energy/
+  valence/danceability/instrumentalness scored 0.8-1.0 for almost any pair that passed the tempo gate (INFERRED from those printouts, see
+  `MATCHING.md`). Page one is spread (960 slots, 761 artists).
+- **Ruled out:** the 10-06 pool wave (older pool won 3 of 6, FAIL); "hold all fan-out arrivals" (78% of the pool, includes neighbours of
+  her curated artists); small-artist boost (FAIL); label bonus untestable at useful size; Mahta's pick-one-of-three ear is too noisy to judge
+  ideas (42% repeat) - **use blind page-vs-page and artist-level taste instead.**
+- **Built and live:** fingerprints for 51,289 of 53,983 playable tracks; sound re-rank of the first 80; sign-out; one What's New line.
+  Evidence (honest): Mahta 7 of 8 (experiment), Dokatanna 6 of 8, Sahar joon 5 sound / 1 today's / 2 same, Mahta on the real app 6 of 7
+  (provisional key). The pre-set DJ bar (2 of 3 DJs at 6 of 8) was NOT met; she went live anyway. All runs used the same 8 seeds.
+- **Where sound lost:** Front 242 (EBM, 166 BPM), John Tejada, Bloodtone, Finit - never investigated.
+- **Measured on the old score:** every candidate has already passed the tempo gate, so the order is decided mostly by key and the small
+  bonuses; the displayed range `SCORE_FLOOR`/`CEIL` 0.65 / 0.99 was set with `npm run calibrate` on 42 live seeds (code comment in `match.ts`).
+
+## 3. What is still wrong or unknown (your starting list - verify each, do not trust it)
+
+1. **The old score still chooses the 80 that sound may re-order**, and everything past rank 80 keeps the old order. A great
+   sound-match at old rank 150 is invisible. Key is ignored inside the head.
+2. **The shown 0-10 for sound lists is provisional** (floor/ceil set from 8 seeds). Never measured on live: ties, how many read 10.0 or 0.0,
+   the gap between rank 1 and rank 16, whether the number tells a DJ which to try first.
+3. **How often does a search fall back?** (seed without a vector, or fewer than 90% of its head fingerprinted). Count from `pm2 logs crate`:
+   lines `sound order: N of M` vs `(fell back ...)`. New tracks have no vector; no top-up tool exists yet.
+4. The head is capped at 3 tracks per artist **before** the re-rank, so sound cannot bring back a 4th track by the same artist - intended, unverified.
+5. Whether tempo, key, scene (label/related) bonuses should still count at all once sound is in. Untested.
+6. "Too many different styles on one page" (her words, INFERRED) - is a page's coherence measurable on the vectors (mean pairwise cosine)?
+7. Cause of the 10-12..10-19 "slide" is still not established (taste-test doc section 4).
+
+## 4. Research helpers to build first (small, read-only, each with a known-answer control)
+
+1. **`scripts/labcopy.ts`** - on the server, write a RESEARCH COPY with only public music data (tracks, `track_sound`, `artist_related`,
+   `artist_tags`; **no** `usage_events`, devices, feedback, saved) via `VACUUM INTO` + dropping user tables; serve it once from `dist/` under a
+   random name so the cloud session can fetch it over http (done before with the id list); Mahta deletes it after. Label every number from it
+   "research copy of <date>". This lets scoring variants run offline at cloud speed (the server has 957 MB and cannot run experiments).
+2. **`scripts/soundcalibrate.ts`** - over >= 40 random live seeds: distribution of the shown score at ranks 1, 5, 16, 64; share reading 10.0
+   or 0.0; ties; head coverage per seed; recommended floor/ceil. Control: the 8 known seeds must reproduce the p5/p99 in `engine/sound.ts`.
+3. **`scripts/ranklab.ts`** - run N named ranking variants (env or flag, default = today's behaviour byte for byte) on a seed list and print
+   per variant: page one, overlap with today's, mean pairwise cosine of page one, artist/label spread, share of rank-1..16 from outside the old
+   top 80. Test with a planted library as `soundtest.ts` does.
+4. **`soundcompare --html`** - generate the phone A/B page (see `handoff/tests/sound-engine-test.html`: in-page Deezer player, answers string,
+   per-person, key never in the file) straight from engine output, so nobody hand-builds pages again. Seeds: pull FRESH ones from tester searches
+   (`artistreview.ts` already reads `usage_events`) plus the four seeds where sound lost.
+5. **`scripts/soundmissing.ts`** + a coverage line for the admin pool view: playable tracks with no `track_sound` row, by tempo band and by age;
+   the top-up job runs OFF the server (`claude/pool-worker` package, `worker/setup.sh`, ~1,000 tracks per 10 min per machine).
+6. **Offline label check:** her artist-review labels (40 yes / 18 no / 2 unsure, `SESSION-2026-10-20...` section 4) against a variant's page one:
+   share of yes-artists. **Selection bias:** only artists that old page one showed were labelled - say so every time.
+
+## 5. Action plan (each step: pre-register the bar, measure, then decide; never change matching silently)
+
+- **Phase 0 - orient (no changes).** Read section 1. Verify the live state with Mahta's pasted output (do not assume): app at `ae9b93c`+,
+  `sound order:` lines present, `track_sound` count. Report back in 10 lines what you read in full and what you did not.
+- **Phase 1 - measure the live score as it is now.** Helpers 2 and the fallback rate from the logs. Output: one short table and a plain-words
+  verdict on the 0-10 numbers. Fix `SOUND_FLOOR`/`CEIL` only from this (provisional today).
+- **Phase 2 - research lab.** Helpers 1, 3, 4, 5. Then test variants offline, one change at a time:
+  A. candidate pool wider than 80 for the sound re-rank (200 / 400);
+  B. sound as the main term with key and tempo as soft terms (grid of weights), vs sound-only;
+  C. dropping energy/valence/danceability/instrumentalness from the ordering inside the head;
+  D. whether label/related-artist bonuses still help or hurt next to sound;
+  E. page coherence / diversity on vectors (e.g. avoid near-duplicate versions of one track such as "Foreign Whispers" twice on a page);
+  F. what the displayed 0-10 should mean (sound similarity, or rank within the page).
+  Offline numbers only SELECT candidates for a blind test; they are never the verdict.
+- **Phase 3 - blind human test.** For the best one or two variants: blind page-vs-page on the phone page, Mahta + at least 3 DJs (each scored
+  alone, never merged), >= 12 FRESH seeds (not the original 8), bar fixed first (e.g. wins on at least 75% of chosen seeds with a lower
+  bound above 50%), a known-answer control (a page vs itself, and a deliberately bad page that must lose). Say how many, how chosen, how sure.
+- **Phase 4 - ship behind a switch, default off,** same pattern as `CRATE_SOUND_RERANK` (planted-library test, byte-identical when unset,
+  log line, one-line undo, handoff update). Deploy only on Mahta's yes; the deploy recipe is in `STATE.md` and section 10 of the pool-test doc.
+
+## 6. Rules that cost the most to learn (full text in `CLAUDE.md`)
+
+- Never quote a library number from a local/stale copy; get it from the live server (`npm run shape`, `/api/admin/pool`) or label it stale.
+- After ONE wrong explanation the next move is a measurement or a full read, never a second theory.
+- A tool you build must contain a case whose answer you already know.
+- Say how many, how they were chosen, and how confident, in the same breath; a sample drawn from where a problem is expected is "not a rate".
+- Background jobs: use tracked background tasks and say what you cannot see (untracked ones died silently on 10-21).
+- Deezer quota is shared with live searches; any background job stops on `deezer.isQuotaExhausted()`.
+- Licence: Essentia AGPL-3.0, models CC BY-NC-ND 4.0, non-commercial. **Ask MTG-UPF before charging, ads or going public.**
+- Do not push to `main` or deploy without Mahta's explicit yes; develop on the branch the session gives you, then ask.

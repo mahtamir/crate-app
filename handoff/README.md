@@ -7,6 +7,9 @@ people, so every file says where its facts came from and marks what is uncertain
 
 ## Read in this order
 
+**Starting the scoring and ranking session? Read [NEXT-SESSION-SCORING.md](NEXT-SESSION-SCORING.md) first** (2026-10-22): reading list,
+what is done, what is unknown, the research helpers to build, and the phased plan.
+
 **NEWEST (2026-10-21/22): sound ordering is LIVE on `main` (`ae9b93c`).** Read section 10 of
 [SESSION-2026-10-20-POOL-TEST-AND-EARS.md](SESSION-2026-10-20-POOL-TEST-AND-EARS.md) first: what is live, what is NOT verified, the
 evidence and the bar that was not met, and the open items (scoring and ranking is next). STATE.md below predates it.
