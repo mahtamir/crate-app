@@ -42,6 +42,7 @@
     "pageexport": "tsx scripts/pageexport.ts",
     "soundimport": "tsx scripts/soundimport.ts",
     "soundcompare": "tsx scripts/soundcompare.ts",
+    "soundcalibrate": "tsx scripts/soundcalibrate.ts",
     "soundtest": "tsx scripts/soundtest.ts"
   },
   "dependencies": {

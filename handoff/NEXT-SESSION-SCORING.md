@@ -111,7 +111,7 @@ and unrelated. His searches were looked up (usage_events + `pm2 logs crate` + th
    `artist_tags`; **no** `usage_events`, devices, feedback, saved) via `VACUUM INTO` + dropping user tables; serve it once from `dist/` under a
    random name so the cloud session can fetch it over http (done before with the id list); Mahta deletes it after. Label every number from it
    "research copy of <date>". This lets scoring variants run offline at cloud speed (the server has 957 MB and cannot run experiments).
-2. **`scripts/soundcalibrate.ts`** - over >= 40 random live seeds: distribution of the shown score at ranks 1, 5, 16, 64; share reading 10.0
+2. **(BUILT 2026-10-22, branch `claude/focused-euler-2z55fy`, not yet run live: `npm run soundcalibrate`, `-- --selftest` for the made-up library; tolerance of its 8-seed control fixed at 0.03 before any live run)** **`scripts/soundcalibrate.ts`** - over >= 40 random live seeds: distribution of the shown score at ranks 1, 5, 16, 64; share reading 10.0
    or 0.0; ties; head coverage per seed; recommended floor/ceil. Control: the 8 known seeds must reproduce the p5/p99 in `engine/sound.ts`.
 3. **`scripts/ranklab.ts`** - run N named ranking variants (env or flag, default = today's behaviour byte for byte) on a seed list and print
    per variant: page one, overlap with today's, mean pairwise cosine of page one, artist/label spread, share of rank-1..16 from outside the old
