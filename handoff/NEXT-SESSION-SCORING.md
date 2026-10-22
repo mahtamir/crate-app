@@ -83,6 +83,23 @@ read in full and what you skimmed, in the same answer.
 6. "Too many different styles on one page" (her words, INFERRED) - is a page's coherence measurable on the vectors (mean pairwise cosine)?
 7. Cause of the 10-12..10-19 "slide" is still not established (taste-test doc section 4).
 
+## 3b. CASE 1 (measured 2026-10-22): Dokatanna, "still the same, anything but related"
+
+Dokatanna (the DJ who picked the sound page on 6 of 8 in the test) told Mahta directly, the night of 10-21, that matches were "still the same"
+and unrelated. His searches were looked up (usage_events + `pm2 logs crate` + the database), all read-only, pasted by Mahta:
+- **An Avrin - Partying** and **Sterium - Mareca**: both added to the library 2026-10-21 22:05 / 22:01 UTC (AFTER the vectors were exported and
+  after the switch went on ~16:30), source `reccobeats-audio` (analysed from the 30 s clip, **key unknown**), **no `track_sound` row**; the log
+  shows `sound order: 0 of 64 sent ordered by sound (fell back to the usual order)` for both. So they got the OLD list, and the old score is at
+  its weakest for a keyless seed (see the keyless stand-in in `scoreCandidate`).
+- Aderal - MCH and Gary Beck - Jump: added 10-18 from the catalogue, both HAVE a vector; what they returned was not shown (the log lookup
+  mixed neighbouring searches - the `sound order:` line is printed BEFORE the `seed:` line of the same search).
+- n = 2 confirmed fallbacks, both new songs. **Not a rate**, but it matches the hypothesis in section 3 item 3: the songs a DJ digs for are often
+  new to Crate, so they never get the sound order, whatever the sound order is worth.
+- **Questions this opens (test, do not assume):** how many searches are seeds with no vector (log the reason first); a first search of an unseen
+  song always misses - fingerprint it on demand off-server (a small always-on machine with ~2 GB RAM; ~2-6 s per clip; non-commercial licence
+  only) vs a stand-in vector (artist centroid, or the mean of the old top-N candidates) vs fast top-ups; and the keyless-seed old score, which
+  now decides what these DJs see.
+
 ## 4. Research helpers to build first (small, read-only, each with a known-answer control)
 
 1. **`scripts/labcopy.ts`** - on the server, write a RESEARCH COPY with only public music data (tracks, `track_sound`, `artist_related`,
