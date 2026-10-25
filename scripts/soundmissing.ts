@@ -3,7 +3,7 @@
 //
 //   npm run soundmissing                                    report only: how many, from which days, how long a run takes
 //   npm run soundmissing -- --out /path/ids.txt             also write "trackId,deezerId" for the tracks to fingerprint
-//   npm run soundmissing -- --tried ~/sound-run/index.tsv   skip tracks the first run already tried (recommended)
+//   npm run soundmissing -- --tried ~/sound-run/index.tsv,~/sound-topup-run/index.tsv   skip tracks earlier runs already tried (recommended; comma-separated)
 //
 // A track NEEDS a fingerprint when it is playable (has a preview clip), has a Deezer id (the clip is fetched
 // by it) and has no row in track_sound. Of those, some were already tried by the first run and had no usable
@@ -59,10 +59,13 @@ function main() {
   // Tracks the first run already tried: id -> had a vector ("-" in the index means it had none).
   const tried = new Map<number, boolean>();
   if (triedFile) {
-    if (!fs.existsSync(triedFile)) { console.error(`Not found: ${triedFile}`); process.exit(1); }
-    for (const line of fs.readFileSync(triedFile, "utf8").split("\n")) {
-      const p = line.split("\t");
-      if (p.length >= 3 && /^\d+$/.test(p[0])) tried.set(Number(p[0]), p[2] !== "-");
+    // One or several index files, comma-separated: the first run's and every top-up's.
+    for (const file of triedFile.split(",").map((f) => f.trim()).filter(Boolean)) {
+      if (!fs.existsSync(file)) { console.error(`Not found: ${file}`); process.exit(1); }
+      for (const line of fs.readFileSync(file, "utf8").split("\n")) {
+        const p = line.split("\t");
+        if (p.length >= 3 && /^\d+$/.test(p[0])) tried.set(Number(p[0]), p[2] !== "-");
+      }
     }
   }
 
