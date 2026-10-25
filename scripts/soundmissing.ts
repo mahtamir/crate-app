@@ -3,6 +3,8 @@
 //
 //   npm run soundmissing                  the last 24 hours
 //   npm run soundmissing -- --hours 144   the last six days
+//   npm run soundmissing -- --export ids.csv   also write the playable tracks with no fingerprint as
+//                                         "trackId,deezerId" lines, the list the fingerprint workers read
 //   npm run soundmissing -- --selftest    a made-up library with answers known in advance
 //
 // Times are UTC, as stored.
@@ -214,6 +216,22 @@ function analyze(db: DatabaseSync, now: Date, hours: number): Summary {
   };
 }
 
+/**
+ * The list the fingerprint workers read (worker/analyze_pool.py --ids): a header line, then trackId,deezerId for
+ * every playable track with no fingerprint. A playable track with no Deezer id cannot be fetched by the workers
+ * (they ask Deezer for a fresh clip link by that id), so it is counted and left out, never guessed at.
+ * Refuses to overwrite an existing file. The database itself is only read.
+ */
+function exportMissing(db: DatabaseSync, file: string): { written: number; noDeezerId: number } {
+  if (fs.existsSync(file)) throw new Error(`${file} already exists - not overwriting. Pick another name.`);
+  const hasSound = !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='track_sound'").get();
+  const soundJoin = hasSound ? "LEFT JOIN track_sound s ON s.track_id = t.id" : "LEFT JOIN (SELECT NULL AS track_id) s ON 1 = 0";
+  const rows = db.prepare(`SELECT t.id, t.deezer_id FROM tracks t ${soundJoin} WHERE ${PLAYABLE} AND s.track_id IS NULL ORDER BY t.id`).all() as { id: number; deezer_id: number | null }[];
+  const usable = rows.filter((r) => r.deezer_id !== null);
+  fs.writeFileSync(file, "trackId,deezerId\n" + usable.map((r) => `${r.id},${r.deezer_id}`).join("\n") + (usable.length ? "\n" : ""));
+  return { written: usable.length, noDeezerId: rows.length - usable.length };
+}
+
 let failed = 0;
 const check = (name: string, ok: boolean, detail = "") => { console.log(`  ${ok ? "ok  " : "FAIL"} ${name}${detail ? "  - " + detail : ""}`); if (!ok) failed++; };
 const sum = (o: Record<string, number>) => Object.values(o).reduce((a, b) => a + b, 0);
@@ -248,6 +266,7 @@ async function selftest() {
   plant("Gamma", 3, "2026-10-22T03:00:00.000Z", 3000, 3, [], 300);                    // grown from, no neighbours saved
   plant("Delta", 2, "2026-10-21T11:00:00.000Z", 3000, 2, [], 400);                    // one hour outside the window
   plant("Epsilon", 2, "2026-10-22T09:30:00.000Z", 80000, 2, [], 500);                 // a saved neighbour of Beta
+  raw.prepare("UPDATE tracks SET deezer_id = NULL WHERE id = ?").run(ids["Delta"][0]);          // playable, no fingerprint, no Deezer id
   edb.markArtistExpanded(200, "Beta Artist");
   edb.markArtistExpanded(300, "Gamma Artist");
   edb.markArtistExpanded(100, "Alpha Artist");                                         // grown, but before the window
@@ -291,6 +310,18 @@ async function selftest() {
   check("new-song marker: Beta search (stored 5 min after it) is new; Gamma search (stored 4 h before it) is not", !!beta?.found && isNewSong(beta.at, beta.found.storedAt) && !!gamma?.found && !isNewSong(gamma.at, gamma.found.storedAt));
   check("missing by day: 10-22 -> 6, 10-21 -> 2, 10-19 -> 5", JSON.stringify(s.missingByDay.map((d) => [d.day, d.n])) === JSON.stringify([["2026-10-22", 6], ["2026-10-21", 2], ["2026-10-19", 5]]), JSON.stringify(s.missingByDay.map((d) => [d.day, d.n])));
   check("missing artists: Alpha 5, Gamma 3, then Delta 2 and Epsilon 2, then Beta 1", s.missingArtists.map((a) => a.n).join() === "5,3,2,2,1", s.missingArtists.map((a) => `${a.artist}:${a.n}`).join());
+  const ro2 = new DatabaseSync(file, { readOnly: true });
+  const exportFile = path.join(dir, "ids.csv");
+  const ex = exportMissing(ro2, exportFile);
+  const lines = fs.readFileSync(exportFile, "utf8").split("\n").filter(Boolean);
+  const exportedIds = new Set(lines.slice(1).map((l) => Number(l.split(",")[0])));
+  const haveSound = new Set((ro2.prepare("SELECT track_id FROM track_sound").all() as { track_id: number }[]).map((r) => r.track_id));
+  let refused = false;
+  try { exportMissing(ro2, exportFile); } catch { refused = true; }
+  ro2.close();
+  check("export: header line, then 12 rows (13 missing, 1 has no Deezer id and is counted, not exported)", lines[0] === "trackId,deezerId" && lines.length === 13 && ex.written === 12 && ex.noDeezerId === 1, `${lines.length - 1} rows, ${ex.noDeezerId} without a Deezer id`);
+  check("export: no fingerprinted track is in the list, and every exported row's Deezer id is the track's own", ![...exportedIds].some((id) => haveSound.has(id)) && lines.slice(1).every((l) => { const [i, d] = l.split(",").map(Number); return d >= 7_000_000 && !!i; }));
+  check("export: refuses to overwrite an existing file", refused);
   if (process.env.SOUNDMISSING_KEEP) console.log(`(kept ${file})`); else fs.rmSync(dir, { recursive: true, force: true });
   console.log(failed === 0 ? "\nAll checks passed.\n" : `\n${failed} CHECK(S) FAILED.\n`);
   process.exit(failed === 0 ? 0 : 2);
@@ -303,6 +334,14 @@ function live() {
   const total = (db.prepare(`SELECT COUNT(*) n FROM tracks t WHERE ${PLAYABLE}`).get() as { n: number }).n;
   if (total < MIN_TRACKS) { console.error(`${dbPath} holds only ${total} playable tracks (needs ${MIN_TRACKS}). Refusing: this is not the live library.`); process.exit(1); }
   const s = analyze(db, process.env.SOUNDMISSING_NOW ? new Date(process.env.SOUNDMISSING_NOW) : new Date(), HOURS);
+  const exportArg = process.argv.indexOf("--export");
+  let exported: { written: number; noDeezerId: number } | null = null;
+  if (exportArg >= 0) {
+    const file = process.argv[exportArg + 1];
+    if (!file || file.startsWith("--")) { console.error("--export needs a file name, e.g. --export ~/ids-to-fingerprint.csv"); process.exit(1); }
+    try { exported = exportMissing(db, file); } catch (e) { console.error((e as Error).message); process.exit(1); }
+    if (exported.written + exported.noDeezerId !== s.missing) { console.error(`EXPORT CONTROL FAILED: ${exported.written} + ${exported.noDeezerId} is not the ${s.missing} tracks missing a fingerprint.`); process.exit(2); }
+  }
   db.close();
 
   console.log(`\nSOUND MISSING  -  last ${s.hours} h (${s.since.slice(0, 16)} to ${s.until.slice(0, 16)} UTC)`);
@@ -357,7 +396,8 @@ function live() {
   console.log(`   by source: ${Object.entries(s.missingBySource).map(([k, v]) => `${k} ${v}`).join(" | ")}`);
   console.log(`   artists with the most missing:`);
   for (const a of s.missingArtists) console.log(`   ${String(a.n).padStart(5)}  ${a.artist.slice(0, 30).padEnd(30)} ${a.fans ?? "?"} fans`);
-  console.log("\nNothing was changed.\n");
+  if (exported) console.log(`\nEXPORT: ${exported.written} tracks written for the fingerprint workers; ${exported.noDeezerId} playable tracks have no Deezer id and were left out. (written + left out = the ${s.missing} missing, checked)`);
+  console.log(`\nNothing in the database was changed.${exported ? " The only thing written is the list file." : ""}\n`);
   if (failed) process.exit(2);
 }
 
