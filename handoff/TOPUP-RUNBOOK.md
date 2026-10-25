@@ -36,9 +36,10 @@ cd ~/Crate-pc && CRATE_DB_PATH=/root/Crate/data/crate.sqlite npm run --silent so
 Expect: `would be written` = vectors, every `skipped` line 0. If it says the database is busy, run it again (safe). No restart needed: the app reads `track_sound` live.
 Then run A again to see the new coverage.
 
-## E. Adding artists (server)
-`npm run add -- --now "Artist"` (in `~/Crate`) checks the name on Deezer, writes `data/seeds.txt` and grows that artist at once: the artist, **10** related
-artists (fixed in `engine/discover.ts` `RELATED_ARTISTS`), their catalogues, up to 25 extra tracks per related artist. **There is no popularity filter**:
-commercial related artists can come in. A "top 5, non-commercial" option does not exist yet (needs a code change + test). Without `--now` the
-name waits for the nightly grow, whose artist fetch was reported off on 10-13 (UNVERIFIED now). Songs added this way have NO fingerprint until C and D
-are done, so searches near them fall back to the old order: do C and D the same day. Keep batches small (10 artists), look at the report from A, then decide.
+## E. Adding artists (server; options added 2026-10-25)
+`npm run add -- --now "Artist"` checks the name on Deezer, writes `data/seeds.txt` and grows that artist at once: the artist, its related artists
+and their catalogues (up to 25 extra tracks per related artist). New env options (`engine/discover.ts`, unset = old behaviour exactly):
+`CRATE_RELATED_ARTISTS` (how many related, default 10) and `CRATE_RELATED_MAX_FANS` (skip related artists with more Deezer fans, take the next ones).
+The artist you name is never filtered. Run it from `~/Crate-pc` with `CRATE_DB_PATH`, `CRATE_SEEDS_PATH=/root/Crate/data/seeds.txt`, `DOTENV_CONFIG_PATH=/root/Crate/.env`
+(the live app code is not touched). Then `npm run previews` attaches preview clips (growth stores most tracks without one; only playable tracks can be
+fingerprinted), then B, C, D. Estimate: ~40% of stored tracks end up playable (CLAUDE.md fact). Deezer's quota is shared with live searches: pause between artists.

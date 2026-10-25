@@ -11,7 +11,18 @@ import { featuresFromReccoBeats } from "./adapters";
 import { artistsOverlap, normalizeTitle } from "./normalize";
 import type { AnalyzedTrack, TrackIdentity } from "./types";
 
-const RELATED_ARTISTS = 10;
+// CRATE_RELATED_ARTISTS: how many related artists a growth takes (default 10, as always).
+// CRATE_RELATED_MAX_FANS: when set, related artists with MORE Deezer fans than this are skipped and the next
+// ones in Deezer's order are taken instead - "no big names". Unset = no filter, exactly as before. The artist
+// being grown is never filtered, only the ones Deezer lists beside it.
+const RELATED_ARTISTS = Number(process.env.CRATE_RELATED_ARTISTS || 10);
+const RELATED_MAX_FANS = process.env.CRATE_RELATED_MAX_FANS ? Number(process.env.CRATE_RELATED_MAX_FANS) : null;
+
+/** Keeps the first `n` artists whose fan count is within `maxFans` (unknown counts are kept: no evidence they are big). */
+export function pickRelated<T extends { nb_fan?: number | null }>(list: T[], n: number, maxFans: number | null): T[] {
+  const ok = maxFans === null ? list : list.filter((a) => typeof a.nb_fan !== "number" || a.nb_fan <= maxFans);
+  return ok.slice(0, n);
+}
 const REEXPAND_AFTER_DAYS = 7;
 
 // Deezer's quota is shared with live searches, and a search that cannot reach Deezer cannot identify
@@ -390,12 +401,16 @@ async function growFromArtist(seedArtist: DeezerArtist): Promise<GrowthReport> {
 
   let related: DeezerArtist[] = [];
   try {
-    related = await deezer.getRelatedArtists(seedArtist.id, RELATED_ARTISTS);
+    // With a fan cap, ask for more than are wanted so there are still enough left after the big names are dropped.
+    const asked = RELATED_MAX_FANS === null ? RELATED_ARTISTS : Math.max(RELATED_ARTISTS * 4, 20);
+    related = await deezer.getRelatedArtists(seedArtist.id, asked);
   } catch (e) {
     report.errors.push(`Deezer related artists: ${(e as Error).message}`);
   }
   // The link was fetched to grow the library and then dropped. Kept now, for ranking: it costs nothing.
+  // All the links Deezer gave are kept, even for artists the fan cap then leaves out of the fetch.
   if (related.length > 0) db.saveRelated(seedArtist.id, related.map((a) => a.id));
+  related = pickRelated(related, RELATED_ARTISTS, RELATED_MAX_FANS);
   const artists = [seedArtist, ...related];
   report.artistsScanned = artists.length;
 
