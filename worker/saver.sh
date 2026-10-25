@@ -13,7 +13,7 @@ push() {
 }
 while pgrep -f "worker/analyze_pool.py" >/dev/null; do
   python3 worker/checkpoint.py save --run run --repo "$OUT" --chunk 2000 && push
-  sleep 600
+  sleep "${SAVER_SLEEP:-600}"
 done
 python3 worker/checkpoint.py save --run run --repo "$OUT" --chunk 2000 --final && push
 echo "$(date -u +%H:%M) analysis ended, everything saved"
