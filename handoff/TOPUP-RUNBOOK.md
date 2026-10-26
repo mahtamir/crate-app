@@ -6,14 +6,14 @@ This is how to give them one. Server steps are Mahta's, one command at a time; c
 
 ## A. See what is missing (server, read-only)
 ```
-cd ~/Crate-pc && git fetch origin claude/stoic-fermi-kel1b4 && git checkout --detach FETCH_HEAD && CRATE_DB_PATH=/root/Crate/data/crate.sqlite npm run --silent soundmissing -- --tried ~/sound-run/index.tsv,~/sound-topup-run/index.tsv
+cd ~/Crate-pc && git fetch origin claude/stoic-fermi-kel1b4 && git checkout --detach FETCH_HEAD && CRATE_DB_PATH=/root/Crate/data/crate.sqlite npm run --silent soundmissing -- --tried $HOME/sound-run/index.tsv,$HOME/sound-topup-run/index.tsv
 ```
 Prints playable / with fingerprint / NEW (to fingerprint), artists, by day, and a time estimate. Add every finished top-up's `index.tsv` to `--tried`.
 
 ## B. Write the list for the workers (server)
 Same command plus `--out`; the file lands in `dist/` under a random name, public until deleted:
 ```
-cd ~/Crate-pc && F=ids-$(head -c6 /dev/urandom | od -An -tx1 | tr -d ' \n').txt && CRATE_DB_PATH=/root/Crate/data/crate.sqlite npm run --silent soundmissing -- --tried ~/sound-run/index.tsv,~/sound-topup-run/index.tsv --out ~/Crate/dist/$F && echo "FILE: $F"
+cd ~/Crate-pc && F=ids-$(head -c6 /dev/urandom | od -An -tx1 | tr -d ' \n').txt && CRATE_DB_PATH=/root/Crate/data/crate.sqlite npm run --silent soundmissing -- --tried $HOME/sound-run/index.tsv,$HOME/sound-topup-run/index.tsv --out ~/Crate/dist/$F && echo "FILE: $F"
 ```
 Tell the session the `FILE:` name. Afterwards: `rm ~/Crate/dist/ids-*.txt`.
 

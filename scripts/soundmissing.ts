@@ -3,7 +3,7 @@
 //
 //   npm run soundmissing                                    report only: how many, from which days, how long a run takes
 //   npm run soundmissing -- --out /path/ids.txt             also write "trackId,deezerId" for the tracks to fingerprint
-//   npm run soundmissing -- --tried ~/sound-run/index.tsv,~/sound-topup-run/index.tsv   skip tracks earlier runs already tried (recommended; comma-separated)
+//   npm run soundmissing -- --tried $HOME/sound-run/index.tsv,$HOME/sound-topup-run/index.tsv   skip tracks earlier runs already tried (recommended; comma-separated)
 //
 // A track NEEDS a fingerprint when it is playable (has a preview clip), has a Deezer id (the clip is fetched
 // by it) and has no row in track_sound. Of those, some were already tried by the first run and had no usable
