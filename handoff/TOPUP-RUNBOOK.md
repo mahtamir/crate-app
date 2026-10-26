@@ -6,14 +6,14 @@ This is how to give them one. Server steps are Mahta's, one command at a time; c
 
 ## A. See what is missing (server, read-only)
 ```
-cd ~/Crate-pc && git fetch origin claude/stoic-fermi-kel1b4 && git checkout --detach FETCH_HEAD && CRATE_DB_PATH=/root/Crate/data/crate.sqlite npm run --silent soundmissing -- --tried $HOME/sound-run/index.tsv,$HOME/sound-topup-run/index.tsv
+cd ~/Crate-pc && git fetch origin claude/stoic-fermi-kel1b4 && git checkout --detach FETCH_HEAD && CRATE_DB_PATH=/root/Crate/data/crate.sqlite npm run --silent soundmissing -- --tried $HOME/sound-run/index.tsv,$HOME/sound-topup-run/index.tsv,$HOME/sound-topup2-run/index.tsv,$HOME/sound-topup3-run/index.tsv
 ```
 Prints playable / with fingerprint / NEW (to fingerprint), artists, by day, and a time estimate. Add every finished top-up's `index.tsv` to `--tried`.
 
 ## B. Write the list for the workers (server)
 Same command plus `--out`; the file lands in `dist/` under a random name, public until deleted:
 ```
-cd ~/Crate-pc && F=ids-$(head -c6 /dev/urandom | od -An -tx1 | tr -d ' \n').txt && CRATE_DB_PATH=/root/Crate/data/crate.sqlite npm run --silent soundmissing -- --tried $HOME/sound-run/index.tsv,$HOME/sound-topup-run/index.tsv --out ~/Crate/dist/$F && echo "FILE: $F"
+cd ~/Crate-pc && F=ids-$(head -c6 /dev/urandom | od -An -tx1 | tr -d ' \n').txt && CRATE_DB_PATH=/root/Crate/data/crate.sqlite npm run --silent soundmissing -- --tried $HOME/sound-run/index.tsv,$HOME/sound-topup-run/index.tsv,$HOME/sound-topup2-run/index.tsv,$HOME/sound-topup3-run/index.tsv --out ~/Crate/dist/$F && echo "FILE: $F"
 ```
 Tell the session the `FILE:` name. Afterwards: `rm ~/Crate/dist/ids-*.txt`.
 
@@ -43,3 +43,9 @@ and their catalogues (up to 25 extra tracks per related artist). New env options
 The artist you name is never filtered. Run it from `~/Crate-pc` with `CRATE_DB_PATH`, `CRATE_SEEDS_PATH=/root/Crate/data/seeds.txt`, `DOTENV_CONFIG_PATH=/root/Crate/.env`
 (the live app code is not touched). Then `npm run previews` attaches preview clips (growth stores most tracks without one; only playable tracks can be
 fingerprinted), then B, C, D. Estimate: ~40% of stored tracks end up playable (CLAUDE.md fact). Deezer's quota is shared with live searches: pause between artists.
+
+## F. Log of runs
+- topup1 2026-10-25: 2,512 tracks, 2,475 vectors. topup2 2026-10-25: 2,139 / 2,111. **topup3 2026-10-26: 4,477 / 4,359** (118 without: 117 no Deezer preview, 1 clip too short), 4 workers, ~$1.67, ~20 min.
+  After the import: 60,234 of 62,455 playable tracks have a vector (96.4%, measured by `soundimport` on the live DB). The `--tried` list above now has all four index files.
+- Gotcha (2026-10-26): `ps aux | grep -c "[n]pm run --silent previews"` is the WRONG way to see whether previews are still running (the process is renamed); use `pgrep -f "scripts/grow.ts"`.
+  A `pgrep -f scripts/add` check can read 0 during the 30 s pause between artists of a fetch loop; use `ps aux | grep -c "[a]dd -- --now"` (matches the loop's own command line).
