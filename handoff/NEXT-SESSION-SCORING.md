@@ -105,6 +105,13 @@ and unrelated. His searches were looked up (usage_events + `pm2 logs crate` + th
   only) vs a stand-in vector (artist centroid, or the mean of the old top-N candidates) vs fast top-ups; and the keyless-seed old score, which
   now decides what these DJs see.
 
+**CASE 1, second measurement (2026-10-26, Mahta searched three artists from her first fetched list on the live app):** Traumer - Fiebre (id 67877),
+SLVL - The Last Airbender (VIP) (67906), Eden Burns - Eden's Acid (67907) all logged `fell back | why: no seed vector`. A read-only query of
+Traumer's rows showed "Fiebre" exists ONCE, added 2026-10-26 10:44 (the moment of the search), with no `track_sound` row, while Traumer's September
+songs all have fingerprints. So a song unseen by the library is stored at search time and falls back on its first search; it is fingerprinted only by
+the next top-up. This confirms the structural gap (n = 3 + 2 earlier): the songs DJs dig for are the ones that miss the sound order the first time.
+Top-ups now run via `TOPUP-RUNBOOK.md` (A-E); coverage after the 2026-10-26 import was 95.8% (55,875 of 58,320 playable).
+
 ## 4. Research helpers to build first (small, read-only, each with a known-answer control)
 
 1. **`scripts/labcopy.ts`** - on the server, write a RESEARCH COPY with only public music data (tracks, `track_sound`, `artist_related`,
