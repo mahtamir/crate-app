@@ -105,6 +105,12 @@ and unrelated. His searches were looked up (usage_events + `pm2 logs crate` + th
   only) vs a stand-in vector (artist centroid, or the mean of the old top-N candidates) vs fast top-ups; and the keyless-seed old score, which
   now decides what these DJs see.
 
+## 3c. Two switches built 2026-11-05 (branch `claude/focused-euler-2z55fy`, default OFF, NOT on the live server)
+- `CRATE_SOUND_FLOOR` / `CRATE_SOUND_CEIL` (engine/sound.ts `soundRange()`): re-set the displayed 0-10 without a code change. Unset = the old 0.472 / 0.88.
+  Invalid or floor >= ceil = the old numbers. Never changes an order. Value to try comes from `npm run soundcalibrate -- 120`.
+- `CRATE_HIDE_LABELS="Label A|Label B"` (engine/match.ts `hiddenLabels()`): tracks on those labels are left out of match lists. Nothing deleted; unset = nothing hidden.
+Both have known-answer checks in `npm run soundtest`; the switch-off fingerprint is still e8aa4b2e...
+
 ## 4. Research helpers to build first (small, read-only, each with a known-answer control)
 
 1. **`scripts/labcopy.ts`** - on the server, write a RESEARCH COPY with only public music data (tracks, `track_sound`, `artist_related`,

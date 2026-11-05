@@ -39,8 +39,22 @@ export function soundMinCoverage(): number {
 export const SOUND_FLOOR = 0.472;
 export const SOUND_CEIL = 0.88;
 
+/**
+ * The range actually used. CRATE_SOUND_FLOOR and CRATE_SOUND_CEIL (cosines, e.g. 0.25 and 0.87) replace
+ * the two defaults above so the displayed 0-10 can be re-set from `npm run soundcalibrate` without a code
+ * change. Each is used only when it is a number; if the pair is not floor < ceil, both defaults are used.
+ * Unset, this returns the defaults - every score is exactly what it was. It never changes an order.
+ */
+export function soundRange(): { floor: number; ceil: number } {
+  const num = (v: string | undefined, fallback: number) => (v !== undefined && v.trim() !== "" && Number.isFinite(Number(v)) ? Number(v) : fallback);
+  const floor = num(process.env.CRATE_SOUND_FLOOR, SOUND_FLOOR);
+  const ceil = num(process.env.CRATE_SOUND_CEIL, SOUND_CEIL);
+  return floor < ceil ? { floor, ceil } : { floor: SOUND_FLOOR, ceil: SOUND_CEIL };
+}
+
 export function soundScore(cosine: number): number {
-  const t = (cosine - SOUND_FLOOR) / (SOUND_CEIL - SOUND_FLOOR);
+  const { floor, ceil } = soundRange();
+  const t = (cosine - floor) / (ceil - floor);
   return Math.round(Math.min(1, Math.max(0, t)) * 100) / 10;
 }
 

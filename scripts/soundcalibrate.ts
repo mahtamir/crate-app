@@ -83,7 +83,8 @@ async function main() {
 
   const db = await import("../engine/db");
   const { findMatches, lastSoundOutcome } = await import("../engine/match");
-  const { SOUND_FLOOR, SOUND_CEIL, SOUND_HEAD, soundScore, decodeSound, cosine } = await import("../engine/sound");
+  const { SOUND_FLOOR, SOUND_CEIL, SOUND_HEAD, soundRange, soundScore, decodeSound, cosine } = await import("../engine/sound");
+  const inUse = soundRange();   // the defaults, or CRATE_SOUND_FLOOR / CRATE_SOUND_CEIL when those are set
   type Seed = NonNullable<ReturnType<typeof db.findByDbId>>;
   type Match = ReturnType<typeof findMatches>[number];
 
@@ -116,14 +117,14 @@ async function main() {
   const cov = db.soundCoverage();
   out(`SOUND CALIBRATE  -  ${SELFTEST ? "MADE-UP LIBRARY (selftest)" : `library ${cov.playable} playable, ${cov.withSound} (${pct(cov.withSound, cov.playable)}) with a sound vector`}`);
   out(process.env.CRATE_GENRE_GUARD ? "Genre guard: ON (as on the live app)." : "Genre guard: OFF  <-- the live app runs it ON. Run again with DOTENV_CONFIG_PATH=/root/Crate/.env in front.");
-  out(`Range in use: SOUND_FLOOR ${SOUND_FLOOR}  SOUND_CEIL ${SOUND_CEIL}  (cosine -> 0..10)`);
+  out(`Range in use: floor ${inUse.floor}  ceil ${inUse.ceil}  (cosine -> 0..10)${inUse.floor !== SOUND_FLOOR || inUse.ceil !== SOUND_CEIL ? `  <- from CRATE_SOUND_FLOOR / CRATE_SOUND_CEIL (code default ${SOUND_FLOOR} / ${SOUND_CEIL})` : ""}`);
   out("");
   out("CONTROLS (answers known in advance)");
 
   // 1. The formula.
   control("score formula: floor reads 0, ceiling 10, midpoint 5",
-    soundScore(SOUND_FLOOR) === 0 && soundScore(SOUND_CEIL) === 10 && soundScore((SOUND_FLOOR + SOUND_CEIL) / 2) === 5,
-    `${soundScore(SOUND_FLOOR)} / ${soundScore(SOUND_CEIL)} / ${soundScore((SOUND_FLOOR + SOUND_CEIL) / 2)}`);
+    soundScore(inUse.floor) === 0 && soundScore(inUse.ceil) === 10 && soundScore((inUse.floor + inUse.ceil) / 2) === 5,
+    `${soundScore(inUse.floor)} / ${soundScore(inUse.ceil)} / ${soundScore((inUse.floor + inUse.ceil) / 2)}`);
 
   // 2. A vector against itself.
   const anyId = SELFTEST ? plantedIds[0] : (db.samplePlayableInBand(100, 150, 50).map((t) => t.id).find((id) => db.soundVectors([id]).has(id)));
@@ -246,8 +247,8 @@ async function main() {
     const f = quant(pooled, 0.05), c = quant(pooled, 0.99);
     out("");
     out(`SUGGESTED RANGE  -  pooled head cosines over ${acted.length} seeds (n = ${pooled.length}): p1 ${f3(quant(pooled, 0.01))}  p5 ${f3(f)}  median ${f3(quant(pooled, 0.5))}  p95 ${f3(quant(pooled, 0.95))}  p99 ${f3(c)}`);
-    out(`  in use:    SOUND_FLOOR ${SOUND_FLOOR}  SOUND_CEIL ${SOUND_CEIL}`);
-    out(`  suggested: SOUND_FLOOR ${f3(f)}  SOUND_CEIL ${f3(c)}   ${Math.max(Math.abs(f - SOUND_FLOOR), Math.abs(c - SOUND_CEIL)) > TOLERANCE ? "<- differs by more than 0.03: worth a decision" : "<- within 0.03 of what is in use"}`);
+    out(`  in use:    SOUND_FLOOR ${inUse.floor}  SOUND_CEIL ${inUse.ceil}`);
+    out(`  suggested: SOUND_FLOOR ${f3(f)}  SOUND_CEIL ${f3(c)}   ${Math.max(Math.abs(f - inUse.floor), Math.abs(c - inUse.ceil)) > TOLERANCE ? "<- differs by more than 0.03: worth a decision" : "<- within 0.03 of what is in use"}`);
     const asRead = (cs: number) => Math.round(Math.min(1, Math.max(0, (cs - f) / (c - f))) * 100) / 10;
     const cosAt = (rank: number) => quant(acted.filter((r) => r.all.length >= rank && r.all[rank - 1].soundSimilarity !== undefined).map((r) => r.all[rank - 1].soundSimilarity as number), 0.5);
     out(`  with the suggested range a median seed would read: rank 1 ${f1(asRead(cosAt(1)))}, rank 5 ${f1(asRead(cosAt(5)))}, rank 16 ${f1(asRead(cosAt(PAGE_SIZE)))}, rank 64 ${f1(asRead(cosAt(MATCHES_SENT)))}`);

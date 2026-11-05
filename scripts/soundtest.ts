@@ -149,7 +149,40 @@ async function main() {
   const ps = part.map((m) => m.score);
   check("partial: scores still never rise", ps.every((s, i) => i === 0 || s <= ps[i - 1]));
 
-  // 6. Wrong-sized or empty rows are ignored, not crashed on.
+  // 6. The score range can be re-set from the environment, and unset it is exactly what it was.
+  const { soundScore, SOUND_FLOOR, SOUND_CEIL } = await import("../engine/sound");
+  const mid = (SOUND_FLOOR + SOUND_CEIL) / 2;
+  const clearRange = () => { delete process.env.CRATE_SOUND_FLOOR; delete process.env.CRATE_SOUND_CEIL; };
+  clearRange();
+  check("range unset: the floor reads 0, the ceiling 10, the midpoint 5 (the old numbers)", soundScore(SOUND_FLOOR) === 0 && soundScore(SOUND_CEIL) === 10 && soundScore(mid) === 5, `${soundScore(SOUND_FLOOR)} / ${soundScore(SOUND_CEIL)} / ${soundScore(mid)}`);
+  process.env.CRATE_SOUND_FLOOR = "0.2"; process.env.CRATE_SOUND_CEIL = "0.8";
+  check("range set to 0.2-0.8: 0.2 reads 0, 0.8 reads 10, 0.5 reads 5", soundScore(0.2) === 0 && soundScore(0.8) === 10 && soundScore(0.5) === 5, `${soundScore(0.2)} / ${soundScore(0.8)} / ${soundScore(0.5)}`);
+  process.env.CRATE_SOUND_FLOOR = "0.9"; process.env.CRATE_SOUND_CEIL = "0.5";
+  check("a nonsense range (floor above ceiling) falls back to the old numbers", soundScore(SOUND_FLOOR) === 0 && soundScore(SOUND_CEIL) === 10);
+  process.env.CRATE_SOUND_FLOOR = "abc"; delete process.env.CRATE_SOUND_CEIL;
+  check("a floor that is not a number is ignored", soundScore(SOUND_FLOOR) === 0 && soundScore(SOUND_CEIL) === 10);
+  clearRange();
+
+  // 7. Hiding labels: nothing changes unset; set, exactly those labels' tracks leave the lists and nothing else moves.
+  const lblBase = page(false, 120);
+  const lblIds = ids(lblBase), lblScores = lblBase.map((m) => m.score);
+  const disney = lblIds.slice(0, 5), warp = lblIds.slice(5, 10);
+  for (const id of disney) db.attachRelease(id, "Walt Disney Records", []);
+  for (const id of warp) db.attachRelease(id, "Warp Records", []);
+  delete process.env.CRATE_HIDE_LABELS;
+  const unsetIds = ids(page(false, 120));
+  check("labels stored but nothing hidden: the same tracks in the same order", JSON.stringify(unsetIds) === JSON.stringify(lblIds));
+  process.env.CRATE_HIDE_LABELS = "WALT DISNEY records|Columbia";
+  const hiddenPage = page(false, 120), hiddenIds = ids(hiddenPage);
+  check("hiding 'WALT DISNEY records' (case ignored): those 5 are gone, all 115 others keep their order and the list refills from deeper",
+    disney.every((id) => !hiddenIds.includes(id)) && JSON.stringify(hiddenIds.slice(0, lblIds.length - 5)) === JSON.stringify(lblIds.filter((id) => !disney.includes(id))),
+    `${lblIds.length} -> ${hiddenIds.length}`);
+  check("the other label (Warp) is untouched", warp.every((id) => hiddenIds.includes(id)));
+  check("hiding a label no track has changes nothing", (process.env.CRATE_HIDE_LABELS = "No Such Label", JSON.stringify(ids(page(false, 120)))) === JSON.stringify(lblIds));
+  delete process.env.CRATE_HIDE_LABELS;
+  void lblScores;
+
+  // 8. Wrong-sized or empty rows are ignored, not crashed on.
   db.saveSoundVectors([{ trackId: tracks[2].id, dim: 3, vec: new Uint8Array(6) }]);
   let crashed = false;
   try { page(true, 40); } catch { crashed = true; }
