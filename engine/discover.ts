@@ -9,6 +9,7 @@ import type { RbTrack } from "./reccobeats";
 import { mapLimit } from "./http";
 import { featuresFromReccoBeats } from "./adapters";
 import { artistsOverlap, normalizeTitle } from "./normalize";
+import { keepNeighbours } from "./neighbours";
 import type { AnalyzedTrack, TrackIdentity } from "./types";
 
 const RELATED_ARTISTS = 10;
@@ -283,6 +284,13 @@ export async function backfillLabels(
   return report;
 }
 
+/** Options for one growth. Unset, growth is exactly what it was. */
+export interface GrowOptions {
+  /** Do not grow an artist over this many Deezer fans (the searched or listed artist included), and do not
+   *  fetch any neighbour over it. Their links are still saved for ranking. Unset = no limit. */
+  maxFans?: number;
+}
+
 export interface GrowthReport {
   skipped?: string;
   artistsScanned: number;
@@ -361,7 +369,7 @@ export async function growLibraryAround(seed: AnalyzedTrack): Promise<GrowthRepo
  * from. Searching only ever grows the library in the shape of what testers search, which is how the
  * pool ended up one scene deep; this is the way a scene nobody searched for gets in.
  */
-export async function growLibraryAroundArtistName(name: string): Promise<GrowthReport> {
+export async function growLibraryAroundArtistName(name: string, opts: GrowOptions = {}): Promise<GrowthReport> {
   let seedArtist: DeezerArtist | null = null;
   try {
     seedArtist = await deezer.findArtistLoose(name);
@@ -375,12 +383,16 @@ export async function growLibraryAroundArtistName(name: string): Promise<GrowthR
     report.skipped = `artist "${name}" not found on Deezer`;
     return report;
   }
-  return growFromArtist(seedArtist);
+  return growFromArtist(seedArtist, opts);
 }
 
 /** The growth itself, once the starting artist is known either way. */
-async function growFromArtist(seedArtist: DeezerArtist): Promise<GrowthReport> {
+async function growFromArtist(seedArtist: DeezerArtist, opts: GrowOptions = {}): Promise<GrowthReport> {
   const report = emptyReport();
+  if (opts.maxFans !== undefined && (seedArtist.nb_fan ?? 0) > opts.maxFans) {
+    report.skipped = `${seedArtist.name} has ${seedArtist.nb_fan} fans, over the ${opts.maxFans} limit`;
+    return report;
+  }
 
   const last = db.artistExpandedAt(seedArtist.id);
   if (last && Date.now() - last.getTime() < REEXPAND_AFTER_DAYS * 86400_000) {
@@ -396,7 +408,7 @@ async function growFromArtist(seedArtist: DeezerArtist): Promise<GrowthReport> {
   }
   // The link was fetched to grow the library and then dropped. Kept now, for ranking: it costs nothing.
   if (related.length > 0) db.saveRelated(seedArtist.id, related.map((a) => a.id));
-  const artists = [seedArtist, ...related];
+  const artists = [seedArtist, ...keepNeighbours(related, opts.maxFans)];
   report.artistsScanned = artists.length;
 
   const catalogs = (await mapLimit(artists, 6, async (a) => {
