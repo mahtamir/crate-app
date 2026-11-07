@@ -1,0 +1,2 @@
+Fingerprints made 2026-11-07: the tracks in the 2026-11-07 export that had never been tried before (146). Same machine, package and control as before. Import (dry run first): CRATE_DB_PATH=... npm run soundimport -- handoff/fingerprints/2026-11-07/index.tsv handoff/fingerprints/2026-11-07/vectors.f16
+Licence: models CC BY-NC-ND 4.0, Essentia AGPL-3.0, non-commercial; private free beta; not for redistribution.
