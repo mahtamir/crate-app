@@ -1,0 +1,3 @@
+Fingerprints made 2026-11-09 (second round, after three new artist batches and the clip-fill): the 197 tracks in the export that had never been tried (190 with a vector, 5 with no preview clip, 2 unrecorded after a temporary error). Same machine, package and control as before; a control track from the 11-09 batch re-fingerprinted to the identical vector (cosine 1.000000).
+Import (dry run first): CRATE_DB_PATH=... npm run soundimport -- handoff/fingerprints/2026-11-09b/index.tsv handoff/fingerprints/2026-11-09b/vectors.f16
+Licence: models CC BY-NC-ND 4.0, Essentia AGPL-3.0, non-commercial; private free beta; not for redistribution.
