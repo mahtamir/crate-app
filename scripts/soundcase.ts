@@ -113,9 +113,10 @@ async function main() {
   const inUse = soundRange();
   const seeds = SELFTEST ? [seedA, seedB, seedC] : (args.length ? args : DEFAULT_SEEDS);
 
-  const run = (seed: Track) => {
+  const run = (seed: Track, cap = false) => {
     process.env.CRATE_SOUND_RERANK = "1";
-    try { return findMatches(seed, "match", "balanced", RANKED_CEILING, []); } finally { delete process.env.CRATE_SOUND_RERANK; }
+    if (cap) process.env.CRATE_SOUND_CAP_BY_SOUND = "1"; else delete process.env.CRATE_SOUND_CAP_BY_SOUND;
+    try { return findMatches(seed, "match", "balanced", RANKED_CEILING, []); } finally { delete process.env.CRATE_SOUND_RERANK; delete process.env.CRATE_SOUND_CAP_BY_SOUND; }
   };
 
   type Result = {
@@ -126,13 +127,15 @@ async function main() {
     oldRank: Map<number, number>; fullLen: number; poolMs: number;
     /** For each of the closest tracks the list lacks: why. */
     why: Map<number, string>;
+    /** The same search with CRATE_SOUND_CAP_BY_SOUND=1: rank of each track, and what the switch measured. */
+    rankCap: Map<number, number>; capInfo: { examined: number; swapped: number; ms: number } | null;
     atRank: { rank: number; cos: number | undefined; score: number; z: number }[];
   };
   const results: Result[] = [];
 
   for (const query of seeds) {
     const seed = db.findByQuery(query);
-    const blank: Result = { query, seed, hasVector: false, reason: "", pool: 0, mean: NaN, sd: NaN, p95: NaN, p99: NaN, max: NaN, n85: 0, n90: 0, closest: [], listLen: 0, rank: new Map(), oldRank: new Map(), fullLen: 0, poolMs: 0, why: new Map(), atRank: [] };
+    const blank: Result = { query, seed, hasVector: false, reason: "", pool: 0, mean: NaN, sd: NaN, p95: NaN, p99: NaN, max: NaN, n85: 0, n90: 0, closest: [], listLen: 0, rank: new Map(), oldRank: new Map(), fullLen: 0, poolMs: 0, why: new Map(), rankCap: new Map(), capInfo: null, atRank: [] };
     if (!seed) { blank.reason = "not in the library - search it once in the app first"; results.push(blank); continue; }
     const sv = db.soundVectors([seed.id]).get(seed.id);
     const seedVec = sv ? decodeSound(sv) : null;
@@ -161,6 +164,10 @@ async function main() {
     const list = run(seed);
     const o = lastSoundOutcome();
     const rank = new Map(list.map((m, i) => [m.track.id, i + 1]));
+    // The same search again with the cap-by-sound switch on, to see what it would change for THIS song.
+    const listCap = run(seed, true);
+    const capInfo = lastSoundOutcome()?.cap ?? null;
+    const rankCap = new Map(listCap.map((m, i) => [m.track.id, i + 1]));
     // The same search with no limit and no sound re-order: where the OLD score puts every track. A track
     // that is missing from this full list was removed by a filter (genre guard, tempo, same-artist cap...)
     // before ranking; one that is in it but beyond rank 400 was simply ranked too low by the old score.
@@ -187,7 +194,7 @@ async function main() {
     results.push({
       ...blank, reason: o?.reason ?? "unknown", pool: cos.length, mean, sd, p95: quant(cs, 0.95), p99: quant(cs, 0.99), max: cos[0]?.c ?? NaN,
       n85: cs.filter((c) => c >= 0.85).length, n90: cs.filter((c) => c >= 0.9).length,
-      closest: cos.slice(0, 8).map((x) => ({ id: x.id, cos: x.c })), listLen: list.length, rank, oldRank, fullLen: full.length, poolMs, why, atRank: at,
+      closest: cos.slice(0, 8).map((x) => ({ id: x.id, cos: x.c })), listLen: list.length, rank, oldRank, fullLen: full.length, poolMs, why, rankCap, capInfo, atRank: at,
     });
   }
 
@@ -217,6 +224,11 @@ async function main() {
     control("made-up library, seed C: exactly one is reported as cut by the 3-per-artist limit", whys.filter((x) => x.startsWith("cut by the 3-per-artist limit")).length === 1, whys.filter((x) => x.startsWith("cut by")).join(" | "));
     control("made-up library, seed C: the Rock-tagged twin is reported as blocked by the genre guard", C.why.get(genreTwinId)?.startsWith("blocked by the genre guard") === true, C.why.get(genreTwinId) ?? "not missing");
     control("made-up library, seed C: nothing is left unexplained", !whys.some((x) => x.startsWith("NOT EXPLAINED")), `${whys.length} missing, all explained`);
+    // With the cap switch on, the 4 "Artist capped" twins still fill only 3 places, but the 3 that sound closest.
+    const capped = db.findByQuery("Artist capped - Title bmb") ? C.closest.filter((x) => { const t = db.findByDbId(x.id); return t?.artist === "Artist capped"; }) : [];
+    const cappedByCos = capped.slice().sort((x, y) => y.cos - x.cos);
+    control("made-up library, seed C, cap switch on: the 3 'Artist capped' tracks in the list are the 3 that sound closest", capped.length === 4 && cappedByCos.slice(0, 3).every((x) => C.rankCap.has(x.id)) && !C.rankCap.has(cappedByCos[3].id), `in list: ${cappedByCos.map((x) => (C.rankCap.has(x.id) ? "in" : "out")).join(",")} (closest first)`);
+    control("made-up library, cap switch on: seeds A and B (no artist with more tracks than places) change nothing; seed C changes something", A.capInfo?.swapped === 0 && B.capInfo?.swapped === 0 && (C.capInfo?.swapped ?? 0) >= 1, `A ${A.capInfo?.swapped}, B ${B.capInfo?.swapped}, C ${C.capInfo?.swapped}`);
   }
   out("");
   if (failedControls > 0) { out("*** A CONTROL FAILED. Everything below is NOT TO BE USED until the tool or the pool is understood. ***"); out(""); }
@@ -233,8 +245,12 @@ async function main() {
     out(`  closest tracks in the WHOLE pool (not just the engine's best 80), and where the engine put them:`);
     for (const c of r.closest) {
       const t = db.findByDbId(c.id); const k = r.rank.get(c.id);
-      out(`    ${f3(c.cos)}  ${k ? `rank ${String(k).padEnd(3)}` : "NOT IN LIST"}  ${t ? `${t.artist} - ${t.title}` : `track ${c.id}`}${k ? "" : `   (${r.why.get(c.id)})`}`);
+      const kc = r.rankCap.get(c.id);
+      const withCap = k && kc ? (kc === k ? "" : `   [cap switch on: rank ${kc}]`) : !k && kc ? `   [cap switch on: RANK ${kc} - brought in]` : k && !kc ? "   [cap switch on: DROPPED]" : "";
+      out(`    ${f3(c.cos)}  ${k ? `rank ${String(k).padEnd(3)}` : "NOT IN LIST"}  ${t ? `${t.artist} - ${t.title}` : `track ${c.id}`}${k ? "" : `   (${r.why.get(c.id)})`}${withCap}`);
     }
+    const inNow = r.closest.filter((c) => r.rank.has(c.id)).length, inCap = r.closest.filter((c) => r.rankCap.has(c.id)).length;
+    out(`  with CRATE_SOUND_CAP_BY_SOUND=1: ${inCap} of the 8 closest are in the list (today ${inNow}).${r.capInfo ? `  It changed ${r.capInfo.swapped} places, looked at ${r.capInfo.examined} tracks, took ${r.capInfo.ms} ms.` : "  It changed nothing for this song."}`);
     // One line of totals, by reason, so the pattern reads at a glance.
     const tally = new Map<string, number>();
     for (const [, v] of r.why) { const key = v.replace(/\(.*$/, "").replace(/ranked \d+ of \d+ by the old score: beyond the 400 sent/, "ranked below the 400 sent by the old score").trim(); tally.set(key, (tally.get(key) ?? 0) + 1); }

@@ -16,6 +16,15 @@ export function soundRerankOn(): boolean {
   return process.env.CRATE_SOUND_RERANK === "1";
 }
 
+/**
+ * True when CRATE_SOUND_CAP_BY_SOUND=1 (and the sound re-rank is on): inside the sound-ordered head, each artist's
+ * slots go to the tracks that sound CLOSEST to the seed instead of the ones the old score liked best. Off - the
+ * default - nothing about the list changes, not even its order. See closestPerArtist in match.ts.
+ */
+export function soundCapBySoundOn(): boolean {
+  return process.env.CRATE_SOUND_CAP_BY_SOUND === "1";
+}
+
 /** How many of today's best matches get re-ordered by sound. Anything below this is left as it was. */
 export const SOUND_HEAD = 80;
 

@@ -111,6 +111,29 @@ and unrelated. His searches were looked up (usage_events + `pm2 logs crate` + th
 - `CRATE_HIDE_LABELS="Label A|Label B"` (engine/match.ts `hiddenLabels()`): tracks on those labels are left out of match lists. Nothing deleted; unset = nothing hidden.
 Both have known-answer checks in `npm run soundtest`; the switch-off fingerprint is still e8aa4b2e...
 
+## 3d. Findings and a switch from 2026-11-10 (branch `claude/switches-clean`, default OFF, NOT on the live server)
+
+Measured on the live library with `npm run soundcase` (6 songs picked by hand, 3 re-run after fixes; indicative, NOT a rate):
+- The card number is the cosine of two sound vectors on a fixed ruler (0.472 / 0.88, fitted to the best 80 of random seeds). The
+  test range 0.29 / 0.89 made non-matches read higher and was dropped: leave the live ruler alone. Live already separates a song
+  with no real neighbours (Ignez - A Love Dream, closest in the whole pool 0.844, nothing at 0.85+, rank 1 reads 7.8) from songs
+  with real twins (rank 1 reads 9.4-10).
+- Of the 24 closest-sounding tracks to three songs, 23 were not in the 400 the engine sends: 13 ranked 1,832-16,770 by the OLD score,
+  9 cut by the 3-per-artist cap (which keeps each artist's best 3 BY THE OLD SCORE, before the sound order), 1 blocked by the genre guard.
+- Mahta's ears on 10 of the hidden tracks: for John Tejada - Feel It 4 of 6 were tracks she would play (2 yes, 2 yes-kinda); for
+  Ignez 1 maybe of 4. One listener, 10 tracks: a signal, not a result.
+
+Switch built: `CRATE_SOUND_CAP_BY_SOUND=1` (needs `CRATE_SOUND_RERANK=1`). Inside the sound-ordered head, each artist keeps the SAME number of
+places but they go to the tracks that sound closest (drawn from all of that artist's eligible tracks); the closest take the artist's
+earliest places; two versions of one recording never take two places; a track with no vector is never swapped in. Artists with no
+track in the head, and the whole tail, are untouched. Falls back exactly as the re-rank does. Checks: `npx tsx scripts/captest.ts`
+(known answers + 40-seed properties); the switch-OFF fingerprint from `npm run soundtest -- --hash` must stay e8aa4b2e53c6f3cd1da9cd88a99c0f26d3876482.
+Limit to know: an artist whose places are ALL in the tail is not helped (places are fixed by the old order). `npm run soundcase` prints,
+per song, which of the 8 closest tracks the switch brings in, how many places it changed and how long it took.
+NOT built, NOT decided: widening SOUND_HEAD (the Feel It tracks she liked sit at old-score ranks 1,832 and 4,081, so a modest widening
+would not reach them) and a pool-wide sound ranking (reading + scoring ~33k fingerprints took 3-6 s per song; in-memory cost unmeasured).
+Also built: `soundscale`, `soundcase`, `votetest`, `admintest`; save + flag now work together; admin Total / Last 7 days switch.
+
 ## 4. Research helpers to build first (small, read-only, each with a known-answer control)
 
 1. **`scripts/labcopy.ts`** - on the server, write a RESEARCH COPY with only public music data (tracks, `track_sound`, `artist_related`,
