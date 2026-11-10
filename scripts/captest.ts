@@ -121,7 +121,7 @@ async function main() {
   check("every artist keeps the same NUMBER of tracks on and off", [...new Set(off.list.map((m) => m.track.artist))].every((a) => titlesOf(off.list, a).length === titlesOf(on.list, a).length) && off.list.length === on.list.length, `${off.list.length} / ${on.list.length} tracks`);
   const top = on.list.slice(0, 4).map((m) => m.track.title);
   check("ON: the list opens with the closest-sounding tracks in order: X3 (0.98), Song Q (0.97), X4 (0.95), X5 (0.90)", same(top, ["X3", "Song Q", "X4", "X5"]), top.join(", "));
-  check("ON: the tool reports exactly 6 places changed (X 2, Y 3, Z 1)", on.outcome?.cap?.swapped === 6 && (on.outcome?.cap?.examined ?? 0) > 0, JSON.stringify(on.outcome?.cap));
+  check("ON: the tool reports exactly 6 places changed (X 2, Y 3, Z 1), and some of them inside the first 80", on.outcome?.cap?.swapped === 6 && (on.outcome?.cap?.examined ?? 0) > 0 && (on.outcome?.cap?.headSwapped ?? -1) >= 2 && (on.outcome?.cap?.headSwapped ?? 99) <= 6, JSON.stringify(on.outcome?.cap));
   check("OFF: no cap measurements are reported", off.outcome?.cap === undefined);
   const tailOk = on.list.every((m, i) => i === 0 || m.score <= on.list[i - 1].score);
   check("ON: scores never rise down the list (the existing ceiling rule still holds)", tailOk);

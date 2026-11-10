@@ -128,14 +128,16 @@ async function main() {
     /** For each of the closest tracks the list lacks: why. */
     why: Map<number, string>;
     /** The same search with CRATE_SOUND_CAP_BY_SOUND=1: rank of each track, and what the switch measured. */
-    rankCap: Map<number, number>; capInfo: { examined: number; swapped: number; ms: number } | null;
+    rankCap: Map<number, number>; capInfo: { examined: number; swapped: number; headSwapped: number; ms: number } | null;
+    /** The first page (16 cards) today and with the cap switch on: sound closeness and the track. */
+    page: { off: { id: number; cos: number | undefined; label: string }[]; on: { id: number; cos: number | undefined; label: string }[] };
     atRank: { rank: number; cos: number | undefined; score: number; z: number }[];
   };
   const results: Result[] = [];
 
   for (const query of seeds) {
     const seed = db.findByQuery(query);
-    const blank: Result = { query, seed, hasVector: false, reason: "", pool: 0, mean: NaN, sd: NaN, p95: NaN, p99: NaN, max: NaN, n85: 0, n90: 0, closest: [], listLen: 0, rank: new Map(), oldRank: new Map(), fullLen: 0, poolMs: 0, why: new Map(), rankCap: new Map(), capInfo: null, atRank: [] };
+    const blank: Result = { query, seed, hasVector: false, reason: "", pool: 0, mean: NaN, sd: NaN, p95: NaN, p99: NaN, max: NaN, n85: 0, n90: 0, closest: [], listLen: 0, rank: new Map(), oldRank: new Map(), fullLen: 0, poolMs: 0, why: new Map(), rankCap: new Map(), capInfo: null, page: { off: [], on: [] }, atRank: [] };
     if (!seed) { blank.reason = "not in the library - search it once in the app first"; results.push(blank); continue; }
     const sv = db.soundVectors([seed.id]).get(seed.id);
     const seedVec = sv ? decodeSound(sv) : null;
@@ -168,6 +170,8 @@ async function main() {
     const listCap = run(seed, true);
     const capInfo = lastSoundOutcome()?.cap ?? null;
     const rankCap = new Map(listCap.map((m, i) => [m.track.id, i + 1]));
+    const pageOf = (l: typeof list) => l.slice(0, 16).map((m) => ({ id: m.track.id, cos: m.soundSimilarity, label: `${m.track.artist} - ${m.track.title}` }));
+    const page = { off: pageOf(list), on: pageOf(listCap) };
     // The same search with no limit and no sound re-order: where the OLD score puts every track. A track
     // that is missing from this full list was removed by a filter (genre guard, tempo, same-artist cap...)
     // before ranking; one that is in it but beyond rank 400 was simply ranked too low by the old score.
@@ -194,7 +198,7 @@ async function main() {
     results.push({
       ...blank, reason: o?.reason ?? "unknown", pool: cos.length, mean, sd, p95: quant(cs, 0.95), p99: quant(cs, 0.99), max: cos[0]?.c ?? NaN,
       n85: cs.filter((c) => c >= 0.85).length, n90: cs.filter((c) => c >= 0.9).length,
-      closest: cos.slice(0, 8).map((x) => ({ id: x.id, cos: x.c })), listLen: list.length, rank, oldRank, fullLen: full.length, poolMs, why, rankCap, capInfo, atRank: at,
+      closest: cos.slice(0, 8).map((x) => ({ id: x.id, cos: x.c })), listLen: list.length, rank, oldRank, fullLen: full.length, poolMs, why, rankCap, capInfo, page, atRank: at,
     });
   }
 
@@ -250,10 +254,17 @@ async function main() {
       out(`    ${f3(c.cos)}  ${k ? `rank ${String(k).padEnd(3)}` : "NOT IN LIST"}  ${t ? `${t.artist} - ${t.title}` : `track ${c.id}`}${k ? "" : `   (${r.why.get(c.id)})`}${withCap}`);
     }
     const inNow = r.closest.filter((c) => r.rank.has(c.id)).length, inCap = r.closest.filter((c) => r.rankCap.has(c.id)).length;
-    out(`  with CRATE_SOUND_CAP_BY_SOUND=1: ${inCap} of the 8 closest are in the list (today ${inNow}).${r.capInfo ? `  It changed ${r.capInfo.swapped} places, looked at ${r.capInfo.examined} tracks, took ${r.capInfo.ms} ms.` : "  It changed nothing for this song."}`);
+    out(`  with CRATE_SOUND_CAP_BY_SOUND=1: ${inCap} of the 8 closest are in the list (today ${inNow}).${r.capInfo ? `  It changed ${r.capInfo.swapped} places (${r.capInfo.headSwapped} of them in the sound-ordered first 80, the rest in the tail), looked at ${r.capInfo.examined} tracks, took ${r.capInfo.ms} ms.` : "  It changed nothing for this song."}`);
     // One line of totals, by reason, so the pattern reads at a glance.
     const tally = new Map<string, number>();
     for (const [, v] of r.why) { const key = v.replace(/\(.*$/, "").replace(/ranked \d+ of \d+ by the old score: beyond the 400 sent/, "ranked below the 400 sent by the old score").trim(); tally.set(key, (tally.get(key) ?? 0) + 1); }
+    const differ = r.page.off.filter((x, i) => x.id !== r.page.on[i]?.id).length;
+    out(`  THE FIRST PAGE (16 cards), today and with the cap switch on - ${differ} of the 16 are different tracks (sound closeness to the seed, then the track):`);
+    for (let i = 0; i < Math.min(16, r.page.off.length); i++) {
+      const a = r.page.off[i], b = r.page.on[i];
+      const cell = (x: { cos: number | undefined; label: string } | undefined) => x ? `${f3(x.cos ?? NaN)} ${x.label.slice(0, 38).padEnd(38)}` : "".padEnd(44);
+      out(`    ${String(i + 1).padStart(2)}  ${cell(a)} | ${cell(b)}${b && a.id !== b.id ? "  <- different" : ""}`);
+    }
     out(`  of the 8 closest: ${r.closest.filter((c) => r.rank.has(c.id)).length} in the list; missing because: ${[...tally.entries()].map(([k, n]) => `${n} x ${k}`).join(";  ") || "none missing"}`);
     out("");
   }

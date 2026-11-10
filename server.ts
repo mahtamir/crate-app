@@ -7,6 +7,7 @@ import dotenv from "dotenv";
 import { analyzeArtistId, analyzeDeezerId, analyzeQuery, hasUpstreamError } from "./engine/analyze";
 import { backfillPreviews, backfillReleases, growLibraryAround } from "./engine/discover";
 import { describeSource, findMatches, lastSoundOutcome, toCamelot, toKeyName, trackConfidence, type MatchPriority } from "./engine/match";
+import { SOUND_HEAD } from "./engine/sound";
 import * as db from "./engine/db";
 import * as deezer from "./engine/deezer";
 import * as access from "./engine/access";
@@ -700,7 +701,7 @@ async function startServer() {
         const whyText = !why ? "unknown"
           : why.reason === "head too thin" ? `head too thin (${why.withVector} of ${why.head} have a vector)`
           : why.reason;
-        console.log(`   sound order: ${bySound} of ${matches.length} sent ordered by sound${bySound === 0 ? " (fell back to the usual order)" : ""} | why: ${whyText}${why?.cap ? ` | cap-by-sound: ${why.cap.swapped} places changed, ${why.cap.examined} tracks examined, ${why.cap.ms} ms` : ""} | seed: ${seed.artist} - ${seed.title} (id ${seed.id}, source ${seed.source}, key ${toCamelot(seed.pitch, seed.mode) ?? "unknown"})`);
+        console.log(`   sound order: ${bySound} of ${matches.length} sent ordered by sound${bySound === 0 ? " (fell back to the usual order)" : ""} | why: ${whyText}${why?.cap ? ` | cap-by-sound: ${why.cap.swapped} places changed (${why.cap.headSwapped} in the first ${SOUND_HEAD}), ${why.cap.examined} tracks examined, ${why.cap.ms} ms` : ""} | seed: ${seed.artist} - ${seed.title} (id ${seed.id}, source ${seed.source}, key ${toCamelot(seed.pitch, seed.mode) ?? "unknown"})`);
       }
       console.log(`   seed: ${seed.artist} - ${seed.title} | ${seed.bpm} BPM | key ${toCamelot(seed.pitch, seed.mode) ?? "unknown"} | energy ${seed.energy ?? "unknown"} | source ${seed.source}`);
       console.log(`   ${matches.length} matches sent of ${pool.length} found${serverFiltered ? ` (${followerFilter} filter on the server, ${ranked.length} before it)` : ""}, from a library of ${librarySize} tracks`);

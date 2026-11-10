@@ -443,7 +443,7 @@ export interface SoundOutcome {
   head: number;
   withVector: number;
   /** Only when CRATE_SOUND_CAP_BY_SOUND=1 acted: what it looked at, how many slots changed hands, and the time. */
-  cap?: { examined: number; swapped: number; ms: number };
+  cap?: { examined: number; swapped: number; headSwapped: number; ms: number };
 }
 
 /**
@@ -467,7 +467,7 @@ function closestPerArtist(
   picked: ScoredMatch[],
   scored: ScoredMatch[],
   head: ScoredMatch[],
-): { picked: ScoredMatch[]; vectors: Map<number, Float32Array>; examined: number; swapped: number } {
+): { picked: ScoredMatch[]; vectors: Map<number, Float32Array>; examined: number; swapped: number; headSwapped: number } {
   const headArtists = new Set(head.map((m) => normalize(m.track.artist)));
   const byArtist = new Map<string, ScoredMatch[]>();
   for (const m of scored) {                       // `scored` is in the old order, so each artist's list is too
@@ -485,7 +485,7 @@ function closestPerArtist(
 
   const out = picked.slice();
   const vectors = new Map<number, Float32Array>();
-  let swapped = 0;
+  let swapped = 0, headSwapped = 0;
   for (const [artist, candidates] of byArtist) {
     // The places this artist holds today that can be re-filled: the ones whose track has a usable vector.
     const places: number[] = [];
@@ -507,14 +507,14 @@ function closestPerArtist(
     chosen.sort((a, b) => (sim.get(b.track.id) as number) - (sim.get(a.track.id) as number));
     places.forEach((pos, k) => {
       const c = chosen[k];
-      if (out[pos].track.id !== c.track.id) swapped++;
+      if (out[pos].track.id !== c.track.id) { swapped++; if (pos < SOUND_HEAD) headSwapped++; }
       out[pos] = c;
       const b = blobs.get(c.track.id);
       const v = b ? decodeSound(b) : null;
       if (v) vectors.set(c.track.id, v);
     });
   }
-  return { picked: out, vectors, examined: ids.length, swapped };
+  return { picked: out, vectors, examined: ids.length, swapped, headSwapped };
 }
 let lastSound: SoundOutcome | null = null;
 /** Null when the switch is off (nothing was attempted). */
@@ -543,7 +543,7 @@ function rerankBySound(seed: AnalyzedTrack, picked: ScoredMatch[], scored?: Scor
     const r = closestPerArtist(seedVec, picked, scored, head);
     if (r.swapped > 0) { picked = r.picked; head = picked.slice(0, SOUND_HEAD); tail = picked.slice(SOUND_HEAD); }
     for (const [id, v] of r.vectors) swappedIn.set(id, v);
-    lastSound = { ...lastSound, cap: { examined: r.examined, swapped: r.swapped, ms: Date.now() - t0 } };
+    lastSound = { ...lastSound, cap: { examined: r.examined, swapped: r.swapped, headSwapped: r.headSwapped, ms: Date.now() - t0 } };
   }
 
   const heard: ScoredMatch[] = [];
