@@ -111,13 +111,15 @@ async function main() {
     query: string; seed: Track | null; hasVector: boolean; reason: string;
     pool: number; mean: number; sd: number; p95: number; p99: number; max: number; n85: number; n90: number;
     closest: { id: number; cos: number }[]; listLen: number; rank: Map<number, number>;
+    /** Rank by the OLD score in the full, unlimited list (no sound re-order); a track missing here was removed by a filter. */
+    oldRank: Map<number, number>; fullLen: number; poolMs: number;
     atRank: { rank: number; cos: number | undefined; score: number; z: number }[];
   };
   const results: Result[] = [];
 
   for (const query of seeds) {
     const seed = db.findByQuery(query);
-    const blank: Result = { query, seed, hasVector: false, reason: "", pool: 0, mean: NaN, sd: NaN, p95: NaN, p99: NaN, max: NaN, n85: 0, n90: 0, closest: [], listLen: 0, rank: new Map(), atRank: [] };
+    const blank: Result = { query, seed, hasVector: false, reason: "", pool: 0, mean: NaN, sd: NaN, p95: NaN, p99: NaN, max: NaN, n85: 0, n90: 0, closest: [], listLen: 0, rank: new Map(), oldRank: new Map(), fullLen: 0, poolMs: 0, atRank: [] };
     if (!seed) { blank.reason = "not in the library - search it once in the app first"; results.push(blank); continue; }
     const sv = db.soundVectors([seed.id]).get(seed.id);
     const seedVec = sv ? decodeSound(sv) : null;
@@ -125,6 +127,7 @@ async function main() {
     blank.hasVector = true;
 
     const b = seed.bpm;
+    const tPool = Date.now();
     const lo = (x: number) => x * (1 - TEMPO_GATE), hi = (x: number) => x * (1 + TEMPO_GATE);
     const rows = raw.prepare(
       `SELECT t.id id, s.vec vec FROM tracks t JOIN track_sound s ON s.track_id = t.id
@@ -137,16 +140,23 @@ async function main() {
     const mean = cs.reduce((s, v) => s + v, 0) / (cs.length || 1);
     const sd = Math.sqrt(cs.reduce((s, v) => s + (v - mean) ** 2, 0) / (cs.length || 1));
     cos.sort((x, y) => y.c - x.c);
+    const poolMs = Date.now() - tPool;
 
     const list = run(seed);
     const o = lastSoundOutcome();
     const rank = new Map(list.map((m, i) => [m.track.id, i + 1]));
+    // The same search with no limit and no sound re-order: where the OLD score puts every track. A track
+    // that is missing from this full list was removed by a filter (genre guard, tempo, same-artist cap...)
+    // before ranking; one that is in it but beyond rank 400 was simply ranked too low by the old score.
+    delete process.env.CRATE_SOUND_RERANK;
+    const full = findMatches(seed, "match", "balanced", 1_000_000, []);
+    const oldRank = new Map(full.map((m, i) => [m.track.id, i + 1]));
     const at = [1, 5, 16, 64].filter((r) => r <= list.length).map((r) => { const m = list[r - 1]; return { rank: r, cos: m.soundSimilarity, score: m.score, z: m.soundSimilarity === undefined ? NaN : (m.soundSimilarity - mean) / (sd || 1) }; });
 
     results.push({
       ...blank, reason: o?.reason ?? "unknown", pool: cos.length, mean, sd, p95: quant(cs, 0.95), p99: quant(cs, 0.99), max: cos[0]?.c ?? NaN,
       n85: cs.filter((c) => c >= 0.85).length, n90: cs.filter((c) => c >= 0.9).length,
-      closest: cos.slice(0, 8).map((x) => ({ id: x.id, cos: x.c })), listLen: list.length, rank, atRank: at,
+      closest: cos.slice(0, 8).map((x) => ({ id: x.id, cos: x.c })), listLen: list.length, rank, oldRank, fullLen: full.length, poolMs, atRank: at,
     });
   }
 
@@ -167,6 +177,7 @@ async function main() {
     control("made-up library: seed A's closest twin reads about 0.98 (accept 0.95-1.00)", A.max >= 0.95 && A.max <= 1.0, f3(A.max));
     control("made-up library: seed B has no tracks at 0.90 (its scene-mates read about 0.735)", B.n90 === 0 && B.max < 0.9 && B.max > 0.6, `${B.n90} at 0.90+, closest ${f3(B.max)}`);
     control("made-up library: both seeds were ordered by sound", A.reason === "ordered" && B.reason === "ordered", `${A.reason} / ${B.reason}`);
+    control("made-up library: nothing is filtered, so every planted twin has an old-score rank in the full list", A.closest.every((c) => A.oldRank.has(c.id)) && A.fullLen >= A.pool - 2, `${A.closest.filter((c) => A.oldRank.has(c.id)).length} of 8 found; full list ${A.fullLen} of a pool of ${A.pool}`);
     control("made-up library: the pool had about 300 tracks each (all inside the tempo gate)", A.pool >= 290 && B.pool >= 290, `${A.pool} / ${B.pool}`);
   }
   out("");
@@ -177,13 +188,15 @@ async function main() {
     out(`SONG  ${r.query}${r.seed ? `   ->  ${r.seed.artist} - ${r.seed.title}, ${r.seed.bpm.toFixed(0)} BPM` : ""}`);
     if (!r.hasVector) { out(`  ${r.reason}`); out(""); continue; }
     out(`  engine: ${r.reason === "ordered" ? "ordered by sound" : "FELL BACK: " + r.reason}; list of ${r.listLen}.`);
-    out(`  the whole pool: ${r.pool} tracks.  cosine to this song: mean ${f3(r.mean)}, spread (sd) ${f3(r.sd)}, 95th ${f3(r.p95)}, 99th ${f3(r.p99)}, closest of all ${f3(r.max)}.`);
+    out(`  the whole pool: ${r.pool} tracks.  cosine to this song: mean ${f3(r.mean)}, spread (sd) ${f3(r.sd)}, 95th ${f3(r.p95)}, 99th ${f3(r.p99)}, closest of all ${f3(r.max)}.  (reading and scoring the whole pool took ${r.poolMs} ms)`);
+    out(`  the full search with no limit and no sound re-order returns ${r.fullLen} tracks; the engine sends the first 400 of those.`);
     out(`  tracks in the pool at 0.85 or closer: ${r.n85}   at 0.90 or closer: ${r.n90}`);
     for (const a of r.atRank) out(`  card at rank ${String(a.rank).padEnd(2)}  cosine ${f3(a.cos ?? NaN)}  -> shows ${f1(a.score)}   ${Number.isFinite(a.z) ? f1(a.z) : "n/a"} spreads above the pool average`);
     out(`  closest tracks in the WHOLE pool (not just the engine's best 80), and where the engine put them:`);
     for (const c of r.closest) {
-      const t = db.findByDbId(c.id); const k = r.rank.get(c.id);
-      out(`    ${f3(c.cos)}  ${k ? `rank ${String(k).padEnd(3)}` : "NOT IN LIST"}  ${t ? `${t.artist} - ${t.title}` : `track ${c.id}`}`);
+      const t = db.findByDbId(c.id); const k = r.rank.get(c.id); const old = r.oldRank.get(c.id);
+      const why = k ? "" : old ? `   (the old score ranks it ${old} of ${r.fullLen}: beyond the 400 sent)` : "   (REMOVED by a filter before ranking)";
+      out(`    ${f3(c.cos)}  ${k ? `rank ${String(k).padEnd(3)}` : "NOT IN LIST"}  ${t ? `${t.artist} - ${t.title}` : `track ${c.id}`}${why}`);
     }
     out("");
   }
