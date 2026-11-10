@@ -172,7 +172,7 @@ async function main() {
     else if (e.t === "dislike_reason") v.reason = typeof j.reason === "string" ? j.reason : null;
     votes.set(key, v);
   }
-  const liked: number[] = [], disliked: number[] = [], byReason = new Map<string, number[]>();
+  const liked: number[] = [], disliked: number[] = [], both: number[] = [], byReason = new Map<string, number[]>();
   let standing = 0, resolved = 0;
   for (const [key, v] of votes) {
     if (!v.liked && !v.disliked) continue;
@@ -186,6 +186,9 @@ async function main() {
     const da = dec(a), db_ = dec(b); if (!da || !db_) continue;
     resolved++;
     const c = cosine(da, db_);
+    // Saved and flagged are independent now: a pair can be both ("a good track, the wrong match"). Those are
+    // counted apart, so neither the saved group nor the flagged group mixes in a mixed answer.
+    if (v.liked && v.disliked) { both.push(c); continue; }
     if (v.liked) liked.push(c);
     if (v.disliked) { disliked.push(c); const r = v.reason ?? "no reason given"; const l = byReason.get(r) ?? []; l.push(c); byReason.set(r, l); }
   }
@@ -219,7 +222,8 @@ async function main() {
   dist("same-artist pairs", same);
   dist("pairs a tester LIKED", liked);
   dist("pairs a tester DISLIKED", disliked);
-  out(`  votes: ${voteEvents} vote events in the log, ${standing} standing after un-votes, ${resolved} resolved to two stored tracks with a vector (${liked.length} liked, ${disliked.length} disliked).`);
+  if (both.length) dist("pairs SAVED and flagged (both)", both);
+  out(`  votes: ${voteEvents} vote events in the log, ${standing} standing after un-votes, ${resolved} resolved to two stored tracks with a vector (${liked.length} saved only, ${disliked.length} flagged only, ${both.length} both).`);
   if (byReason.size) out(`  dislike reasons (median cosine, n): ${[...byReason.entries()].sort((a, b) => b[1].length - a[1].length).map(([r, xs]) => `${r} ${f3(quant(xs, 0.5))} (${xs.length})`).join("  |  ")}`);
   out("");
   out("HOW WELL DOES THE COSINE TELL THEM APART  (AUC: 0.50 = a coin flip, 1.00 = perfect)");

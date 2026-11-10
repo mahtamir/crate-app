@@ -287,8 +287,29 @@ export interface VotedMatch {
 export interface VoteSummary {
   likes: number;
   dislikes: number;
+  /** Pairs one tester both saved and flagged "not a match": a good track, the wrong match for that search. */
+  savedAndFlagged: number;
   topDisliked: VotedMatch[];
   topLiked: VotedMatch[];
+}
+
+/**
+ * How many (tester, search, track) pairs are saved AND flagged "not a match" at the moment. Counted per
+ * tester, so it means one person said both, not two people disagreeing. Each side is netted first, so a
+ * tap and an un-tap cancel.
+ */
+function savedAndFlaggedPairs(): number {
+  const standing = (up: string, down: string) => new Set(
+    (db.prepare(
+      `SELECT device_id, detail, SUM(CASE event_type WHEN ? THEN 1 ELSE -1 END) AS n
+       FROM usage_events WHERE event_type IN (?, ?) AND detail IS NOT NULL
+       GROUP BY device_id, detail HAVING n > 0`
+    ).all(up, up, down) as { device_id: string; detail: string }[]).map((r) => JSON.stringify([r.device_id, r.detail])),
+  );
+  const saved = standing("like", "unlike"), flagged = standing("dislike", "undislike");
+  let both = 0;
+  for (const k of saved) if (flagged.has(k)) both++;
+  return both;
 }
 
 /**
@@ -342,6 +363,7 @@ export function voteSummary(): VoteSummary {
     likes: Math.max(0, net("like", "unlike")),
     dislikes: Math.max(0, net("dislike", "undislike")),
     topDisliked,
+    savedAndFlagged: savedAndFlaggedPairs(),
     topLiked: top("like", "unlike"),
   };
 }

@@ -360,7 +360,7 @@ interface PoolStats {
 }
 
 interface VotedMatch { seed: string; artist: string; title: string; count: number; reasons?: { reason: string; count: number }[] }
-interface VoteSummary { likes: number; dislikes: number; topDisliked: VotedMatch[]; topLiked: VotedMatch[] }
+interface VoteSummary { likes: number; dislikes: number; savedAndFlagged?: number; topDisliked: VotedMatch[]; topLiked: VotedMatch[] }
 
 /** What testers said about matches: the thumbs, and which search each match was wrong or right for. */
 const MatchFeedbackPanel: React.FC<{ adminKey: string }> = ({ adminKey }) => {
@@ -401,14 +401,18 @@ const MatchFeedbackPanel: React.FC<{ adminKey: string }> = ({ adminKey }) => {
   return (
     <div className="flex flex-col gap-4">
       <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#A8A8B8]">Match feedback</div>
-      <div className="grid grid-cols-2 gap-3.5">
+      <div className="grid grid-cols-3 gap-3.5">
         <div className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] p-4">
           <div className="text-[26px] font-black text-[#2ebd54]">{votes.likes}</div>
-          <div className="text-[11px] text-[#A8A8B8] uppercase tracking-wider mt-0.5">Matches that worked</div>
+          <div className="text-[11px] text-[#A8A8B8] uppercase tracking-wider mt-0.5">Saved from a match</div>
         </div>
         <div className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] p-4">
           <div className="text-[26px] font-black text-[#C96470]">{votes.dislikes}</div>
           <div className="text-[11px] text-[#A8A8B8] uppercase tracking-wider mt-0.5">Marked not related</div>
+        </div>
+        <div className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] p-4">
+          <div className="text-[26px] font-black text-[#E0B050]">{votes.savedAndFlagged ?? 0}</div>
+          <div className="text-[11px] text-[#A8A8B8] uppercase tracking-wider mt-0.5">Saved, but not a match</div>
         </div>
       </div>
       {list('Most "not related"', votes.topDisliked, 'text-[#C96470]')}
