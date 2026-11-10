@@ -1,0 +1,212 @@
+// For ONE song at a time: what does the sound-ordered list really offer, and how does it compare with
+// everything in the library that could have matched? Read-only: prints, applies nothing, writes nothing.
+//
+//   npm run soundcase                          the default seeds (Ignez - A Love Dream and a few more)
+//   npm run soundcase -- "Artist - Title" ...  your own songs
+//   npm run soundcase -- --selftest            a made-up library with answers known in advance
+//
+// WHY. A card's number is the cosine between two tracks on a fixed ruler, so it cannot say "even the best of
+// these is only so-so". Here, for each song, the closest tracks in the WHOLE tempo-matched pool are laid next
+// to what the engine actually shows. Two things come out:
+//   - how far above the pool's ordinary spread the best results sit (z, in standard deviations) and how
+//     many tracks in the pool are really close (0.85+, 0.90+). A song with real twins has a handful far above
+//     the rest; a song with none has a smooth slope and nothing near 0.90;
+//   - whether the closest tracks in the pool are in the engine's list at all (the engine re-orders only the
+//     best 80 by the old score, so a very close track the old score ranked low is never shown).
+// The pool is every playable, fingerprinted track inside the engine's tempo gate (+-6.5%, also half and
+// double time), the seed excluded. A song the library has never stored cannot be checked: search it once.
+//
+// CONTROLS (answers known in advance) run first; if one fails the numbers are NOT TO BE USED, exit code 2.
+import "dotenv/config";
+import fs from "fs";
+import os from "os";
+import path from "path";
+import { DatabaseSync } from "node:sqlite";
+
+const SELFTEST = process.argv.includes("--selftest");
+const args = process.argv.slice(2).filter((a) => !a.startsWith("--"));
+const DEFAULT_SEEDS = ["Ignez - A Love Dream", "Ignez - Euphoria", "Fred again.. - I Luv U", "100hz - The Field", "John Tejada - Feel It", "Front 242 - Matrix MegaHertz"];
+const MIN_TRACKS = Number(process.env.CRATE_MIN_TRACKS || 10_000);
+const RANKED_CEILING = 400, TEMPO_GATE = 0.065, DIM = 1280;
+
+let state = 20261110;
+const rnd = () => { state = (state + 0x6d2b79f5) | 0; let t = Math.imul(state ^ (state >>> 15), 1 | state); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const gauss = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd());
+function toHalf(x: number): number {
+  const f = new Float32Array(1); const u = new Uint32Array(f.buffer); f[0] = x;
+  const b = u[0], sign = (b >>> 16) & 0x8000; let exp = ((b >>> 23) & 0xff) - 127 + 15; let man = b & 0x7fffff;
+  if (exp <= 0) { if (exp < -10) return sign; man = (man | 0x800000) >> (1 - exp); if (man & 0x1000) man += 0x2000; return sign | (man >> 13); }
+  if (exp >= 31) return sign | 0x7c00;
+  if (man & 0x1000 && ((man & 0x2fff) !== 0x1000 || man & 0x2000)) { man += 0x2000; if (man & 0x800000) { man = 0; exp++; } }
+  return exp >= 31 ? sign | 0x7c00 : sign | (exp << 10) | (man >> 13);
+}
+const halfBytes = (v: number[]) => { const o = new Uint8Array(DIM * 2); v.forEach((x, i) => { const h = toHalf(x); o[2 * i] = h & 0xff; o[2 * i + 1] = h >> 8; }); return o; };
+const letters = (n: number) => { let s = ""; n += 26 * 26; while (n > 0) { s = String.fromCharCode(97 + (n % 26)) + s; n = Math.floor(n / 26); } return s; };
+
+const quant = (xs: number[], p: number) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.min(s.length - 1, Math.floor(p * s.length))] : NaN; };
+const f1 = (x: number) => (Number.isFinite(x) ? x.toFixed(1) : "n/a");
+const f2 = (x: number) => (Number.isFinite(x) ? x.toFixed(2) : "n/a");
+const f3 = (x: number) => (Number.isFinite(x) ? x.toFixed(3) : "n/a");
+
+let failedControls = 0;
+const lines: string[] = [];
+const out = (s = "") => lines.push(s);
+const control = (name: string, ok: boolean, detail = "") => { out(`  ${ok ? "ok  " : "FAIL"} ${name}${detail ? "  - " + detail : ""}`); if (!ok) failedControls++; };
+
+async function main() {
+  let dbPath = process.env.CRATE_DB_PATH || path.resolve(process.cwd(), "data", "crate.sqlite");
+  let tmpDir = "";
+  if (SELFTEST) {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "crate-soundcase-"));
+    dbPath = path.join(tmpDir, "test.sqlite");
+    process.env.CRATE_DB_PATH = dbPath;
+  } else {
+    if (!fs.existsSync(dbPath)) { console.error(`No database at ${dbPath}. Nothing was created. Set CRATE_DB_PATH to the file to read.`); process.exit(1); }
+    const probe = new DatabaseSync(dbPath, { readOnly: true });
+    const n = (probe.prepare("SELECT COUNT(*) n FROM tracks WHERE preview_url IS NOT NULL AND preview_url != ''").get() as { n: number }).n;
+    probe.close();
+    if (n < MIN_TRACKS) { console.error(`${dbPath} holds only ${n} playable tracks (needs ${MIN_TRACKS}). Refusing: this is not the live library.`); process.exit(1); }
+  }
+
+  const db = await import("../engine/db");
+  const { findMatches, lastSoundOutcome } = await import("../engine/match");
+  const { decodeSound, cosine, soundRange, soundScore } = await import("../engine/sound");
+  type Track = NonNullable<ReturnType<typeof db.findByDbId>>;
+
+  // The made-up library: 300 tracks, 3 scenes (cosine 0.735 inside a scene, about 0 across), tempo 120-128.
+  // Seed A (track 0) also has 8 planted TWINS - tracks 300-307, A's vector plus a little noise (cosine ~0.98).
+  // Seed B (track 100, scene 1) has none. So the answers are known: A has 8 tracks at 0.90+, B has none.
+  const twinIds: number[] = [];
+  let seedA = "", seedB = "";
+  if (SELFTEST) {
+    const centres = [0, 1, 2].map(() => Array.from({ length: DIM }, gauss));
+    const rows: { trackId: number; dim: number; vec: Uint8Array }[] = [];
+    const vecs: number[][] = [];
+    const save = (n: number, vec: number[]) => {
+      const saved = db.saveTrack(
+        { artist: `Artist ${letters(n)}`, title: `Title ${letters(n)}`, isrc: `TEST${String(n).padStart(8, "0")}`, deezerId: 1_000_000 + n, deezerArtistId: 5_000_000 + n, reccobeatsId: null, spotifyId: null, previewUrl: `https://cdn.example/${n}.mp3`, coverUrl: null, artistFans: 1000, durationSec: 30, releaseDate: "2024-01-01", albumTitle: null, albumId: null, label: null, genres: [] },
+        { bpm: 120 + rnd() * 8, pitch: Math.floor(rnd() * 12), mode: rnd() < 0.5 ? 1 : 0, energy: rnd(), danceability: rnd(), instrumentalness: rnd(), valence: rnd(), acousticness: rnd(), loudness: -14 + rnd() * 8 },
+        "reccobeats",
+      );
+      rows.push({ trackId: saved.id, dim: DIM, vec: halfBytes(vec) });
+      return saved;
+    };
+    for (let n = 0; n < 300; n++) { const v = centres[n % 3].map((x) => x + 0.6 * gauss()); vecs.push(v); save(n, v); }
+    for (let t = 0; t < 8; t++) { const s = save(300 + t, vecs[0].map((x) => x + 0.25 * gauss())); twinIds.push(s.id); }
+    db.saveSoundVectors(rows);
+    seedA = `Artist ${letters(0)} - Title ${letters(0)}`;
+    seedB = `Artist ${letters(100)} - Title ${letters(100)}`;
+  }
+
+  const raw = new DatabaseSync(dbPath, { readOnly: true });
+  const inUse = soundRange();
+  const seeds = SELFTEST ? [seedA, seedB] : (args.length ? args : DEFAULT_SEEDS);
+
+  const run = (seed: Track) => {
+    process.env.CRATE_SOUND_RERANK = "1";
+    try { return findMatches(seed, "match", "balanced", RANKED_CEILING, []); } finally { delete process.env.CRATE_SOUND_RERANK; }
+  };
+
+  type Result = {
+    query: string; seed: Track | null; hasVector: boolean; reason: string;
+    pool: number; mean: number; sd: number; p95: number; p99: number; max: number; n85: number; n90: number;
+    closest: { id: number; cos: number }[]; listLen: number; rank: Map<number, number>;
+    atRank: { rank: number; cos: number | undefined; score: number; z: number }[];
+  };
+  const results: Result[] = [];
+
+  for (const query of seeds) {
+    const seed = db.findByQuery(query);
+    const blank: Result = { query, seed, hasVector: false, reason: "", pool: 0, mean: NaN, sd: NaN, p95: NaN, p99: NaN, max: NaN, n85: 0, n90: 0, closest: [], listLen: 0, rank: new Map(), atRank: [] };
+    if (!seed) { blank.reason = "not in the library - search it once in the app first"; results.push(blank); continue; }
+    const sv = db.soundVectors([seed.id]).get(seed.id);
+    const seedVec = sv ? decodeSound(sv) : null;
+    if (!seedVec) { blank.reason = "this song has NO fingerprint yet, so the engine falls back to the old order for it"; results.push(blank); continue; }
+    blank.hasVector = true;
+
+    const b = seed.bpm;
+    const lo = (x: number) => x * (1 - TEMPO_GATE), hi = (x: number) => x * (1 + TEMPO_GATE);
+    const rows = raw.prepare(
+      `SELECT t.id id, s.vec vec FROM tracks t JOIN track_sound s ON s.track_id = t.id
+       WHERE t.preview_url IS NOT NULL AND t.preview_url != '' AND t.id != ?
+         AND ((t.bpm BETWEEN ? AND ?) OR (t.bpm BETWEEN ? AND ?) OR (t.bpm BETWEEN ? AND ?))`,
+    ).all(seed.id, lo(b), hi(b), lo(b * 2), hi(b * 2), lo(b / 2), hi(b / 2)) as { id: number; vec: Uint8Array }[];
+    const cos: { id: number; c: number }[] = [];
+    for (const r of rows) { const v = decodeSound(r.vec); if (v) cos.push({ id: r.id, c: cosine(seedVec, v) }); }
+    const cs = cos.map((x) => x.c);
+    const mean = cs.reduce((s, v) => s + v, 0) / (cs.length || 1);
+    const sd = Math.sqrt(cs.reduce((s, v) => s + (v - mean) ** 2, 0) / (cs.length || 1));
+    cos.sort((x, y) => y.c - x.c);
+
+    const list = run(seed);
+    const o = lastSoundOutcome();
+    const rank = new Map(list.map((m, i) => [m.track.id, i + 1]));
+    const at = [1, 5, 16, 64].filter((r) => r <= list.length).map((r) => { const m = list[r - 1]; return { rank: r, cos: m.soundSimilarity, score: m.score, z: m.soundSimilarity === undefined ? NaN : (m.soundSimilarity - mean) / (sd || 1) }; });
+
+    results.push({
+      ...blank, reason: o?.reason ?? "unknown", pool: cos.length, mean, sd, p95: quant(cs, 0.95), p99: quant(cs, 0.99), max: cos[0]?.c ?? NaN,
+      n85: cs.filter((c) => c >= 0.85).length, n90: cs.filter((c) => c >= 0.9).length,
+      closest: cos.slice(0, 8).map((x) => ({ id: x.id, cos: x.c })), listLen: list.length, rank, atRank: at,
+    });
+  }
+
+  // ---- controls ------------------------------------------------------------------------------------------
+  out(`SOUND CASE  -  ${SELFTEST ? "MADE-UP LIBRARY (selftest)" : "the live library"}`);
+  out(`Ruler in use: floor ${inUse.floor}  ceil ${inUse.ceil}.  The pool is every playable fingerprinted track inside the tempo gate (+-6.5%, half/double too), the seed excluded.`);
+  out("");
+  out("CONTROLS (answers known in advance)");
+  control("score formula: floor reads 0, ceiling 10, midpoint 5", soundScore(inUse.floor) === 0 && soundScore(inUse.ceil) === 10 && soundScore((inUse.floor + inUse.ceil) / 2) === 5, `${soundScore(inUse.floor)} / ${soundScore(inUse.ceil)} / ${soundScore((inUse.floor + inUse.ceil) / 2)}`);
+  const any = results.find((r) => r.hasVector && r.seed);
+  const sv0 = any?.seed ? db.soundVectors([any.seed.id]).get(any.seed.id) : undefined;
+  const v0 = sv0 ? decodeSound(sv0) : null;
+  control("a stored vector against itself has cosine 1", !!v0 && Math.abs(cosine(v0, v0) - 1) < 1e-4, v0 ? f3(cosine(v0, v0)) : "no song with a vector to test with");
+  if (SELFTEST) {
+    const A = results[0], B = results[1];
+    control("made-up library: seed A has exactly 8 tracks at 0.90 or closer (the planted twins)", A.n90 === 8, `${A.n90}`);
+    control("made-up library: seed A's 8 closest in the whole pool ARE the 8 planted twins", A.closest.length === 8 && A.closest.every((c) => twinIds.includes(c.id)), A.closest.map((c) => c.id).join(","));
+    control("made-up library: seed A's closest twin reads about 0.98 (accept 0.95-1.00)", A.max >= 0.95 && A.max <= 1.0, f3(A.max));
+    control("made-up library: seed B has no tracks at 0.90 (its scene-mates read about 0.735)", B.n90 === 0 && B.max < 0.9 && B.max > 0.6, `${B.n90} at 0.90+, closest ${f3(B.max)}`);
+    control("made-up library: both seeds were ordered by sound", A.reason === "ordered" && B.reason === "ordered", `${A.reason} / ${B.reason}`);
+    control("made-up library: the pool had about 300 tracks each (all inside the tempo gate)", A.pool >= 290 && B.pool >= 290, `${A.pool} / ${B.pool}`);
+  }
+  out("");
+  if (failedControls > 0) { out("*** A CONTROL FAILED. Everything below is NOT TO BE USED until the tool or the pool is understood. ***"); out(""); }
+
+  // ---- per song ------------------------------------------------------------------------------------------
+  for (const r of results) {
+    out(`SONG  ${r.query}${r.seed ? `   ->  ${r.seed.artist} - ${r.seed.title}, ${r.seed.bpm.toFixed(0)} BPM` : ""}`);
+    if (!r.hasVector) { out(`  ${r.reason}`); out(""); continue; }
+    out(`  engine: ${r.reason === "ordered" ? "ordered by sound" : "FELL BACK: " + r.reason}; list of ${r.listLen}.`);
+    out(`  the whole pool: ${r.pool} tracks.  cosine to this song: mean ${f3(r.mean)}, spread (sd) ${f3(r.sd)}, 95th ${f3(r.p95)}, 99th ${f3(r.p99)}, closest of all ${f3(r.max)}.`);
+    out(`  tracks in the pool at 0.85 or closer: ${r.n85}   at 0.90 or closer: ${r.n90}`);
+    for (const a of r.atRank) out(`  card at rank ${String(a.rank).padEnd(2)}  cosine ${f3(a.cos ?? NaN)}  -> shows ${f1(a.score)}   ${Number.isFinite(a.z) ? f1(a.z) : "n/a"} spreads above the pool average`);
+    out(`  closest tracks in the WHOLE pool (not just the engine's best 80), and where the engine put them:`);
+    for (const c of r.closest) {
+      const t = db.findByDbId(c.id); const k = r.rank.get(c.id);
+      out(`    ${f3(c.cos)}  ${k ? `rank ${String(k).padEnd(3)}` : "NOT IN LIST"}  ${t ? `${t.artist} - ${t.title}` : `track ${c.id}`}`);
+    }
+    out("");
+  }
+
+  // ---- side by side --------------------------------------------------------------------------------------
+  const ok = results.filter((r) => r.hasVector && r.atRank.length);
+  if (ok.length >= 2) {
+    out("SIDE BY SIDE  (one line per song: do the songs with real neighbours look different from the ones without?)");
+    out("  song                                   closest  at 0.85+  at 0.90+  rank-1 reads  rank-16 reads   closest-in-pool in the list?");
+    for (const r of ok) {
+      const r1 = r.atRank.find((a) => a.rank === 1), r16 = r.atRank.find((a) => a.rank === 16);
+      const top = r.closest[0]; const inList = top ? (r.rank.has(top.id) ? `yes (rank ${r.rank.get(top.id)})` : "NO") : "n/a";
+      out(`  ${r.query.slice(0, 38).padEnd(38)}  ${f3(r.max)}   ${String(r.n85).padStart(6)}    ${String(r.n90).padStart(6)}    ${f1(r1?.score ?? NaN).padStart(8)}      ${f1(r16?.score ?? NaN).padStart(8)}      ${inList}`);
+    }
+    out("  A song with real twins should show a high 'closest', a few tracks at 0.90+, and its closest in the list. A song with none shows nothing at 0.90+ and a smooth slope.");
+  }
+  out("");
+  out("  Nothing is applied. This only measures.");
+  if (failedControls > 0) out("\n*** A CONTROL FAILED - see the top. Do not use these numbers. ***\n");
+  console.log("\n" + lines.join("\n"));
+  raw.close();
+  if (tmpDir) fs.rmSync(tmpDir, { recursive: true, force: true });
+  if (failedControls > 0) process.exit(2);
+}
+
+main();
