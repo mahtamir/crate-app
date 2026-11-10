@@ -44,6 +44,7 @@
     "soundcompare": "tsx scripts/soundcompare.ts",
     "soundcalibrate": "tsx scripts/soundcalibrate.ts",
     "soundmissing": "tsx scripts/soundmissing.ts",
+    "soundscale": "tsx scripts/soundscale.ts",
     "soundtest": "tsx scripts/soundtest.ts"
   },
   "dependencies": {
