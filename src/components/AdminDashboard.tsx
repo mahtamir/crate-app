@@ -309,13 +309,62 @@ interface CodeRow {
   quiet: boolean;
 }
 
+interface PeriodStats {
+  searches: number; plays: number; saves: number; copies: number; spotifyExits: number; activeTesters: number; newTesters: number;
+}
+interface Trend {
+  thisWeek: PeriodStats;
+  lastWeek: PeriodStats;
+  totals: PeriodStats;
+  daily: { day: string; searches: number; plays: number; saves: number }[];
+}
+type Range = 'total' | 'week';
+
 interface Overview {
+  range?: Range;
   totalDevices: number;
   activeThisWeek: number;
   searchesThisWeek: number;
   totalSaves: number;
+  trend?: Trend;
   rows: CodeRow[];
 }
+
+/** "+12 in the last 7 days" - green up, red down, grey when nothing moved. */
+const Change: React.FC<{ n: number; what: string }> = ({ n, what }) => (
+  <div className={`text-[10.5px] mt-1 ${n > 0 ? 'text-[#2ebd54]' : n < 0 ? 'text-[#C96470]' : 'text-[#A8A8B8]'}`}>
+    {n === 0 ? `no change ${what}` : `${n > 0 ? '+' : '−'}${Math.abs(n)} ${what}`}
+  </div>
+);
+
+const StatTile: React.FC<{ value: number; label: string; tone?: string; change?: { n: number; what: string } }> = ({ value, label, tone, change }) => (
+  <div className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] p-4">
+    <div className={`text-[26px] font-black ${tone ?? ''}`}>{value}</div>
+    <div className="text-[11px] text-[#A8A8B8] uppercase tracking-wider mt-0.5">{label}</div>
+    {change && <Change n={change.n} what={change.what} />}
+  </div>
+);
+
+/** Searches for each of the last 7 days (UTC), as plain bars. A day with nothing logged is a flat 0. */
+const DailyBars: React.FC<{ days: Trend['daily'] }> = ({ days }) => {
+  const max = Math.max(1, ...days.map((d) => d.searches));
+  return (
+    <div className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] p-4">
+      <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#A8A8B8] mb-3">Searches per day, last 7 days</div>
+      <div className="flex items-end gap-2 h-[72px]">
+        {days.map((d) => (
+          <div key={d.day} className="flex-1 flex flex-col items-center justify-end h-full gap-1" title={`${d.day}: ${d.searches} searches, ${d.plays} plays, ${d.saves} saves`}>
+            <span className="text-[10px] tabular-nums text-[#c99ee8]">{d.searches}</span>
+            <div className="w-full bg-[#7424A9] rounded-[2px]" style={{ height: `${Math.max(2, Math.round((d.searches / max) * 44))}px` }} />
+          </div>
+        ))}
+      </div>
+      <div className="flex gap-2 mt-1.5">
+        {days.map((d) => <span key={d.day} className="flex-1 text-center text-[9.5px] text-[#A8A8B8]">{d.day.slice(5)}</span>)}
+      </div>
+    </div>
+  );
+};
 
 const linkFor = buildInviteUrl;
 
@@ -534,12 +583,14 @@ export const AdminDashboard: React.FC = () => {
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [copyFailedCode, setCopyFailedCode] = useState<string | null>(null);
   const [tab, setTab] = useState<'testers' | 'feedback' | 'library'>('testers');
+  // Total = everything since the start; week = the last 7 days. Drives the tiles and each tester's counts.
+  const [range, setRange] = useState<Range>('total');
 
-  const load = (adminKey: string) => {
+  const load = (adminKey: string, r: Range = range) => {
     setIsLoading(true);
     setError(null);
     axios
-      .get('/api/admin/overview', { headers: { 'x-admin-key': adminKey } })
+      .get('/api/admin/overview', { headers: { 'x-admin-key': adminKey }, params: { range: r } })
       .then((res) => {
         setOverview(res.data);
         try { localStorage.setItem(KEY_STORAGE, adminKey); } catch {}
@@ -691,24 +742,61 @@ export const AdminDashboard: React.FC = () => {
           <div className="flex items-center justify-center py-16 text-[#A8A8B8]"><Loader2 className="w-5 h-5 animate-spin" /></div>
         ) : (
           <>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-              <div className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] p-4">
-                <div className="text-[26px] font-black">{overview.totalDevices}</div>
-                <div className="text-[11px] text-[#A8A8B8] uppercase tracking-wider mt-0.5">Total testers</div>
+            {overview.trend ? (() => {
+              const t = overview.trend;
+              const week = range === 'week';
+              const vsLast = 'vs the 7 days before';
+              const inWeek = 'in the last 7 days';
+              return (
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="inline-flex rounded-[4px] border-[1.5px] border-[#47106B] overflow-hidden" role="group" aria-label="Time range">
+                      {(['total', 'week'] as const).map((r) => (
+                        <button
+                          key={r}
+                          type="button"
+                          onClick={() => { setRange(r); if (key) load(key, r); }}
+                          aria-pressed={range === r}
+                          className={`px-3.5 h-[32px] text-[11px] font-extrabold uppercase tracking-wider transition-colors ${range === r ? 'bg-[#7424A9]/30 text-white' : 'text-[#A8A8B8] hover:text-white'}`}
+                        >
+                          {r === 'total' ? 'Total' : 'Last 7 days'}
+                        </button>
+                      ))}
+                    </div>
+                    <span className="text-[10.5px] text-[#A8A8B8]">
+                      {week ? 'The last 7 days, compared with the 7 days before. Testers below: this week only.' : 'Everything since the start, with what changed in the last 7 days. Testers below: all time.'}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-3.5">
+                    {week ? (
+                      <>
+                        <StatTile value={t.thisWeek.newTesters} label="New testers" change={{ n: t.thisWeek.newTesters - t.lastWeek.newTesters, what: vsLast }} />
+                        <StatTile value={t.thisWeek.activeTesters} label="Active testers" tone="text-[#2ebd54]" change={{ n: t.thisWeek.activeTesters - t.lastWeek.activeTesters, what: vsLast }} />
+                        <StatTile value={t.thisWeek.searches} label="Searches" change={{ n: t.thisWeek.searches - t.lastWeek.searches, what: vsLast }} />
+                        <StatTile value={t.thisWeek.plays} label="Plays" change={{ n: t.thisWeek.plays - t.lastWeek.plays, what: vsLast }} />
+                        <StatTile value={t.thisWeek.saves} label="Tracks saved" tone="text-[#c99ee8]" change={{ n: t.thisWeek.saves - t.lastWeek.saves, what: vsLast }} />
+                      </>
+                    ) : (
+                      <>
+                        <StatTile value={overview.totalDevices} label="Total testers" change={{ n: t.thisWeek.newTesters, what: inWeek }} />
+                        <StatTile value={overview.activeThisWeek} label="Active this week" tone="text-[#2ebd54]" />
+                        <StatTile value={t.totals.searches} label="Searches" change={{ n: t.thisWeek.searches, what: inWeek }} />
+                        <StatTile value={t.totals.plays} label="Plays" change={{ n: t.thisWeek.plays, what: inWeek }} />
+                        <StatTile value={overview.totalSaves} label="Tracks saved" tone="text-[#c99ee8]" change={{ n: t.thisWeek.saves, what: inWeek }} />
+                      </>
+                    )}
+                  </div>
+                  <DailyBars days={t.daily} />
+                </>
+              );
+            })() : (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+                <StatTile value={overview.totalDevices} label="Total testers" />
+                <StatTile value={overview.activeThisWeek} label="Active this week" tone="text-[#2ebd54]" />
+                <StatTile value={overview.searchesThisWeek} label="Searches this week" />
+                <StatTile value={overview.totalSaves} label="Tracks saved" tone="text-[#c99ee8]" />
               </div>
-              <div className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] p-4">
-                <div className="text-[26px] font-black text-[#2ebd54]">{overview.activeThisWeek}</div>
-                <div className="text-[11px] text-[#A8A8B8] uppercase tracking-wider mt-0.5">Active this week</div>
-              </div>
-              <div className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] p-4">
-                <div className="text-[26px] font-black">{overview.searchesThisWeek}</div>
-                <div className="text-[11px] text-[#A8A8B8] uppercase tracking-wider mt-0.5">Searches this week</div>
-              </div>
-              <div className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] p-4">
-                <div className="text-[26px] font-black text-[#c99ee8]">{overview.totalSaves}</div>
-                <div className="text-[11px] text-[#A8A8B8] uppercase tracking-wider mt-0.5">Tracks saved</div>
-              </div>
-            </div>
+            )}
 
             <div className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] p-4 flex flex-col gap-3">
               <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#A8A8B8]">Create a new invite code</span>

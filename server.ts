@@ -331,7 +331,8 @@ async function startServer() {
 
   app.get("/api/admin/overview", (req, res) => {
     if (!requireAdmin(req, res)) return;
-    res.json(access.adminOverview());
+    // ?range=week narrows each tester's counts to the last 7 days; anything else is everything.
+    res.json(access.adminOverview(req.query.range === "week" ? "week" : "total"));
   });
 
   app.post("/api/admin/create-code", (req, res) => {

@@ -387,19 +387,89 @@ export interface AdminCodeRow {
   quiet: boolean;
 }
 
+export type OverviewRange = "total" | "week";
+
+/** What happened in one stretch of time (or all of it). Every number is a count of logged events or devices. */
+export interface PeriodStats {
+  searches: number;
+  plays: number;
+  /** Saves net of un-saves (a save taken back does not count). */
+  saves: number;
+  copies: number;
+  spotifyExits: number;
+  /** Testers who did anything at all in the period. */
+  activeTesters: number;
+  /** Testers who joined in the period. */
+  newTesters: number;
+}
+
+export interface AdminTrend {
+  /** The last 7 days, counted back from now. */
+  thisWeek: PeriodStats;
+  /** The 7 days before that. */
+  lastWeek: PeriodStats;
+  /** Everything ever logged. */
+  totals: PeriodStats;
+  /** The last 7 calendar days (UTC), oldest first. */
+  daily: { day: string; searches: number; plays: number; saves: number }[];
+}
+
 export interface AdminOverview {
+  /** Which window the per-tester counts in `rows` cover: everything, or the last 7 days. */
+  range: OverviewRange;
   totalDevices: number;
   activeThisWeek: number;
   searchesThisWeek: number;
   totalSaves: number;
+  trend: AdminTrend;
   rows: AdminCodeRow[];
+}
+
+/** Counts for events and devices between two ISO times (`from` inclusive, `to` exclusive; null = open). */
+function periodStats(from: string | null, to: string | null): PeriodStats {
+  const clause = (col: string) => [from ? `${col} >= ?` : null, to ? `${col} < ?` : null].filter(Boolean).join(" AND ");
+  const args = [from, to].filter((x): x is string => x !== null);
+  const evWhere = clause("created_at");
+  const byType = new Map<string, number>();
+  for (const r of db.prepare(
+    `SELECT event_type, COUNT(*) AS n FROM usage_events WHERE event_type IN ('search','play','save','unsave','copy_link','spotify_exit')${evWhere ? ` AND ${evWhere}` : ""} GROUP BY event_type`,
+  ).all(...args) as { event_type: string; n: number }[]) byType.set(r.event_type, r.n);
+  const n = (t: string) => byType.get(t) ?? 0;
+  const active = (db.prepare(`SELECT COUNT(DISTINCT device_id) AS n FROM usage_events${evWhere ? ` WHERE ${evWhere}` : ""}`).get(...args) as { n: number }).n;
+  const devWhere = clause("created_at");
+  const fresh = (db.prepare(`SELECT COUNT(*) AS n FROM devices${devWhere ? ` WHERE ${devWhere}` : ""}`).get(...args) as { n: number }).n;
+  return {
+    searches: n("search"), plays: n("play"), saves: Math.max(0, n("save") - n("unsave")),
+    copies: n("copy_link"), spotifyExits: n("spotify_exit"), activeTesters: active, newTesters: fresh,
+  };
+}
+
+function adminTrend(now = Date.now()): AdminTrend {
+  const DAY = 24 * 60 * 60 * 1000;
+  const iso = (ms: number) => new Date(ms).toISOString();
+  const thisWeek = periodStats(iso(now - 7 * DAY), null);
+  const lastWeek = periodStats(iso(now - 14 * DAY), iso(now - 7 * DAY));
+  const totals = periodStats(null, null);
+
+  // The last 7 calendar days, UTC, today last. A day with nothing logged is still a row (0), so the chart has no gaps.
+  const todayStart = Date.UTC(new Date(now).getUTCFullYear(), new Date(now).getUTCMonth(), new Date(now).getUTCDate());
+  const days = Array.from({ length: 7 }, (_, i) => new Date(todayStart - (6 - i) * DAY).toISOString().slice(0, 10));
+  const rows = db.prepare(
+    `SELECT substr(created_at, 1, 10) AS day, event_type, COUNT(*) AS n FROM usage_events
+     WHERE created_at >= ? AND event_type IN ('search','play','save','unsave') GROUP BY day, event_type`,
+  ).all(`${days[0]}T00:00:00.000Z`) as { day: string; event_type: string; n: number }[];
+  const daily = days.map((day) => {
+    const get = (t: string) => rows.find((r) => r.day === day && r.event_type === t)?.n ?? 0;
+    return { day, searches: get("search"), plays: get("play"), saves: Math.max(0, get("save") - get("unsave")) };
+  });
+  return { thisWeek, lastWeek, totals, daily };
 }
 
 /**
  * One row per invite code ever created, redeemed or not - so the admin dashboard can be a single
  * table instead of a separate "pending codes" list and "redeemed devices" table.
  */
-export function adminOverview(): AdminOverview {
+export function adminOverview(range: OverviewRange = "total"): AdminOverview {
   const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
   const allDevices = db.prepare("SELECT * FROM devices ORDER BY created_at ASC").all() as {
     device_id: string;
@@ -418,10 +488,11 @@ export function adminOverview(): AdminOverview {
     db.prepare("SELECT COUNT(*) as n FROM usage_events WHERE event_type = 'search' AND created_at >= ?").get(weekAgo) as { n: number }
   ).n;
 
-  // One query for every device's lifetime event counts, rather than one query per device per type.
+  // One query for every device's event counts, rather than one query per device per type. Lifetime by
+  // default; with range "week" only the last 7 days are counted, so each tester's row reads as that week.
   const eventCounts = db
-    .prepare("SELECT device_id, event_type, COUNT(*) as n FROM usage_events WHERE event_type IN ('search','save','unsave','play','copy_link','spotify_exit') GROUP BY device_id, event_type")
-    .all() as { device_id: string; event_type: string; n: number }[];
+    .prepare(`SELECT device_id, event_type, COUNT(*) as n FROM usage_events WHERE event_type IN ('search','save','unsave','play','copy_link','spotify_exit')${range === "week" ? " AND created_at >= ?" : ""} GROUP BY device_id, event_type`)
+    .all(...(range === "week" ? [weekAgo] : [])) as { device_id: string; event_type: string; n: number }[];
   const countsByDevice = new Map<string, { search: number; save: number; unsave: number; play: number; copy_link: number; spotify_exit: number }>();
   for (const row of eventCounts) {
     const entry = countsByDevice.get(row.device_id) ?? { search: 0, save: 0, unsave: 0, play: 0, copy_link: 0, spotify_exit: 0 };
@@ -484,5 +555,5 @@ export function adminOverview(): AdminOverview {
   const statusOrder: Record<AdminCodeRow["status"], number> = { not_started: 0, active: 1, inactive: 2 };
   rows.sort((a, b) => statusOrder[a.status] - statusOrder[b.status]);
 
-  return { totalDevices, activeThisWeek, searchesThisWeek, totalSaves, rows };
+  return { range, totalDevices, activeThisWeek, searchesThisWeek, totalSaves, trend: adminTrend(), rows };
 }
