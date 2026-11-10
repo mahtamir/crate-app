@@ -134,6 +134,22 @@ NOT built, NOT decided: widening SOUND_HEAD (the Feel It tracks she liked sit at
 would not reach them) and a pool-wide sound ranking (reading + scoring ~33k fingerprints took 3-6 s per song; in-memory cost unmeasured).
 Also built: `soundscale`, `soundcase`, `votetest`, `admintest`; save + flag now work together; admin Total / Last 7 days switch.
 
+## 3e. Two more things built 2026-11-10 (branch `claude/switches-clean`, default OFF / admin-only, NOT on the live server)
+
+- **Hide the match score: `CRATE_HIDE_SCORES=1`.** The score is still worked out, stored and sent with every match (`match_score`); the app
+  just does not draw it. The server tells the app via `GET /api/ui-config` (public, no secrets; the app reads it once at start and shows
+  everything if it cannot). With it on, the save and flag buttons take the score's place at the top right of a card, and in the full-screen
+  view a "Your call" box replaces the score; the "why this matched" text stays as the hover title. Order is unaffected (the app keeps the
+  server's ranking). Checked in a real browser against a fake backend, 390 px and 1000 px wide: 0 score boxes, 12 vote buttons for 6 cards,
+  no sideways scroll, no page errors, the reasons panel still opens from the top-right flag.
+- **Listening lab: admin page `/admin`, tab Lab** (`engine/lab.ts`, `src/components/LabPanel.tsx`, `scripts/labtest.ts`). For a library song it
+  builds two pages - today's, and the same search with `CRATE_SOUND_CAP_BY_SOUND` on - left/right at random. You listen (the app's own audio
+  proxy), tick each track would-play / no, pick the better list; only then does it say which was which. Tracks in both lists are left out of
+  the tallies. It never calls Deezer or ReccoBeats and writes only `lab_rounds`, `lab_marks`, `lab_picks` (created on first use). Routes
+  `/api/admin/lab/*` need the admin password. The two environment variables it toggles are put back exactly as they were (tested).
+- Decision pending (Mahta): whether the cap-by-sound switch goes live depends on the Lab verdicts; whether scores stay hidden depends on how the
+  power users take it. One change at a time. The 0.29/0.89 score range is dropped; the live ruler stays.
+
 ## 4. Research helpers to build first (small, read-only, each with a known-answer control)
 
 1. **`scripts/labcopy.ts`** - on the server, write a RESEARCH COPY with only public music data (tracks, `track_sound`, `artist_related`,

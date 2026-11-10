@@ -8,6 +8,7 @@ import { analyzeArtistId, analyzeDeezerId, analyzeQuery, hasUpstreamError } from
 import { backfillPreviews, backfillReleases, growLibraryAround } from "./engine/discover";
 import { describeSource, findMatches, lastSoundOutcome, toCamelot, toKeyName, trackConfidence, type MatchPriority } from "./engine/match";
 import { SOUND_HEAD } from "./engine/sound";
+import * as lab from "./engine/lab";
 import * as db from "./engine/db";
 import * as deezer from "./engine/deezer";
 import * as access from "./engine/access";
@@ -72,6 +73,13 @@ async function startServer() {
   // already compressed formats and are skipped automatically, so this only touches text.
   app.use(compression());
   app.use(express.json({ limit: "10mb" })); // feedback attachments (photo/voice) ride in as base64 JSON
+
+  // What the app should show, read once when it starts. Public and holds nothing secret; if it cannot be read the
+  // app shows everything, as it always did. CRATE_HIDE_SCORES=1 stops the app SHOWING the match score: the score is
+  // still worked out, stored and sent with every match, so nothing is lost and it can be switched back on.
+  app.get("/api/ui-config", (_req, res) => {
+    res.json({ hideScores: process.env.CRATE_HIDE_SCORES === "1" });
+  });
 
   // Audio streaming proxy
   app.get("/api/audio-proxy", async (req, res) => {
@@ -334,6 +342,46 @@ async function startServer() {
     if (!requireAdmin(req, res)) return;
     // ?range=week narrows each tester's counts to the last 7 days; anything else is everything.
     res.json(access.adminOverview(req.query.range === "week" ? "week" : "total"));
+  });
+
+  // ---- The listening lab (admin only): two lists for a library song, left/right at random, judged by ear.
+  // It only reads the library and writes its own lab_* tables; it never calls an outside service. ----
+  app.get("/api/admin/lab/seeds", (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    res.json({ seeds: lab.DEFAULT_SEEDS });
+  });
+
+  app.post("/api/admin/lab/round", (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    const query = typeof req.body?.query === "string" ? req.body.query.slice(0, 200) : "";
+    const wantsRandom = req.body?.random === true;
+    let seedId: number | undefined;
+    if (wantsRandom) {
+      const picked = lab.randomSeedId();
+      if (picked === null) return res.status(404).json({ ok: false, error: "No fingerprinted song to pick." });
+      seedId = picked;
+    }
+    const result = lab.generateRound(wantsRandom ? { seedId } : { query });
+    if (!result.ok) return res.status(404).json(result);
+    res.json({ ...result, marks: lab.roundMarks(result.round.id) });
+  });
+
+  app.post("/api/admin/lab/mark", (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    const verdict = req.body?.verdict === null ? null : req.body?.verdict;
+    const result = lab.setMark(String(req.body?.roundId ?? ""), Number(req.body?.trackId), verdict);
+    res.status(result.ok ? 200 : 400).json(result);
+  });
+
+  app.post("/api/admin/lab/pick", (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    const result = lab.setPick(String(req.body?.roundId ?? ""), req.body?.pick);
+    res.status(result.ok ? 200 : 400).json(result);
+  });
+
+  app.get("/api/admin/lab/results", (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    res.json(lab.labResults());
   });
 
   app.post("/api/admin/create-code", (req, res) => {
