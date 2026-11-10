@@ -18,9 +18,16 @@ import { growLibraryAroundArtistName } from "../engine/discover";
 import { normalize } from "../engine/normalize";
 
 const GROW_NOW = process.argv.includes("--now");
+// --max-fans N (with --now): do not grow an artist over N Deezer fans, and do not fetch a neighbour over N.
+const maxFansAt = process.argv.indexOf("--max-fans");
+const MAX_FANS = maxFansAt >= 0 ? Number(process.argv[maxFansAt + 1]) : undefined;
+if (maxFansAt >= 0 && !(Number.isInteger(MAX_FANS) && (MAX_FANS as number) > 0)) {
+  console.log("--max-fans needs a whole number above 0, e.g. --max-fans 50000");
+  process.exit(1);
+}
 const names = process.argv
   .slice(2)
-  .filter((a) => a !== "--" && a !== "--now")
+  .filter((a, i, all) => a !== "--" && a !== "--now" && a !== "--max-fans" && all[i - 1] !== "--max-fans")
   // "Anetha - Watch us glow" is a track; the artist is the part before the dash.
   .map((a) => a.split(" - ")[0].trim())
   .filter(Boolean);
@@ -122,7 +129,7 @@ async function main(): Promise<void> {
     if (now.length < resolved.length) console.log(`\nGrowing the first ${now.length} of ${resolved.length} now - the rest wait for the nightly job.`);
     for (const name of now) {
       console.log(`\nGrowing "${name}" now...`);
-      const r = await growLibraryAroundArtistName(name);
+      const r = await growLibraryAroundArtistName(name, { maxFans: MAX_FANS });
       console.log(
         r.skipped
           ? `  ${r.skipped}`

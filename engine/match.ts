@@ -375,6 +375,19 @@ export function blockedByGenre(t: AnalyzedTrack): boolean {
 }
 
 /**
+ * CRATE_HIDE_LABELS="Label A|Label B": tracks released on these labels are left out of every match list.
+ * For labels that do not belong in a crate of underground records (a Disney soundtrack label, a stock-music
+ * library). Names are compared the way every other name here is (case, accents and punctuation ignored)
+ * and split on "|" because label names can contain commas. A track with no label is never hidden, the
+ * searched track itself is never affected, and nothing is deleted - unset the variable and they are back.
+ */
+function hiddenLabels(): Set<string> {
+  const raw = process.env.CRATE_HIDE_LABELS;
+  if (!raw) return new Set();
+  return new Set(raw.split("|").map((l) => normalize(l)).filter(Boolean));
+}
+
+/**
  * CRATE_POOL_CUTOFF=YYYY-MM-DD: match as if the library held only what was stored BEFORE that day.
  * Unset - or anything that is not a plain date - means today's behaviour, byte for byte.
  *
@@ -495,6 +508,7 @@ export function findMatches(
     ? db.relatedArtistIds(seed.deezerArtistId)
     : undefined;
 
+  const hide = hiddenLabels();
   // Unset, this is `seed` and the unfiltered pool and nothing below differs from before.
   const cutoff = poolCutoff();
   const scoredSeed = cutoff ? asOf(seed, cutoff) : seed;
@@ -511,6 +525,8 @@ export function findMatches(
     .filter((t) => !!t.previewUrl)
     // Pop, rock, metal and world records sitting at the same tempo. Off unless CRATE_GENRE_GUARD=1.
     .filter((t) => !blockedByGenre(t))
+    // Labels the owner chose to hide. Nothing hidden unless CRATE_HIDE_LABELS is set.
+    .filter((t) => hide.size === 0 || !t.label || !hide.has(normalize(t.label)))
     .map((t) => {
       if (!cutoff) return scoreCandidate(seed, t, priority, relatedIds);
       // Scored as it stood then, but handed back as stored today so a page shows true labels.

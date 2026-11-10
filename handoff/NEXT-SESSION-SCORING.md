@@ -105,13 +105,19 @@ and unrelated. His searches were looked up (usage_events + `pm2 logs crate` + th
   only) vs a stand-in vector (artist centroid, or the mean of the old top-N candidates) vs fast top-ups; and the keyless-seed old score, which
   now decides what these DJs see.
 
+## 3c. Two switches built 2026-11-05 (branch `claude/focused-euler-2z55fy`, default OFF, NOT on the live server)
+- `CRATE_SOUND_FLOOR` / `CRATE_SOUND_CEIL` (engine/sound.ts `soundRange()`): re-set the displayed 0-10 without a code change. Unset = the old 0.472 / 0.88.
+  Invalid or floor >= ceil = the old numbers. Never changes an order. Value to try comes from `npm run soundcalibrate -- 120`.
+- `CRATE_HIDE_LABELS="Label A|Label B"` (engine/match.ts `hiddenLabels()`): tracks on those labels are left out of match lists. Nothing deleted; unset = nothing hidden.
+Both have known-answer checks in `npm run soundtest`; the switch-off fingerprint is still e8aa4b2e...
+
 ## 4. Research helpers to build first (small, read-only, each with a known-answer control)
 
 1. **`scripts/labcopy.ts`** - on the server, write a RESEARCH COPY with only public music data (tracks, `track_sound`, `artist_related`,
    `artist_tags`; **no** `usage_events`, devices, feedback, saved) via `VACUUM INTO` + dropping user tables; serve it once from `dist/` under a
    random name so the cloud session can fetch it over http (done before with the id list); Mahta deletes it after. Label every number from it
    "research copy of <date>". This lets scoring variants run offline at cloud speed (the server has 957 MB and cannot run experiments).
-2. **`scripts/soundcalibrate.ts`** - over >= 40 random live seeds: distribution of the shown score at ranks 1, 5, 16, 64; share reading 10.0
+2. **(BUILT 2026-10-22, branch `claude/focused-euler-2z55fy`, not yet run live: `npm run soundcalibrate`, `-- --selftest` for the made-up library; tolerance of its 8-seed control fixed at 0.03 before any live run)** **`scripts/soundcalibrate.ts`** - over >= 40 random live seeds: distribution of the shown score at ranks 1, 5, 16, 64; share reading 10.0
    or 0.0; ties; head coverage per seed; recommended floor/ceil. Control: the 8 known seeds must reproduce the p5/p99 in `engine/sound.ts`.
 3. **`scripts/ranklab.ts`** - run N named ranking variants (env or flag, default = today's behaviour byte for byte) on a seed list and print
    per variant: page one, overlap with today's, mean pairwise cosine of page one, artist/label spread, share of rank-1..16 from outside the old
@@ -119,7 +125,7 @@ and unrelated. His searches were looked up (usage_events + `pm2 logs crate` + th
 4. **`soundcompare --html`** - generate the phone A/B page (see `handoff/tests/sound-engine-test.html`: in-page Deezer player, answers string,
    per-person, key never in the file) straight from engine output, so nobody hand-builds pages again. Seeds: pull FRESH ones from tester searches
    (`artistreview.ts` already reads `usage_events`) plus the four seeds where sound lost.
-5. **`scripts/soundmissing.ts`** + a coverage line for the admin pool view: playable tracks with no `track_sound` row, by tempo band and by age;
+5. **(BUILT 2026-10-22 on branch `claude/focused-euler-2z55fy`: `npm run soundmissing -- --hours 24`, read-only, `--selftest` has known answers; shows what came in per day (added / playable / fingerprinted / playable without), who brought it in (the artist grown from vs its saved Deezer neighbours, by artist id, from expanded_artists + artist_related), what a fan limit on neighbours would have removed, last searches with NEW SONG / no-fingerprint / artist-only markers, and the missing-fingerprint split by day/tempo/source/artist. First live run 2026-10-23 (24 h): 174 added, all within 10 min after searches by one tester; its artist labels were wrong (joint credits) and were fixed on 10-25. Still to do from this helper: the coverage line in the admin pool view.)** **`scripts/soundmissing.ts`** + a coverage line for the admin pool view: playable tracks with no `track_sound` row, by tempo band and by age;
    the top-up job runs OFF the server (`claude/pool-worker` package, `worker/setup.sh`, ~1,000 tracks per 10 min per machine).
 6. **Offline label check:** her artist-review labels (40 yes / 18 no / 2 unsure, `SESSION-2026-10-20...` section 4) against a variant's page one:
    share of yes-artists. **Selection bias:** only artists that old page one showed were labelled - say so every time.
