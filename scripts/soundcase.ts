@@ -69,22 +69,25 @@ async function main() {
   }
 
   const db = await import("../engine/db");
-  const { findMatches, lastSoundOutcome } = await import("../engine/match");
+  const { findMatches, lastSoundOutcome, scoreCandidate, blockedByGenre, tempoWindow } = await import("../engine/match");
+  const { normalize } = await import("../engine/normalize");
   const { decodeSound, cosine, soundRange, soundScore } = await import("../engine/sound");
+  // The live app runs with the genre guard on; the made-up library turns it on too so the guard can be checked.
+  if (SELFTEST) process.env.CRATE_GENRE_GUARD = "1";
   type Track = NonNullable<ReturnType<typeof db.findByDbId>>;
 
   // The made-up library: 300 tracks, 3 scenes (cosine 0.735 inside a scene, about 0 across), tempo 120-128.
   // Seed A (track 0) also has 8 planted TWINS - tracks 300-307, A's vector plus a little noise (cosine ~0.98).
   // Seed B (track 100, scene 1) has none. So the answers are known: A has 8 tracks at 0.90+, B has none.
-  const twinIds: number[] = [];
-  let seedA = "", seedB = "";
+  const twinIds: number[] = [], twinCIds: number[] = [];
+  let seedA = "", seedB = "", seedC = "", genreTwinId = -1;
   if (SELFTEST) {
     const centres = [0, 1, 2].map(() => Array.from({ length: DIM }, gauss));
     const rows: { trackId: number; dim: number; vec: Uint8Array }[] = [];
     const vecs: number[][] = [];
-    const save = (n: number, vec: number[]) => {
+    const save = (n: number, vec: number[], artist?: string, genres: string[] = []) => {
       const saved = db.saveTrack(
-        { artist: `Artist ${letters(n)}`, title: `Title ${letters(n)}`, isrc: `TEST${String(n).padStart(8, "0")}`, deezerId: 1_000_000 + n, deezerArtistId: 5_000_000 + n, reccobeatsId: null, spotifyId: null, previewUrl: `https://cdn.example/${n}.mp3`, coverUrl: null, artistFans: 1000, durationSec: 30, releaseDate: "2024-01-01", albumTitle: null, albumId: null, label: null, genres: [] },
+        { artist: artist ?? `Artist ${letters(n)}`, title: `Title ${letters(n)}`, isrc: `TEST${String(n).padStart(8, "0")}`, deezerId: 1_000_000 + n, deezerArtistId: 5_000_000 + n, reccobeatsId: null, spotifyId: null, previewUrl: `https://cdn.example/${n}.mp3`, coverUrl: null, artistFans: 1000, durationSec: 30, releaseDate: "2024-01-01", albumTitle: null, albumId: null, label: null, genres },
         { bpm: 120 + rnd() * 8, pitch: Math.floor(rnd() * 12), mode: rnd() < 0.5 ? 1 : 0, energy: rnd(), danceability: rnd(), instrumentalness: rnd(), valence: rnd(), acousticness: rnd(), loudness: -14 + rnd() * 8 },
         "reccobeats",
       );
@@ -93,14 +96,22 @@ async function main() {
     };
     for (let n = 0; n < 300; n++) { const v = centres[n % 3].map((x) => x + 0.6 * gauss()); vecs.push(v); save(n, v); }
     for (let t = 0; t < 8; t++) { const s = save(300 + t, vecs[0].map((x) => x + 0.25 * gauss())); twinIds.push(s.id); }
+    // Seed C (track 200) has 8 twins too, but five of them are traps for the engine's own rules: four are
+    // by ONE artist (only 3 survive the per-artist cap, so exactly one is cut), one is tagged Rock (the genre
+    // guard blocks it), and three are ordinary. Known answer: 6 reach the list, 1 is cut by the cap, 1 is blocked.
+    for (let t = 0; t < 4; t++) { const s = save(312 + t, vecs[200].map((x) => x + 0.25 * gauss()), "Artist capped"); twinCIds.push(s.id); }
+    // Genres are not stored by saveTrack; they arrive with the release lookup, so they are attached the same way here.
+    { const s = save(316, vecs[200].map((x) => x + 0.25 * gauss())); db.attachRelease(s.id, null, ["Rock"]); twinCIds.push(s.id); genreTwinId = s.id; }
+    for (let t = 0; t < 3; t++) { const s = save(317 + t, vecs[200].map((x) => x + 0.25 * gauss())); twinCIds.push(s.id); }
     db.saveSoundVectors(rows);
     seedA = `Artist ${letters(0)} - Title ${letters(0)}`;
     seedB = `Artist ${letters(100)} - Title ${letters(100)}`;
+    seedC = `Artist ${letters(200)} - Title ${letters(200)}`;
   }
 
   const raw = new DatabaseSync(dbPath, { readOnly: true });
   const inUse = soundRange();
-  const seeds = SELFTEST ? [seedA, seedB] : (args.length ? args : DEFAULT_SEEDS);
+  const seeds = SELFTEST ? [seedA, seedB, seedC] : (args.length ? args : DEFAULT_SEEDS);
 
   const run = (seed: Track) => {
     process.env.CRATE_SOUND_RERANK = "1";
@@ -113,13 +124,15 @@ async function main() {
     closest: { id: number; cos: number }[]; listLen: number; rank: Map<number, number>;
     /** Rank by the OLD score in the full, unlimited list (no sound re-order); a track missing here was removed by a filter. */
     oldRank: Map<number, number>; fullLen: number; poolMs: number;
+    /** For each of the closest tracks the list lacks: why. */
+    why: Map<number, string>;
     atRank: { rank: number; cos: number | undefined; score: number; z: number }[];
   };
   const results: Result[] = [];
 
   for (const query of seeds) {
     const seed = db.findByQuery(query);
-    const blank: Result = { query, seed, hasVector: false, reason: "", pool: 0, mean: NaN, sd: NaN, p95: NaN, p99: NaN, max: NaN, n85: 0, n90: 0, closest: [], listLen: 0, rank: new Map(), oldRank: new Map(), fullLen: 0, poolMs: 0, atRank: [] };
+    const blank: Result = { query, seed, hasVector: false, reason: "", pool: 0, mean: NaN, sd: NaN, p95: NaN, p99: NaN, max: NaN, n85: 0, n90: 0, closest: [], listLen: 0, rank: new Map(), oldRank: new Map(), fullLen: 0, poolMs: 0, why: new Map(), atRank: [] };
     if (!seed) { blank.reason = "not in the library - search it once in the app first"; results.push(blank); continue; }
     const sv = db.soundVectors([seed.id]).get(seed.id);
     const seedVec = sv ? decodeSound(sv) : null;
@@ -128,12 +141,15 @@ async function main() {
 
     const b = seed.bpm;
     const tPool = Date.now();
-    const lo = (x: number) => x * (1 - TEMPO_GATE), hi = (x: number) => x * (1 + TEMPO_GATE);
+    // The engine's own tempo rule (engine/match.ts): a candidate is in when its distance to the seed - direct,
+    // or against half or double time - is within max(4, 6.5% of the seed's BPM). In BPM terms that is
+    // [b-w, b+w] direct, [(b-w)/2, (b+w)/2] for a half-time candidate and [2b-w, 2b+w] for a double-time one.
+    const w = tempoWindow(b);
     const rows = raw.prepare(
       `SELECT t.id id, s.vec vec FROM tracks t JOIN track_sound s ON s.track_id = t.id
        WHERE t.preview_url IS NOT NULL AND t.preview_url != '' AND t.id != ?
          AND ((t.bpm BETWEEN ? AND ?) OR (t.bpm BETWEEN ? AND ?) OR (t.bpm BETWEEN ? AND ?))`,
-    ).all(seed.id, lo(b), hi(b), lo(b * 2), hi(b * 2), lo(b / 2), hi(b / 2)) as { id: number; vec: Uint8Array }[];
+    ).all(seed.id, b - w, b + w, (b - w) / 2, (b + w) / 2, 2 * b - w, 2 * b + w) as { id: number; vec: Uint8Array }[];
     const cos: { id: number; c: number }[] = [];
     for (const r of rows) { const v = decodeSound(r.vec); if (v) cos.push({ id: r.id, c: cosine(seedVec, v) }); }
     const cs = cos.map((x) => x.c);
@@ -151,12 +167,27 @@ async function main() {
     delete process.env.CRATE_SOUND_RERANK;
     const full = findMatches(seed, "match", "balanced", 1_000_000, []);
     const oldRank = new Map(full.map((m, i) => [m.track.id, i + 1]));
+    // For every one of the closest tracks the list lacks, the actual reason, by replaying the engine's own
+    // steps in order: its tempo rule, the genre guard, then the 3-per-artist cap (which only ever cuts a
+    // track whose artist already has 3 better-scored tracks in the list).
+    const why = new Map<number, string>();
+    for (const c of cos.slice(0, 8)) {
+      if (rank.has(c.id)) continue;
+      if (oldRank.has(c.id)) { why.set(c.id, `ranked ${oldRank.get(c.id)} of ${full.length} by the old score: beyond the 400 sent`); continue; }
+      const t = db.findByDbId(c.id);
+      if (!t) { why.set(c.id, "track not found"); continue; }
+      if (!scoreCandidate(seed, t)) { why.set(c.id, `outside the engine's tempo window (${t.bpm.toFixed(0)} BPM against ${seed.bpm.toFixed(0)})`); continue; }
+      if (blockedByGenre(t)) { why.set(c.id, `blocked by the genre guard (Deezer tags: ${t.genres.join(", ") || "none - judged by the artist's tags"})`); continue; }
+      const kept = full.filter((m) => normalize(m.track.artist) === normalize(t.artist)).length;
+      if (kept >= 3) { why.set(c.id, `cut by the 3-per-artist limit (${t.artist} already has ${kept} tracks in the list)`); continue; }
+      why.set(c.id, "NOT EXPLAINED by the tempo rule, the genre guard or the 3-per-artist limit");
+    }
     const at = [1, 5, 16, 64].filter((r) => r <= list.length).map((r) => { const m = list[r - 1]; return { rank: r, cos: m.soundSimilarity, score: m.score, z: m.soundSimilarity === undefined ? NaN : (m.soundSimilarity - mean) / (sd || 1) }; });
 
     results.push({
       ...blank, reason: o?.reason ?? "unknown", pool: cos.length, mean, sd, p95: quant(cs, 0.95), p99: quant(cs, 0.99), max: cos[0]?.c ?? NaN,
       n85: cs.filter((c) => c >= 0.85).length, n90: cs.filter((c) => c >= 0.9).length,
-      closest: cos.slice(0, 8).map((x) => ({ id: x.id, cos: x.c })), listLen: list.length, rank, oldRank, fullLen: full.length, poolMs, atRank: at,
+      closest: cos.slice(0, 8).map((x) => ({ id: x.id, cos: x.c })), listLen: list.length, rank, oldRank, fullLen: full.length, poolMs, why, atRank: at,
     });
   }
 
@@ -179,6 +210,13 @@ async function main() {
     control("made-up library: both seeds were ordered by sound", A.reason === "ordered" && B.reason === "ordered", `${A.reason} / ${B.reason}`);
     control("made-up library: nothing is filtered, so every planted twin has an old-score rank in the full list", A.closest.every((c) => A.oldRank.has(c.id)) && A.fullLen >= A.pool - 2, `${A.closest.filter((c) => A.oldRank.has(c.id)).length} of 8 found; full list ${A.fullLen} of a pool of ${A.pool}`);
     control("made-up library: the pool had about 300 tracks each (all inside the tempo gate)", A.pool >= 290 && B.pool >= 290, `${A.pool} / ${B.pool}`);
+    const C = results[2];
+    const whys = [...C.why.values()];
+    control("made-up library, seed C: its 8 closest in the whole pool are its 8 planted twins", C.closest.length === 8 && C.closest.every((x) => twinCIds.includes(x.id)), C.closest.map((x) => x.id).join(","));
+    control("made-up library, seed C: 6 of the 8 reach the list (3 of the one artist + 3 ordinary)", C.closest.filter((x) => C.rank.has(x.id)).length === 6, `${C.closest.filter((x) => C.rank.has(x.id)).length} of 8`);
+    control("made-up library, seed C: exactly one is reported as cut by the 3-per-artist limit", whys.filter((x) => x.startsWith("cut by the 3-per-artist limit")).length === 1, whys.filter((x) => x.startsWith("cut by")).join(" | "));
+    control("made-up library, seed C: the Rock-tagged twin is reported as blocked by the genre guard", C.why.get(genreTwinId)?.startsWith("blocked by the genre guard") === true, C.why.get(genreTwinId) ?? "not missing");
+    control("made-up library, seed C: nothing is left unexplained", !whys.some((x) => x.startsWith("NOT EXPLAINED")), `${whys.length} missing, all explained`);
   }
   out("");
   if (failedControls > 0) { out("*** A CONTROL FAILED. Everything below is NOT TO BE USED until the tool or the pool is understood. ***"); out(""); }
@@ -194,10 +232,13 @@ async function main() {
     for (const a of r.atRank) out(`  card at rank ${String(a.rank).padEnd(2)}  cosine ${f3(a.cos ?? NaN)}  -> shows ${f1(a.score)}   ${Number.isFinite(a.z) ? f1(a.z) : "n/a"} spreads above the pool average`);
     out(`  closest tracks in the WHOLE pool (not just the engine's best 80), and where the engine put them:`);
     for (const c of r.closest) {
-      const t = db.findByDbId(c.id); const k = r.rank.get(c.id); const old = r.oldRank.get(c.id);
-      const why = k ? "" : old ? `   (the old score ranks it ${old} of ${r.fullLen}: beyond the 400 sent)` : "   (REMOVED by a filter before ranking)";
-      out(`    ${f3(c.cos)}  ${k ? `rank ${String(k).padEnd(3)}` : "NOT IN LIST"}  ${t ? `${t.artist} - ${t.title}` : `track ${c.id}`}${why}`);
+      const t = db.findByDbId(c.id); const k = r.rank.get(c.id);
+      out(`    ${f3(c.cos)}  ${k ? `rank ${String(k).padEnd(3)}` : "NOT IN LIST"}  ${t ? `${t.artist} - ${t.title}` : `track ${c.id}`}${k ? "" : `   (${r.why.get(c.id)})`}`);
     }
+    // One line of totals, by reason, so the pattern reads at a glance.
+    const tally = new Map<string, number>();
+    for (const [, v] of r.why) { const key = v.replace(/\(.*$/, "").replace(/ranked \d+ of \d+ by the old score: beyond the 400 sent/, "ranked below the 400 sent by the old score").trim(); tally.set(key, (tally.get(key) ?? 0) + 1); }
+    out(`  of the 8 closest: ${r.closest.filter((c) => r.rank.has(c.id)).length} in the list; missing because: ${[...tally.entries()].map(([k, n]) => `${n} x ${k}`).join(";  ") || "none missing"}`);
     out("");
   }
 
