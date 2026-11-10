@@ -131,13 +131,15 @@ async function main() {
     rankCap: Map<number, number>; capInfo: { examined: number; swapped: number; headSwapped: number; ms: number } | null;
     /** The first page (16 cards) today and with the cap switch on: sound closeness and the track. */
     page: { off: { id: number; cos: number | undefined; label: string }[]; on: { id: number; cos: number | undefined; label: string }[] };
+    /** Each swap, artist by artist: the track that came in, the same artist's track it replaced, and the ranks (400-list). */
+    swaps: { artist: string; inTitle: string; inCos: number; inRank: number; outTitle: string; outCos: number; outRank: number }[];
     atRank: { rank: number; cos: number | undefined; score: number; z: number }[];
   };
   const results: Result[] = [];
 
   for (const query of seeds) {
     const seed = db.findByQuery(query);
-    const blank: Result = { query, seed, hasVector: false, reason: "", pool: 0, mean: NaN, sd: NaN, p95: NaN, p99: NaN, max: NaN, n85: 0, n90: 0, closest: [], listLen: 0, rank: new Map(), oldRank: new Map(), fullLen: 0, poolMs: 0, why: new Map(), rankCap: new Map(), capInfo: null, page: { off: [], on: [] }, atRank: [] };
+    const blank: Result = { query, seed, hasVector: false, reason: "", pool: 0, mean: NaN, sd: NaN, p95: NaN, p99: NaN, max: NaN, n85: 0, n90: 0, closest: [], listLen: 0, rank: new Map(), oldRank: new Map(), fullLen: 0, poolMs: 0, why: new Map(), rankCap: new Map(), capInfo: null, page: { off: [], on: [] }, swaps: [], atRank: [] };
     if (!seed) { blank.reason = "not in the library - search it once in the app first"; results.push(blank); continue; }
     const sv = db.soundVectors([seed.id]).get(seed.id);
     const seedVec = sv ? decodeSound(sv) : null;
@@ -172,6 +174,29 @@ async function main() {
     const rankCap = new Map(listCap.map((m, i) => [m.track.id, i + 1]));
     const pageOf = (l: typeof list) => l.slice(0, 16).map((m) => ({ id: m.track.id, cos: m.soundSimilarity, label: `${m.track.artist} - ${m.track.title}` }));
     const page = { off: pageOf(list), on: pageOf(listCap) };
+    // What the switch actually swapped, artist by artist: the tracks that are in the switched list but not today's,
+    // paired (closest with closest) with the same artist's tracks that dropped out. Sound closeness for a track that
+    // sits in the tail (no stored score) is read straight from its vector.
+    const swaps: Result["swaps"] = [];
+    {
+      const grp = (l: typeof list) => { const m = new Map<string, { id: number; title: string; rank: number; artist: string }[]>(); l.forEach((x, i) => { const a = normalize(x.track.artist); const v = m.get(a) ?? []; v.push({ id: x.track.id, title: x.track.title, rank: i + 1, artist: x.track.artist }); m.set(a, v); }); return m; };
+      const offG = grp(list), onG = grp(listCap);
+      const pairs: { inn: { id: number; title: string; rank: number; artist: string }[]; out: { id: number; title: string; rank: number }[] }[] = [];
+      for (const [a, ons] of onG) {
+        const offs = offG.get(a) ?? [];
+        const inn = ons.filter((x) => !offs.some((y) => y.id === x.id)), outt = offs.filter((y) => !ons.some((x) => x.id === y.id));
+        if (inn.length && outt.length) pairs.push({ inn, out: outt });
+      }
+      const need = [...new Set(pairs.flatMap((p) => [...p.inn.map((x) => x.id), ...p.out.map((x) => x.id)]))];
+      const vecs = new Map<number, Uint8Array>();
+      for (let i = 0; i < need.length; i += 500) for (const [id, b] of db.soundVectors(need.slice(i, i + 500))) vecs.set(id, b);
+      const cosOf = (id: number) => { const b = vecs.get(id); const v = b ? decodeSound(b) : null; return v ? cosine(seedVec, v) : NaN; };
+      for (const p of pairs) {
+        const ins = p.inn.slice().sort((x, y) => cosOf(y.id) - cosOf(x.id)), outs = p.out.slice().sort((x, y) => cosOf(y.id) - cosOf(x.id));
+        for (let k = 0; k < Math.min(ins.length, outs.length); k++) swaps.push({ artist: ins[k].artist, inTitle: ins[k].title, inCos: cosOf(ins[k].id), inRank: ins[k].rank, outTitle: outs[k].title, outCos: cosOf(outs[k].id), outRank: outs[k].rank });
+      }
+      swaps.sort((x, y) => (y.inCos - y.outCos) - (x.inCos - x.outCos));
+    }
     // The same search with no limit and no sound re-order: where the OLD score puts every track. A track
     // that is missing from this full list was removed by a filter (genre guard, tempo, same-artist cap...)
     // before ranking; one that is in it but beyond rank 400 was simply ranked too low by the old score.
@@ -198,7 +223,7 @@ async function main() {
     results.push({
       ...blank, reason: o?.reason ?? "unknown", pool: cos.length, mean, sd, p95: quant(cs, 0.95), p99: quant(cs, 0.99), max: cos[0]?.c ?? NaN,
       n85: cs.filter((c) => c >= 0.85).length, n90: cs.filter((c) => c >= 0.9).length,
-      closest: cos.slice(0, 8).map((x) => ({ id: x.id, cos: x.c })), listLen: list.length, rank, oldRank, fullLen: full.length, poolMs, why, rankCap, capInfo, page, atRank: at,
+      closest: cos.slice(0, 8).map((x) => ({ id: x.id, cos: x.c })), listLen: list.length, rank, oldRank, fullLen: full.length, poolMs, why, rankCap, capInfo, page, swaps, atRank: at,
     });
   }
 
@@ -232,6 +257,7 @@ async function main() {
     const capped = db.findByQuery("Artist capped - Title bmb") ? C.closest.filter((x) => { const t = db.findByDbId(x.id); return t?.artist === "Artist capped"; }) : [];
     const cappedByCos = capped.slice().sort((x, y) => y.cos - x.cos);
     control("made-up library, seed C, cap switch on: the 3 'Artist capped' tracks in the list are the 3 that sound closest", capped.length === 4 && cappedByCos.slice(0, 3).every((x) => C.rankCap.has(x.id)) && !C.rankCap.has(cappedByCos[3].id), `in list: ${cappedByCos.map((x) => (C.rankCap.has(x.id) ? "in" : "out")).join(",")} (closest first)`);
+    control("made-up library, seed C, cap switch on: every swap brings in a track at least as like the seed as the one it replaces, and there is at least one swap", C.swaps.length >= 1 && C.swaps.every((w) => w.inCos >= w.outCos - 1e-6), C.swaps.map((w) => `${f3(w.outCos)}->${f3(w.inCos)}`).join(", "));
     control("made-up library, cap switch on: seeds A and B (no artist with more tracks than places) change nothing; seed C changes something", A.capInfo?.swapped === 0 && B.capInfo?.swapped === 0 && (C.capInfo?.swapped ?? 0) >= 1, `A ${A.capInfo?.swapped}, B ${B.capInfo?.swapped}, C ${C.capInfo?.swapped}`);
   }
   out("");
@@ -258,12 +284,20 @@ async function main() {
     // One line of totals, by reason, so the pattern reads at a glance.
     const tally = new Map<string, number>();
     for (const [, v] of r.why) { const key = v.replace(/\(.*$/, "").replace(/ranked \d+ of \d+ by the old score: beyond the 400 sent/, "ranked below the 400 sent by the old score").trim(); tally.set(key, (tally.get(key) ?? 0) + 1); }
-    const differ = r.page.off.filter((x, i) => x.id !== r.page.on[i]?.id).length;
-    out(`  THE FIRST PAGE (16 cards), today and with the cap switch on - ${differ} of the 16 are different tracks (sound closeness to the seed, then the track):`);
+    const offIds = new Set(r.page.off.map((x) => x.id)), onIds = new Set(r.page.on.map((x) => x.id));
+    const newOn = r.page.on.filter((x) => !offIds.has(x.id)).length;
+    out(`  THE FIRST PAGE (16 cards), today and with the cap switch on - ${16 - newOn} of the 16 tracks are on both pages, ${newOn} are new (sound closeness to the seed, then the track; rows shift when something enters, so compare the names):`);
     for (let i = 0; i < Math.min(16, r.page.off.length); i++) {
       const a = r.page.off[i], b = r.page.on[i];
       const cell = (x: { cos: number | undefined; label: string } | undefined) => x ? `${f3(x.cos ?? NaN)} ${x.label.slice(0, 38).padEnd(38)}` : "".padEnd(44);
-      out(`    ${String(i + 1).padStart(2)}  ${cell(a)} | ${cell(b)}${b && a.id !== b.id ? "  <- different" : ""}`);
+      out(`    ${String(i + 1).padStart(2)}  ${cell(a)}${onIds.has(a.id) ? "   " : " X "}| ${cell(b)}${b && !offIds.has(b.id) ? "  NEW" : ""}`);
+    }
+    out("    (X = on today's page but not on the switched one;  NEW = on the switched page but not today's)");
+    if (r.swaps.length) {
+      out(`  WHAT THE SWITCH SWAPPED, artist by artist - the track that comes IN, and the same artist's track that goes OUT (the ${Math.min(12, r.swaps.length)} biggest gains of ${r.swaps.length}):`);
+      for (const w of r.swaps.slice(0, 12)) out(`    ${w.artist.slice(0, 26).padEnd(26)}  IN  ${f3(w.inCos)} (rank ${String(w.inRank).padEnd(3)}) ${w.inTitle.slice(0, 34).padEnd(34)}  OUT ${f3(w.outCos)} (was rank ${String(w.outRank).padEnd(3)}) ${w.outTitle.slice(0, 34)}`);
+      const worse = r.swaps.filter((w) => w.inCos < w.outCos - 1e-6).length;
+      out(`  swaps that bring in a track LESS like the seed than the one they replace: ${worse} of ${r.swaps.length}  (must be 0)`);
     }
     out(`  of the 8 closest: ${r.closest.filter((c) => r.rank.has(c.id)).length} in the list; missing because: ${[...tally.entries()].map(([k, n]) => `${n} x ${k}`).join(";  ") || "none missing"}`);
     out("");
