@@ -318,6 +318,7 @@ without ssh.
 |---|---|
 | `CRATE_GENRE_GUARD` | turns the genre guard on. **Set to 1 on the server** (verified 2026-10-11) |
 | `CRATE_NO_SCENE` | turns off the same-label and shared-genre bonuses |
+| `CRATE_REQUIRE_DEVICE` | **off by default.** Only exactly `1` switches it on (`0` or `true` do NOT). On: `/api/search`, `/api/feedback` and `/api/track-event` refuse a call whose device id this server did not issue (403). Off or on, each such call writes one `[GATE] ...` line to the pm2 log - read those lines for a few days BEFORE switching it on, to see whether any real tester ever hits it. Added 2026-11-11. |
 | `CRATE_NO_RELATED` | turns off the related-artist bonus |
 | `CRATE_GROW_MAX_SEEDS` | how many seed artists **each** nightly run grows (two runs a night). Default 5. Was 15 on 2026-10-11. **Now off:** `~/grow.log` on 2026-10-13 says "Stopping at 0 artists". The exact `.env` value was not checked |
 | `CRATE_EXTRAS_PER_ARTIST` | tracks taken per related artist. Default 25 |
