@@ -7,6 +7,7 @@ import * as reccobeats from "./reccobeats";
 import type { RbTrack } from "./reccobeats";
 import { ANALYSIS_ADAPTERS, AnalysisContext } from "./adapters";
 import { normalize, normalizeTitle, queryMatchesTrack, sameArtist } from "./normalize";
+import { artistGuessSplits } from "./query";
 import type { AnalyzedTrack, TrackIdentity } from "./types";
 
 export interface AnalysisAttempt {
@@ -65,11 +66,7 @@ export function hasUpstreamError(attempts: AnalysisAttempt[]): boolean {
  * so each way of splitting it is checked against exact artist names.
  */
 async function identifyViaReccoBeats(query: string): Promise<{ artist: string; track: RbTrack } | null> {
-  const splits: string[] = [];
-  const dashParts = query.split(/\s+[-–—]\s+/);
-  if (dashParts.length === 2) splits.push(dashParts[0], dashParts[1]);
-  const words = query.trim().split(/\s+/);
-  for (let i = 1; i < words.length; i++) splits.push(words.slice(0, i).join(" "));
+  const splits = artistGuessSplits(query);
 
   const tried = new Set<string>();
   for (const artistGuess of splits) {
