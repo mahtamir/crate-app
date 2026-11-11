@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { LabPanel } from './LabPanel';
+import { GrowthPanel } from './GrowthPanel';
+import { OutreachPanel } from './OutreachPanel';
 import { Loader2, Lock, Copy, Check, Share2, Trash2, Image as ImageIcon, Mic } from 'lucide-react';
 import { copyToClipboard } from '../lib/clipboard';
 import { buildInviteUrl } from '../lib/access';
@@ -583,7 +585,7 @@ export const AdminDashboard: React.FC = () => {
   const [isCreating, setIsCreating] = useState(false);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [copyFailedCode, setCopyFailedCode] = useState<string | null>(null);
-  const [tab, setTab] = useState<'testers' | 'feedback' | 'library' | 'lab'>('testers');
+  const [tab, setTab] = useState<'testers' | 'feedback' | 'library' | 'lab' | 'growth' | 'outreach'>('testers');
   // Total = everything since the start; week = the last 7 days. Drives the tiles and each tester's counts.
   const [range, setRange] = useState<Range>('total');
 
@@ -702,7 +704,8 @@ export const AdminDashboard: React.FC = () => {
           <p className="text-[11.5px] text-[#A8A8B8] mt-0.5">Only visible to you.</p>
         </div>
 
-        <div className="flex gap-2">
+        {/* Wraps onto a second line on a phone: six tabs are wider than the screen in one row. */}
+        <div className="flex flex-wrap gap-x-2 gap-y-1.5">
           <button
             type="button"
             onClick={() => setTab('testers')}
@@ -738,9 +741,29 @@ export const AdminDashboard: React.FC = () => {
           >
             Lab
           </button>
+          <button
+            onClick={() => setTab('growth')}
+            className={`px-3.5 h-8 rounded-[4px] text-[11px] font-extrabold uppercase tracking-wider border-[1.5px] ${
+              tab === 'growth' ? 'bg-[#7424A9]/20 border-[#7424A9] text-white' : 'border-transparent text-[#A8A8B8] hover:text-white'
+            }`}
+          >
+            Growth
+          </button>
+          <button
+            onClick={() => setTab('outreach')}
+            className={`px-3.5 h-8 rounded-[4px] text-[11px] font-extrabold uppercase tracking-wider border-[1.5px] ${
+              tab === 'outreach' ? 'bg-[#7424A9]/20 border-[#7424A9] text-white' : 'border-transparent text-[#A8A8B8] hover:text-white'
+            }`}
+          >
+            Outreach
+          </button>
         </div>
 
-        {tab === 'lab' ? (
+        {tab === 'growth' ? (
+          <GrowthPanel adminKey={key} />
+        ) : tab === 'outreach' ? (
+          <OutreachPanel adminKey={key} />
+        ) : tab === 'lab' ? (
           <LabPanel adminKey={key} />
         ) : tab === 'library' ? (
           <LibraryPanel adminKey={key} />
@@ -817,7 +840,7 @@ export const AdminDashboard: React.FC = () => {
                   value={newLabel}
                   onChange={(e) => setNewLabel(e.target.value)}
                   placeholder="Who is this for? e.g. Hossein"
-                  className="flex-1 h-[38px] bg-[#041208]/90 border-[1.5px] border-[#47106B] rounded-[4px] px-3 text-white text-[16px] focus:outline-none focus:border-[#7424A9]"
+                  className="flex-1 min-w-0 h-[38px] bg-[#041208]/90 border-[1.5px] border-[#47106B] rounded-[4px] px-3 text-white text-[16px] focus:outline-none focus:border-[#7424A9]"
                 />
                 <button
                   type="submit"

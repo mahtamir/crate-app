@@ -46,7 +46,8 @@
     "soundmissing": "tsx scripts/soundmissing.ts",
     "soundcase": "tsx scripts/soundcase.ts",
     "soundscale": "tsx scripts/soundscale.ts",
-    "soundtest": "tsx scripts/soundtest.ts"
+    "soundtest": "tsx scripts/soundtest.ts",
+    "weekly": "tsx scripts/weekly.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

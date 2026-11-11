@@ -9,6 +9,7 @@ import { backfillPreviews, backfillReleases, growLibraryAround } from "./engine/
 import { describeSource, findMatches, lastSoundOutcome, toCamelot, toKeyName, trackConfidence, type MatchPriority } from "./engine/match";
 import { SOUND_HEAD } from "./engine/sound";
 import * as lab from "./engine/lab";
+import * as insights from "./engine/insights";
 import * as db from "./engine/db";
 import * as deezer from "./engine/deezer";
 import * as access from "./engine/access";
@@ -382,6 +383,39 @@ async function startServer() {
   app.get("/api/admin/lab/results", (req, res) => {
     if (!requireAdmin(req, res)) return;
     res.json(lab.labResults());
+  });
+
+  // ---- Growth and Outreach numbers (admin only). Reading creates nothing; saving a note or a test-device mark writes
+  // to two small tables of their own. No phone numbers or emails anywhere. ----
+  app.get("/api/admin/insights", (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    res.json(insights.insights());
+  });
+
+  app.post("/api/admin/internal", (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    const result = insights.setInternal(String(req.body?.deviceId ?? ""), req.body?.on === true);
+    res.status(result.ok ? 200 : 400).json(result);
+  });
+
+  app.get("/api/admin/outreach", (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    res.json({ rows: insights.outreachList(), stages: insights.STAGES, wouldPay: insights.WOULD_PAY });
+  });
+
+  app.post("/api/admin/outreach", (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    const b = req.body ?? {};
+    const pick = (v: unknown) => (typeof v === "string" ? v : undefined);
+    const result = insights.setOutreach(String(b.deviceId ?? ""), { stage: pick(b.stage), lastContacted: pick(b.lastContacted), wouldPay: pick(b.wouldPay), note: pick(b.note), quote: pick(b.quote) });
+    res.status(result.ok ? 200 : 400).json(result);
+  });
+
+  app.get("/api/admin/numbers.csv", (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", 'attachment; filename="crate-weekly-numbers.csv"');
+    res.send(insights.seriesCsv());
   });
 
   app.post("/api/admin/create-code", (req, res) => {

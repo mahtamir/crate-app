@@ -150,6 +150,21 @@ Also built: `soundscale`, `soundcase`, `votetest`, `admintest`; save + flag now 
 - Decision pending (Mahta): whether the cap-by-sound switch goes live depends on the Lab verdicts; whether scores stay hidden depends on how the
   power users take it. One change at a time. The 0.29/0.89 score range is dropped; the live ruler stays.
 
+## 3f. Growth and Outreach tabs built 2026-11-11 (branch `claude/switches-clean`, admin-only, reads existing tables, NOT on the live server)
+
+- **What it is:** `engine/insights.ts` (the numbers), admin tabs **Growth** (`src/components/GrowthPanel.tsx`) and **Outreach**
+  (`src/components/OutreachPanel.tsx`), `npm run weekly` (`scripts/weekly.ts`, read-only, prints one page), `GET /api/admin/numbers.csv`
+  (no names, no query text), test `scripts/insightstest.ts` (planted history with known answers; run `npx tsx scripts/insightstest.ts`).
+- **Definitions (read from the code, not assumed):** "active" always means the device ran a `search` event; opening the app is not logged
+  and does not count. Retention is per person from their own join day (`devices.created_at`), finished weeks only. "Search led to
+  something" = a play, save, copy_link or spotify_exit within 15 minutes of a search on the same device (an estimate, labelled as one).
+  A search event is also logged for load-more, so searches are counted distinct by query text per day.
+- **Writes:** only two new tables, created on the first write (not on read): internal-device marks and outreach notes. No existing table is
+  altered, no existing tile changed. Nothing is sent to anyone; no email or phone is collected or stored.
+- **Not built on purpose (need Mahta's yes):** time-spent ping, an optional email field in the app, storing phone numbers, auto-messaging.
+- **Not verified:** the numbers on the LIVE data (the data check must be run on the server: `npm run weekly`). Check the "check before you
+  quote" lines at the bottom of the weekly output first - devices that joined long before the first recorded event make early weeks read low.
+
 ## 4. Research helpers to build first (small, read-only, each with a known-answer control)
 
 1. **`scripts/labcopy.ts`** - on the server, write a RESEARCH COPY with only public music data (tracks, `track_sound`, `artist_related`,
