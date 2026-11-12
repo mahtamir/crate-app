@@ -47,6 +47,7 @@
     "soundcase": "tsx scripts/soundcase.ts",
     "soundscale": "tsx scripts/soundscale.ts",
     "soundtest": "tsx scripts/soundtest.ts",
+    "focuscompare": "tsx scripts/focuscompare.ts",
     "weekly": "tsx scripts/weekly.ts"
   },
   "dependencies": {
