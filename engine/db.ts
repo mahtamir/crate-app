@@ -287,6 +287,51 @@ export function tracksMissingRelease(limit: number): AnalyzedTrack[] {
   return rows.map(rowToTrack);
 }
 
+export interface LabelArtist {
+  /** Primary artist as the app shows it (the first name of a joint credit). */
+  name: string;
+  /** Deezer fans, the highest seen on any of their tracks here. null when never looked up. */
+  fans: number | null;
+  /** Newest release date among their tracks on this label, YYYY-MM-DD. null when no usable date is stored. */
+  latest: string | null;
+  /** Playable tracks of theirs on this label. */
+  tracks: number;
+}
+export interface LabelPage { artists: LabelArtist[]; totalArtists: number; totalTracks: number }
+/** An artist list longer than this is cut (the totals still say the truth). The biggest label in the live library is ~470 tracks. */
+export const LABEL_ARTIST_CAP = 600;
+
+/**
+ * The artists who have PLAYABLE tracks on a label, from what Crate holds - not the label's full catalogue. The label is
+ * compared exactly (spaces at either end ignored, case matters), which is how the app sends it. Joint credits count for
+ * their first-named artist, the way the cards show them. Newest release first; ties by name. Read-only.
+ */
+export function labelArtists(label: string): LabelPage {
+  const name = label.trim();
+  if (!name) return { artists: [], totalArtists: 0, totalTracks: 0 };
+  const rows = db.prepare(
+    `SELECT artist, deezer_artist_id AS aid, artist_norm AS norm, artist_fans AS fans, release_date AS rd
+     FROM tracks WHERE TRIM(label) = ? AND preview_url IS NOT NULL AND preview_url != ''`
+  ).all(name) as { artist: string; aid: number | null; norm: string; fans: number | null; rd: string | null }[];
+  const groups = new Map<string, { names: Map<string, number>; fans: number | null; latest: string | null; tracks: number }>();
+  for (const r of rows) {
+    const key = r.aid !== null ? `id:${r.aid}` : `n:${r.norm}`;
+    let g = groups.get(key);
+    if (!g) { g = { names: new Map(), fans: null, latest: null, tracks: 0 }; groups.set(key, g); }
+    const first = (r.artist.split(",")[0] ?? "").trim() || r.artist.trim();
+    g.names.set(first, (g.names.get(first) ?? 0) + 1);
+    if (typeof r.fans === "number" && (g.fans === null || r.fans > g.fans)) g.fans = r.fans;
+    if (r.rd && /^\d{4}-\d{2}-\d{2}$/.test(r.rd) && r.rd >= "1900-01-01" && (g.latest === null || r.rd > g.latest)) g.latest = r.rd;
+    g.tracks++;
+  }
+  const all: LabelArtist[] = [...groups.values()].map((g) => ({
+    name: [...g.names.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0],
+    fans: g.fans, latest: g.latest, tracks: g.tracks,
+  }));
+  all.sort((a, b) => (a.latest === b.latest ? 0 : a.latest === null ? 1 : b.latest === null ? -1 : a.latest < b.latest ? 1 : -1) || a.name.localeCompare(b.name));
+  return { artists: all.slice(0, LABEL_ARTIST_CAP), totalArtists: all.length, totalTracks: rows.length };
+}
+
 /** Stores a track's release details. Called with a null label to record that there is none to find. */
 export function attachRelease(id: number, label: string | null, genres: string[]): void {
   db.prepare("UPDATE tracks SET label = ?, genres = ?, release_checked_at = ? WHERE id = ?")

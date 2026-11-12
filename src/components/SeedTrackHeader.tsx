@@ -3,6 +3,7 @@ import { Disc, Activity, Play, Pause, Loader2 } from 'lucide-react';
 import { SeedTrackData, Track } from '../types';
 import { cn } from '../lib/utils';
 import { CopyTrackButton } from './CopyTrackButton';
+import { LabelLink } from './LabelLink';
 
 interface SeedTrackHeaderProps {
   seedTrack: SeedTrackData;
@@ -111,8 +112,8 @@ export const SeedTrackHeader: React.FC<SeedTrackHeaderProps> = ({
           </p>
           {/* The record label, in the same purple as on the match cards. Nothing is drawn when it is not known. */}
           {seedTrack.label && seedTrack.label.trim() && (
-            <p className="text-[10.5px] font-mono uppercase tracking-wide text-[#c99ee8] truncate mt-0.5" title={seedTrack.label.trim()}>
-              {seedTrack.label.trim()}
+            <p className="text-[10.5px] font-mono uppercase tracking-wide text-[#c99ee8] truncate mt-0.5">
+              <LabelLink label={seedTrack.label} />
             </p>
           )}
 

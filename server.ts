@@ -81,7 +81,9 @@ async function startServer() {
   // app shows everything, as it always did. CRATE_HIDE_SCORES=1 stops the app SHOWING the match score: the score is
   // still worked out, stored and sent with every match, so nothing is lost and it can be switched back on.
   app.get("/api/ui-config", (_req, res) => {
-    res.json({ hideScores: process.env.CRATE_HIDE_SCORES === "1" });
+    // CRATE_LABEL_PAGES=1 turns on tappable label names and the label page (artists on a label). Off, nothing is tappable
+    // and the page's route answers 404.
+    res.json({ hideScores: process.env.CRATE_HIDE_SCORES === "1", labelPages: process.env.CRATE_LABEL_PAGES === "1" });
   });
 
   // THE DOOR. The invite screen only lives in the browser; these routes used to answer anyone who could
@@ -103,6 +105,20 @@ async function startServer() {
   const NOT_SIGNED_IN = "This device isn't signed in. Open your invite link, or sign in with your pass.";
   // No tester writes ten feedback messages in ten minutes; a stuck button or a script does.
   const feedbackLimiter = slidingLimiter(10 * 60 * 1000, 10);
+
+  // The label page: the artists who have playable tracks on a label, from what Crate holds (not the label's full catalogue),
+  // with their fan count and newest release date where known. Read-only and never calls an outside service. Off unless
+  // CRATE_LABEL_PAGES=1 (then 404, as if the route did not exist). A tap on a label is logged as "label_open" for known devices.
+  app.get("/api/label", (req, res) => {
+    if (process.env.CRATE_LABEL_PAGES !== "1") return res.status(404).json({ error: "Not available." });
+    const deviceId = typeof req.query.deviceId === "string" ? req.query.deviceId : "";
+    if (!passesGate(deviceId, "label")) return res.status(403).json({ error: NOT_SIGNED_IN });
+    const name = typeof req.query.name === "string" ? req.query.name.trim().slice(0, 120) : "";
+    if (!name) return res.status(400).json({ error: "Which label?" });
+    const page = db.labelArtists(name);
+    if (deviceId && access.findDevice(deviceId)) access.logEvent(deviceId, "label_open", name.slice(0, 100));
+    res.json({ label: name, ...page });
+  });
 
   // Audio streaming proxy
   app.get("/api/audio-proxy", async (req, res) => {

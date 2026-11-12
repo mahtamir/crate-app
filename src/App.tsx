@@ -28,6 +28,8 @@ import { syncSavedWithServer } from './lib/savedSync';
 import { seedTrackToTrack } from './lib/trackDisplay';
 import { logTrackEvent } from './lib/tracking';
 import { loadUiFlags } from './lib/uiFlags';
+import { useOpenLabel, closeLabelPage } from './lib/labelPage';
+import { LabelSheet } from './components/LabelSheet';
 
 export default function App() {
   if (window.location.pathname === '/admin') {
@@ -100,6 +102,8 @@ function MainApp({ device }: { device: DeviceInfo }) {
   const [isInvitePanelOpen, setIsInvitePanelOpen] = useState(false);
   const [isWhatsNewOpen, setIsWhatsNewOpen] = useState(false);
   const [isSignOutOpen, setIsSignOutOpen] = useState(false);
+  // The label whose page is open (set by tapping a label name; see lib/labelPage). Null when none.
+  const openLabel = useOpenLabel();
   const [hasUnread, setHasUnread] = useState(false);
 
   useEffect(() => {
@@ -284,6 +288,8 @@ function MainApp({ device }: { device: DeviceInfo }) {
   if (isWhatsNewOpen) backLayers.push(() => setIsWhatsNewOpen(false));
   if (isSignOutOpen) backLayers.push(() => setIsSignOutOpen(false));
   if (isFullScreenPlayerOpen) backLayers.push(() => setIsFullScreenPlayerOpen(false));
+  // On top of everything else, so Back closes the label page first.
+  if (openLabel) backLayers.push(closeLabelPage);
 
   const depth = backLayers.length;
   // Read by the popstate listener, which is registered once - so it always sees the current layers
@@ -796,6 +802,21 @@ function MainApp({ device }: { device: DeviceInfo }) {
               audioEngine.stop();
               // A full reload, not a state reset: it drops every in-memory list and lands on the sign-in screen
               window.location.replace('/');
+            }}
+          />
+        )}
+
+        {openLabel && (
+          <LabelSheet
+            label={openLabel}
+            deviceId={device.deviceId}
+            onClose={closeLabelPage}
+            onSearchArtist={(name) => {
+              // A tap on an artist is a fresh search for them (not a step further into the current dig).
+              closeLabelPage();
+              setIsFullScreenPlayerOpen(false);
+              setVibe(name);
+              performSearch(name);
             }}
           />
         )}

@@ -10,6 +10,7 @@ import { BookmarkButton } from './BookmarkButton';
 import { MatchVote } from './MatchVote';
 import { useHideScores } from '../lib/uiFlags';
 import { CopyTrackButton } from './CopyTrackButton';
+import { LabelLink } from './LabelLink';
 import { trackToSavedItem } from '../lib/collections';
 import { logTrackEvent } from '../lib/tracking';
 import { displayArtist } from '../lib/trackDisplay';
@@ -323,7 +324,7 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
           </div>
           {(track.label || track.catalog_number) && (
             <p className="text-[11.5px] truncate mt-1 font-mono uppercase tracking-wide text-[#c99ee8]">
-              {track.label}{track.catalog_number ? <span className="text-[#A8A8B8]/70">{track.label ? ' • ' : ''}{track.catalog_number}</span> : null}
+              {track.label && <LabelLink label={track.label} />}{track.catalog_number ? <span className="text-[#A8A8B8]/70">{track.label ? ' • ' : ''}{track.catalog_number}</span> : null}
             </p>
           )}
           {confidentGenreTags && (

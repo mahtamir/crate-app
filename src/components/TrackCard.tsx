@@ -12,6 +12,7 @@ import { trackToSavedItem } from '../lib/collections';
 import { displayArtist } from '../lib/trackDisplay';
 import { logTrackEvent } from '../lib/tracking';
 import { useHideScores } from '../lib/uiFlags';
+import { LabelLink } from './LabelLink';
 import { cn } from '../lib/utils';
 
 interface TrackCardProps {
@@ -195,9 +196,7 @@ export const TrackCard: React.FC<TrackCardProps> = ({
               {/* The record label, right side of the same line so the card does not grow. A long name is cut with "…"
                   (the full name is the hover title). Nothing is drawn when the label is not known. */}
               {track.label && track.label.trim() && (
-                <span className="ml-auto min-w-0 truncate text-[10px] font-mono uppercase tracking-wide text-[#c99ee8]" title={track.label.trim()}>
-                  {track.label.trim()}
-                </span>
+                <LabelLink label={track.label} className="ml-auto min-w-0 truncate py-1 -my-1 text-[10px] font-mono uppercase tracking-wide text-[#c99ee8]" />
               )}
             </div>
           )}

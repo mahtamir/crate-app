@@ -5,6 +5,7 @@ import { useSyncExternalStore } from 'react';
 import axios from 'axios';
 
 let hideScores = false;
+let labelPages = false;
 const listeners = new Set<() => void>();
 
 function subscribe(fn: () => void): () => void {
@@ -18,6 +19,17 @@ export function setHideScores(value: boolean): void {
   listeners.forEach((fn) => fn());
 }
 
+export function setLabelPages(value: boolean): void {
+  if (labelPages === value) return;
+  labelPages = value;
+  listeners.forEach((fn) => fn());
+}
+
+/** True when label names are tappable and open the label page (the server was started with CRATE_LABEL_PAGES=1). */
+export function useLabelPages(): boolean {
+  return useSyncExternalStore(subscribe, () => labelPages, () => false);
+}
+
 /** True when the match score should not be shown (the server was started with CRATE_HIDE_SCORES=1). */
 export function useHideScores(): boolean {
   return useSyncExternalStore(subscribe, () => hideScores, () => false);
@@ -28,6 +40,7 @@ export async function loadUiFlags(): Promise<void> {
   try {
     const res = await axios.get('/api/ui-config');
     setHideScores(res.data?.hideScores === true);
+    setLabelPages(res.data?.labelPages === true);
   } catch {
     // Keep the default: show everything.
   }
