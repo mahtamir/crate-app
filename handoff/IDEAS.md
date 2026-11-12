@@ -85,6 +85,55 @@ underground releases is **unchecked.**
 
 ---
 
+## Saved tracks (added 2026-11-11)
+
+Both ideas start from the Saved list, which today is a plain list: title, artist, BPM, key, nothing else.
+Mahta's wish: actions on saves that save a DJ time, **kept manual** - DJs love control, so Crate suggests
+and the DJ decides. Nothing here is agreed. Before building either, the plan is to ask 3 DJs one question:
+"you save a track you like, then what do you do next, step by step, and which step is the worst?"
+
+### Order my set
+One button on Saved puts the saved tracks into a smooth running order and shows every jump between two
+tracks: tempo change in percent, and how the keys relate ("8A to 9A, smooth" or "clash"). The DJ can
+**pin** a track in place and the rest re-sorts around it, so the order is a suggestion, never a lock.
+
+Plain words: the **key wheel** (Camelot) is the circle DJs use to see which keys sound good after each
+other - neighbours on the circle mix well. Crate already scores this when it ranks matches.
+
+**Why it matters:** Mixed In Key and similar tools do this for music a DJ already **owns**. Crate would do it
+for music they have **not bought yet**, so they plan the set first and buy only what makes the cut.
+
+What exists: the key and tempo maths in `engine/match.ts` (`camelotCompatibility`, `tempoMatch`); each
+saved item already carries BPM and key. `src/lib/keyUtils.ts` is dead code and gets two-step moves wrong -
+do not reuse it. **Open questions:** a track with no key (rank it by tempo and say so); half and double
+time; how to pin on a phone. **Size (my guess, not measured): small to medium. Unbuilt.**
+
+### Hear the blend
+Pick two saved tracks, press play, and hear the end of one overlap the start of the other, with sliders for
+**tempo**, **beat nudge** (move one track a few milliseconds to line the beats up by ear) and **crossfade**.
+Call it an audition pad, not a mixer: a DJ decides in seconds whether two tracks work, without downloading
+or importing anything.
+
+**What already exists:** `playTransitionPreview` and `playSoloDeck` in `src/lib/audioEngine.ts` - two decks,
+pitch percent per deck, nudge in milliseconds, bass/mid/treble kill, crossfade. **No screen calls them and
+they were never run in the app, so treat them as untested.** The comment says "equal-power crossfade" but
+the code ramps linearly, so the middle of the blend would dip in loudness.
+
+**Why it is not trivial:**
+- Previews are 30-second clips cut at arbitrary points, so the beats never line up by themselves. The
+  nudge slider is the fix, and it is fiddly on a phone (use small +/- buttons).
+- Auto tempo-match uses the stored BPM, which comes from ReccoBeats, not measured. A wrong BPM makes the
+  auto-match sound off; the tempo slider lets the DJ correct it.
+- The pitch moves with the tempo, like vinyl with no key lock. About 6 percent is one semitone, so the key
+  shown on a card is no longer exact after a big tempo change.
+- It must be tried on real phones (iOS Safari first), by Mahta and 2-3 DJs, on a test copy.
+- It plays the same Deezer previews Crate already plays, but it is a new use of them: include it when the
+  Deezer commercial question is asked (see the 2026-11-11 market notes).
+
+**Size (my guess, not measured): the sound engine exists, the screen is the work - a focused few days for a
+rough version, then a round of listening.** Method that has worked here: fix the pass mark first, DJs judge
+by ear, a control with a known answer. **Unbuilt.**
+
 ## Not scoped at all
 
 - **Full tracks instead of 30-second previews.** Asked about, never scoped. Changes what Crate is.
