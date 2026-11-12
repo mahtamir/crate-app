@@ -12,7 +12,12 @@ what is done, what is unknown, the research helpers to build, and the phased pla
 
 **NEWEST (2026-11-12): read [DELIVERY-2026-11-12.md](DELIVERY-2026-11-12.md) first** - what is live, everything shipped that day (label and artist pages,
 size titles, filter chips, label facts from MusicBrainz), the jobs run and how to undo them, what is NOT finished or tested, the questions for Mahta, and a
-read-only check to paste on the server. It does not know whether fingerprint batches after 2026-10-28 were made or loaded.
+read-only check to paste on the server. It does not know whether fingerprint batches after 2026-10-28 were made or loaded
+(answered live on 2026-11-12: **78,896 fingerprints, 95.3% of playable tracks** - see the audit note below).
+
+**ALSO NEWEST (2026-11-12): read [DELIVERY-AUDIT-2026-11-12.md](DELIVERY-AUDIT-2026-11-12.md) second** - the security and reliability audit (what was fixed, what is still open and how
+sure each finding is), the matching findings that need Mahta's yes, the market research, the decisions Mahta made (**match scores are hidden on purpose**), live facts
+pasted that day, the working agreements (branches only, preview before every pull) and the mistakes made.
 
 **Previous (2026-10-21/22): sound ordering is LIVE on `main` (`ae9b93c`).** Read section 10 of
 [SESSION-2026-10-20-POOL-TEST-AND-EARS.md](SESSION-2026-10-20-POOL-TEST-AND-EARS.md) first: what is live, what is NOT verified, the
