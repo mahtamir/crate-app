@@ -883,6 +883,8 @@ async function startServer() {
         instrumentalness: orUndefined(seed.instrumentalness),
         loudness: orUndefined(seed.loudness),
         album_title: orUndefined(seed.albumTitle),
+        // Same as on the matches: sent when looked up and non-blank, trimmed.
+        label: orUndefined(seed.label?.trim() || null),
         coverArt: seedTrackRow.coverUrl,
         previewUrl: seedTrackRow.previewUrl,
         spotify_url: seed.spotifyId ? spotifyUrl(seed) : undefined,

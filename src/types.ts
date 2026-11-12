@@ -73,6 +73,8 @@ export interface SeedTrackData {
   instrumentalness?: number;
   loudness?: number;
   album_title?: string;
+  /** The record label, when it has been looked up. */
+  label?: string;
   mood?: string;
   genre_inferred?: string;
   confidence?: number;

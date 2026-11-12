@@ -20,7 +20,7 @@ export function seedTrackToTrack(seed: SeedTrackData): Track {
     track_id: 'seed-track-reference',
     artist: seed.artist,
     title: seed.title,
-    label: '',
+    label: seed.label ?? '',
     bpm: seed.bpm,
     key: seed.key,
     key_name: seed.key_name,

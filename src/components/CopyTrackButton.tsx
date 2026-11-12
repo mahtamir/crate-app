@@ -29,11 +29,11 @@ const VARIANTS: Record<CopyVariant, { base: string; idle: string; copied: string
   },
   // Just the icon, for sitting beside a name rather than standing as its own button.
   icon: {
-    base: 'w-6 h-6 rounded-[3px] border-[1.5px] flex items-center justify-center transition-colors cursor-pointer shrink-0',
+    base: 'w-9 h-9 rounded-[4px] border-[1.5px] flex items-center justify-center transition-colors cursor-pointer shrink-0',
     idle: 'border-[#47106B]/60 text-[#A8A8B8] hover:text-[#2ebd54] hover:border-[#1F6131]',
     copied: 'border-[#2ebd54] bg-[#2ebd54]/20 text-[#2ebd54]',
     failed: 'border-[#C96470] bg-[#C96470]/20 text-[#C96470]',
-    icon: 'w-3 h-3',
+    icon: 'w-4 h-4',
   },
   chip: {
     base: 'px-1.5 py-0.5 min-w-[62px] rounded-[2px] text-[9.5px] font-sans font-bold uppercase tracking-wider border flex items-center justify-center gap-1 transition-colors cursor-pointer',

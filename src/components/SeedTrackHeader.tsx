@@ -109,6 +109,12 @@ export const SeedTrackHeader: React.FC<SeedTrackHeaderProps> = ({
           <p className="text-[12px] text-[#A8A8B8] font-medium truncate font-sans">
             {seedTrack.artist}
           </p>
+          {/* The record label, in the same purple as on the match cards. Nothing is drawn when it is not known. */}
+          {seedTrack.label && seedTrack.label.trim() && (
+            <p className="text-[10.5px] font-mono uppercase tracking-wide text-[#c99ee8] truncate mt-0.5" title={seedTrack.label.trim()}>
+              {seedTrack.label.trim()}
+            </p>
+          )}
 
           {/* Sonic Dimensions: BPM, Key & Copy */}
           <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
