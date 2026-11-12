@@ -169,7 +169,7 @@ export const TrackCard: React.FC<TrackCardProps> = ({
           <h4 className="text-[13px] md:text-[15px] font-bold text-white tracking-tight truncate leading-tight font-sans">
             {track.title}
           </h4>
-          <p className="text-[11.5px] md:text-[12.5px] text-[#A8A8B8] truncate mt-0.5 font-sans">
+          <p className="text-[11.5px] md:text-[12.5px] text-[#A8A8B8] mt-0.5 font-sans min-w-0">
             <ArtistLink name={artist.name} trackId={track.id} />
           </p>
 
@@ -183,7 +183,7 @@ export const TrackCard: React.FC<TrackCardProps> = ({
           {/* Scores hidden: the two numbers DJs mix by (tempo and key) sit under the title, top left, in one quiet line,
               with the record label on the right of that line. A key or label that was not measured is left out, not shown as a dash. */}
           {hideScores && (
-            <div className="flex items-center gap-x-2.5 mt-1.5 min-h-[15px] font-sans tabular-nums whitespace-nowrap overflow-hidden">
+            <div className="flex items-center gap-x-2.5 mt-1.5 min-h-[15px] min-w-0 font-sans tabular-nums whitespace-nowrap">
               <span className="text-[12px] font-black text-white leading-none">
                 {track.bpm}
                 <span className="ml-1 text-[8px] font-bold uppercase tracking-wider text-[#A8A8B8]">BPM</span>
@@ -207,7 +207,7 @@ export const TrackCard: React.FC<TrackCardProps> = ({
               {/* The record label, right side of the same line so the card does not grow. A long name is cut with "…"
                   (the full name is the hover title). Nothing is drawn when the label is not known. */}
               {track.label && track.label.trim() && (
-                <LabelLink label={track.label} className="ml-auto min-w-0 truncate py-1 -my-1 text-[10px] font-mono uppercase tracking-wide text-[#c99ee8]" />
+                <LabelLink label={track.label} hit="py-3 -my-3 pl-3 pr-2 -mr-2" className="ml-auto min-w-0 text-[10px] font-mono uppercase tracking-wide text-[#c99ee8]" />
               )}
             </div>
           )}

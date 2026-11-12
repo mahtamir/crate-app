@@ -92,7 +92,7 @@ export const ArtistSheet: React.FC<{
                 <div className="flex flex-wrap gap-1.5">
                   {data.labels.map((l) => (
                     <LabelLink
-                      key={l} label={l}
+                      key={l} label={l} variant="chip"
                       className="inline-flex items-center rounded-[4px] border-[1.5px] border-[#47106B]/70 px-2 py-1.5 text-[10.5px] font-mono uppercase tracking-wide text-[#c99ee8]"
                     />
                   ))}

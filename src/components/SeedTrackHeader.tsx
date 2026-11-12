@@ -108,12 +108,12 @@ export const SeedTrackHeader: React.FC<SeedTrackHeaderProps> = ({
           <h3 className="text-[14px] font-black text-white tracking-tight truncate uppercase font-sans">
             {seedTrack.title}
           </h3>
-          <p className="text-[12px] text-[#A8A8B8] font-medium truncate font-sans">
-            <ArtistLink name={seedTrack.artist} trackId={seedTrack.id} className="py-0.5" />
+          <p className="text-[12px] text-[#A8A8B8] font-medium font-sans min-w-0">
+            <ArtistLink name={seedTrack.artist} trackId={seedTrack.id} />
           </p>
           {/* The record label, in the same purple as on the match cards. Nothing is drawn when it is not known. */}
           {seedTrack.label && seedTrack.label.trim() && (
-            <p className="text-[10.5px] font-mono uppercase tracking-wide text-[#c99ee8] truncate mt-0.5">
+            <p className="text-[10.5px] font-mono uppercase tracking-wide text-[#c99ee8] mt-0.5 min-w-0">
               <LabelLink label={seedTrack.label} />
             </p>
           )}

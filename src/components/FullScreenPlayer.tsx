@@ -327,12 +327,12 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
           </h2>
           <div className="flex items-center justify-center gap-2 mt-1 min-w-0">
             <CopyTrackButton artist={artist.name} title={track.title} trackId={track.id} query={searchQuery} variant="icon" />
-            <p className="text-[13px] text-[#A8A8B8] font-medium truncate font-sans">
-              <ArtistLink name={artist.name} trackId={isActiveSeed ? saveId : track.id} className="py-0.5" />
+            <p className="text-[13px] text-[#A8A8B8] font-medium font-sans min-w-0">
+              <ArtistLink name={artist.name} trackId={isActiveSeed ? saveId : track.id} />
             </p>
           </div>
           {(track.label || track.catalog_number) && (
-            <p className="text-[11.5px] truncate mt-1 font-mono uppercase tracking-wide text-[#c99ee8]">
+            <p className="text-[11.5px] mt-1 font-mono uppercase tracking-wide text-[#c99ee8] min-w-0">
               {track.label && <LabelLink label={track.label} />}{track.catalog_number ? <span className="text-[#A8A8B8]/70">{track.label ? ' • ' : ''}{track.catalog_number}</span> : null}
             </p>
           )}
