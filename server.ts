@@ -848,6 +848,9 @@ async function startServer() {
           instrumentalness: orUndefined(t.instrumentalness),
           loudness: orUndefined(t.loudness),
           album_title: orUndefined(t.albumTitle),
+          // The record label, when it has been looked up (null until then, and then it is simply not sent). The cards show it
+          // when scores are hidden, and the full-screen view has always had a place for it.
+          label: orUndefined(t.label?.trim() || null),
           match_score: m.score,
           underground_score: m.score,
           confidence: m.confidence,
