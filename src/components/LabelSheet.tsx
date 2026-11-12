@@ -11,8 +11,9 @@ import { SIZE_TEXT, type ArtistSize } from '../lib/artistSize';
 
 interface LabelArtist { name: string; size: ArtistSize | null }
 interface LabelBio { where: string | null; since: number; about: string; checked: string }
+interface LabelInfo { place: string | null; since: number | null; tags: string[] }
 interface LabelFacts { genres: string[]; bpmLow: number | null; bpmHigh: number | null; fromYear: number | null; toYear: number | null }
-interface LabelData { label: string; bio: LabelBio | null; facts: LabelFacts; artists: LabelArtist[]; totalArtists: number; totalTracks: number }
+interface LabelData { label: string; bio: LabelBio | null; info?: LabelInfo | null; facts: LabelFacts; artists: LabelArtist[]; totalArtists: number; totalTracks: number }
 
 /** One line about the label's music, from the library itself: "Dance, Electro · mostly 122–127 BPM · 2019–2024". Empty when nothing is known. */
 function factsLine(f: LabelFacts | undefined): string {
@@ -80,6 +81,15 @@ export const LabelSheet: React.FC<{
                 </p>
                 <p className="mt-1 text-[13px] leading-snug font-sans text-white/90">{bio.about}</p>
                 <p className="mt-1 text-[10px] font-sans text-[#A8A8B8]/70">Checked {checkedText(bio.checked)}</p>
+              </div>
+            )}
+            {!bio && data?.info && (data.info.place || data.info.since) && (
+              <div className="mt-2">
+                <p className="text-[11px] font-sans font-bold uppercase tracking-wider text-[#A8A8B8]">
+                  {[data.info.place, data.info.since ? `since ${data.info.since}` : null].filter(Boolean).join(' · ')}
+                </p>
+                {data.info.tags.length > 0 && <p className="mt-1 text-[13px] leading-snug font-sans text-white/90">{data.info.tags.join(', ')}</p>}
+                <p className="mt-1 text-[10px] font-sans text-[#A8A8B8]/70">From MusicBrainz</p>
               </div>
             )}
             {data && factsLine(data.facts) && (

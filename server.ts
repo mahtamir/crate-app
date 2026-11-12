@@ -155,6 +155,8 @@ async function startServer() {
       label: name,
       // A short hand-written bio for the biggest labels (engine/labelBios.ts); null for every other label.
       bio: labelBio(name),
+      // Where / since when / style from MusicBrainz, saved by `npm run labelinfo`; null unless that lookup passed every check.
+      info: db.labelInfoGet(name),
       // What the library itself says about the label's music (genres, usual tempo, years): computed for every label.
       facts: page.facts,
       totalArtists: page.totalArtists,
