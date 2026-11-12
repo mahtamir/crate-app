@@ -33,7 +33,8 @@ export function userAgent(env: NodeJS.ProcessEnv = process.env): string {
 
 const SUFFIX = /\s+(records|recordings|recording|music|label|ltd|limited|gmbh|inc|llc|productions)$/i;
 /** A name compared with case and spacing ignored but PUNCTUATION KEPT ("!K7" is not "K7"). */
-export const nameKey = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
+// Curly and straight apostrophes are the same character here: MusicBrainz spells "Spinnin’ Records" with a curly one.
+export const nameKey = (s: string) => s.toLowerCase().replace(/[\u2018\u2019\u02bc`\u00b4]/g, "'").replace(/\s+/g, " ").trim();
 /** The same with one trailing "Records" / "Music" / ... removed ("Warp Records" -> "warp"). */
 export const stripKey = (s: string) => nameKey(s).replace(SUFFIX, "");
 
@@ -46,7 +47,7 @@ export function queryNames(label: string): string[] {
 export const searchUrl = (name: string) => `https://musicbrainz.org/ws/2/label/?query=${encodeURIComponent(`label:"${name.replace(/["\\]/g, " ")}"`)}&fmt=json&limit=10`;
 
 // Tags that say where a label is or what kind of entry it is, not what it sounds like.
-const NOT_STYLE = new Set(["british", "english", "european", "europe", "fixme", "needs work", "todo", "cleanup", "uk", "american", "us", "usa", "german", "japanese", "french", "italian", "dutch", "canadian", "australian", "swedish", "russian", "spanish", "belgian", "brazilian", "record company", "distributor", "discogs dump", "clean up", "record company logo", "label", "independent", "imprint", "bootleg", "do not use", "sublabel", "major label", "indie"]);
+const NOT_STYLE = new Set(["british", "britannique", "alliteration", "soundtrack label", "english", "european", "europe", "fixme", "needs work", "todo", "cleanup", "uk", "american", "us", "usa", "german", "japanese", "french", "italian", "dutch", "canadian", "australian", "swedish", "russian", "spanish", "belgian", "brazilian", "record company", "distributor", "discogs dump", "clean up", "record company logo", "label", "independent", "imprint", "bootleg", "do not use", "sublabel", "major label", "indie"]);
 
 function regionName(code: string | undefined): string | null {
   if (!code) return null;
