@@ -9,11 +9,18 @@ import { Play, Pause, Check, X, Disc, Loader2, Shuffle } from 'lucide-react';
 
 interface Card { id: number; artist: string; title: string; bpm: number; key: string | null; coverUrl: string | null; audioUrl: string | null; alsoInOther: boolean }
 interface Seed { id: number; artist: string; title: string; bpm: number; key: string | null; coverUrl: string | null; audioUrl: string | null }
-interface Round { id: string; seed: Seed; left: Card[]; right: Card[]; different: number; noFingerprint: boolean }
+interface Round { id: string; mode: Mode; seed: Seed; left: Card[]; right: Card[]; different: number; noFingerprint: boolean }
 type Verdict = 'yes' | 'no';
+type Mode = 'cap' | 'sound';
+/** The words for the "other" list in each comparison (today's list is the same in both). */
+const OTHER: Record<Mode, { reveal: string; short: string; only: string; better: string; header: string; blurb: string }> = {
+  cap: { reveal: 'WITH THE SWITCH', short: 'the switch', only: 'the switch list', better: 'Switch better', header: 'Cap switch: today against the same search with the cap-by-sound switch on.', blurb: 'the list WITH THE SWITCH' },
+  sound: { reveal: 'WITHOUT FINGERPRINTS (OLD ORDER)', short: 'no fingerprints', only: 'the no-fingerprint list', better: 'No fingerprints better', header: "Fingerprints: today's list (ordered by sound, as live is) against the same search with the sound order off.", blurb: 'the list WITHOUT FINGERPRINTS (old order)' },
+};
 interface Tally { only: number; yes: number; no: number }
-interface Summary { id: string; seed: string; createdAt: string; pick: 'today' | 'switch' | 'same' | null; today: Tally; switch: Tally; todayWas: 'left' | 'right' }
+interface Summary { id: string; mode: Mode; seed: string; createdAt: string; pick: 'today' | 'switch' | 'same' | null; today: Tally; switch: Tally; todayWas: 'left' | 'right' }
 interface Results {
+  mode: Mode;
   totals: { rounds: number; picked: number; todayBetter: number; switchBetter: number; same: number; onlyToday: { tracks: number; yes: number; no: number }; onlySwitch: { tracks: number; yes: number; no: number } };
   rounds: Summary[];
 }
@@ -31,6 +38,7 @@ export const LabPanel: React.FC<{ adminKey: string }> = ({ adminKey }) => {
   const [defaults, setDefaults] = useState<string[]>([]);
   const [custom, setCustom] = useState<string[]>(loadCustomSeeds);
   const [query, setQuery] = useState('');
+  const [mode, setMode] = useState<Mode>('cap');
   const [round, setRound] = useState<Round | null>(null);
   const [marks, setMarks] = useState<Record<number, Verdict>>({});
   const [reveal, setReveal] = useState<Summary | null>(null);
@@ -41,13 +49,16 @@ export const LabPanel: React.FC<{ adminKey: string }> = ({ adminKey }) => {
   const [audioNote, setAudioNote] = useState<string | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
 
-  const loadResults = () => axios.get('/api/admin/lab/results', { headers }).then((r) => setResults(r.data)).catch(() => {});
+  const loadResults = (m: Mode = mode) => axios.get('/api/admin/lab/results', { headers, params: { mode: m } }).then((r) => setResults(r.data)).catch(() => {});
   useEffect(() => {
     axios.get('/api/admin/lab/seeds', { headers }).then((r) => setDefaults(r.data.seeds ?? [])).catch(() => {});
-    loadResults();
     return () => { audio.current?.pause(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // Totals never mix the two comparisons: changing the comparison clears the lists on screen and loads that comparison's totals.
+  useEffect(() => { loadResults(mode); // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode]);
+  const chooseMode = (m: Mode) => { if (m === mode) return; audio.current?.pause(); setPlayingId(null); setRound(null); setReveal(null); setMarks({}); setError(null); setAudioNote(null); setResults(null); setMode(m); };
 
   const stop = () => { audio.current?.pause(); setPlayingId(null); };
 
@@ -68,7 +79,7 @@ export const LabPanel: React.FC<{ adminKey: string }> = ({ adminKey }) => {
   const start = async (body: { query?: string; random?: boolean }) => {
     stop(); setBusy(true); setError(null); setReveal(null); setAudioNote(null);
     try {
-      const res = await axios.post('/api/admin/lab/round', body, { headers });
+      const res = await axios.post('/api/admin/lab/round', { ...body, mode }, { headers });
       setRound(res.data.round); setMarks(res.data.marks ?? {});
       if (body.query) {
         const q = body.query.trim();
@@ -91,7 +102,7 @@ export const LabPanel: React.FC<{ adminKey: string }> = ({ adminKey }) => {
   const pick = async (which: 'left' | 'right' | 'same') => {
     if (!round) return;
     stop();
-    try { const r = await axios.post('/api/admin/lab/pick', { roundId: round.id, pick: which }, { headers }); setReveal(r.data.reveal); loadResults(); }
+    try { const r = await axios.post('/api/admin/lab/pick', { roundId: round.id, pick: which }, { headers }); setReveal(r.data.reveal); loadResults(mode); }
     catch { setError('That pick did not save. Check your connection.'); }
   };
 
@@ -139,6 +150,13 @@ export const LabPanel: React.FC<{ adminKey: string }> = ({ adminKey }) => {
     <div className="flex flex-col gap-4">
       <div className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] p-4 flex flex-col gap-3">
         <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#A8A8B8]">Listening lab</div>
+        <div className="flex flex-wrap gap-2" role="group" aria-label="What to compare">
+          {([['cap', 'Cap switch'], ['sound', 'Fingerprints on / off']] as const).map(([m, label]) => (
+            <button key={m} type="button" onClick={() => chooseMode(m)} aria-pressed={mode === m}
+              className={`h-9 px-3 rounded-[4px] border-[1.5px] text-[11.5px] font-extrabold uppercase tracking-wider ${mode === m ? 'border-[#7424A9] bg-[#7424A9]/30 text-white' : 'border-[#47106B]/60 text-[#A8A8B8] hover:text-white'}`}>{label}</button>
+          ))}
+        </div>
+        <p className="text-[11.5px] text-[#c99ee8] leading-snug">{OTHER[mode].header}</p>
         <p className="text-[12px] text-[#A8A8B8] leading-snug">
           Pick a song from the library. You get two lists, left and right in a random order. Listen, tick <span className="text-[#2ebd54]">✓ would play</span> or <span className="text-[#C96470]">✕ no</span> on each track, then pick the better list. Only then it says which was which.
         </p>
@@ -182,7 +200,7 @@ export const LabPanel: React.FC<{ adminKey: string }> = ({ adminKey }) => {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {(['left', 'right'] as const).map((side) => {
               const cards = side === 'left' ? round.left : round.right;
-              const revealedAs = reveal ? (reveal.todayWas === side ? 'TODAY' : 'WITH THE SWITCH') : null;
+              const revealedAs = reveal ? (reveal.todayWas === side ? 'TODAY' : OTHER[round.mode].reveal) : null;
               return (
                 <div key={side} className="flex flex-col gap-2">
                   <div className="flex items-baseline justify-between">
@@ -204,8 +222,8 @@ export const LabPanel: React.FC<{ adminKey: string }> = ({ adminKey }) => {
             </div>
             {reveal && (
               <div className="text-[12.5px] text-white leading-snug" role="status">
-                You picked <span className="font-bold text-[#c99ee8]">{reveal.pick === 'same' ? 'about the same' : reveal.pick === 'switch' ? 'the list WITH THE SWITCH' : "TODAY'S list"}</span>.
-                {' '}Tracks only in today's list: {reveal.today.only} ({reveal.today.yes} would play, {reveal.today.no} no). Tracks only in the switch list: {reveal.switch.only} ({reveal.switch.yes} would play, {reveal.switch.no} no).
+                You picked <span className="font-bold text-[#c99ee8]">{reveal.pick === 'same' ? 'about the same' : reveal.pick === 'switch' ? OTHER[round.mode].blurb : "TODAY'S list"}</span>.
+                {' '}Tracks only in today's list: {reveal.today.only} ({reveal.today.yes} would play, {reveal.today.no} no). Tracks only in {OTHER[round.mode].only}: {reveal.switch.only} ({reveal.switch.yes} would play, {reveal.switch.no} no).
                 <div className="mt-2 flex gap-2">
                   <button type="button" onClick={() => start({ random: true })} className="h-9 px-3 rounded-[4px] border-[1.5px] border-[#2ebd54] bg-[#1F6131]/30 text-white text-[11.5px] font-extrabold uppercase tracking-wider flex items-center gap-1.5"><Shuffle className="w-3.5 h-3.5" />Next random song</button>
                 </div>
@@ -220,12 +238,12 @@ export const LabPanel: React.FC<{ adminKey: string }> = ({ adminKey }) => {
           <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#A8A8B8]">So far</div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
             <div><div className="text-[22px] font-black">{results.totals.picked}</div><div className="text-[10px] uppercase tracking-wider text-[#A8A8B8]">Songs judged</div></div>
-            <div><div className="text-[22px] font-black text-[#2ebd54]">{results.totals.switchBetter}</div><div className="text-[10px] uppercase tracking-wider text-[#A8A8B8]">Switch better</div></div>
+            <div><div className="text-[22px] font-black text-[#2ebd54]">{results.totals.switchBetter}</div><div className="text-[10px] uppercase tracking-wider text-[#A8A8B8]">{OTHER[mode].better}</div></div>
             <div><div className="text-[22px] font-black text-[#C96470]">{results.totals.todayBetter}</div><div className="text-[10px] uppercase tracking-wider text-[#A8A8B8]">Today better</div></div>
             <div><div className="text-[22px] font-black text-[#A8A8B8]">{results.totals.same}</div><div className="text-[10px] uppercase tracking-wider text-[#A8A8B8]">About the same</div></div>
           </div>
           <div className="text-[12px] text-[#A8A8B8] leading-snug">
-            Tracks only in the switch list that you would play: <span className="text-white font-bold">{results.totals.onlySwitch.yes}</span> of {results.totals.onlySwitch.yes + results.totals.onlySwitch.no} marked ({pct(results.totals.onlySwitch.yes, results.totals.onlySwitch.yes + results.totals.onlySwitch.no)}).
+            Tracks only in {OTHER[mode].only} that you would play: <span className="text-white font-bold">{results.totals.onlySwitch.yes}</span> of {results.totals.onlySwitch.yes + results.totals.onlySwitch.no} marked ({pct(results.totals.onlySwitch.yes, results.totals.onlySwitch.yes + results.totals.onlySwitch.no)}).
             {' '}Tracks only in today's list that you would play: <span className="text-white font-bold">{results.totals.onlyToday.yes}</span> of {results.totals.onlyToday.yes + results.totals.onlyToday.no} marked ({pct(results.totals.onlyToday.yes, results.totals.onlyToday.yes + results.totals.onlyToday.no)}).
             {' '}Tracks in both lists are left out, because they cannot tell the two apart.
           </div>
@@ -233,7 +251,7 @@ export const LabPanel: React.FC<{ adminKey: string }> = ({ adminKey }) => {
             {results.rounds.filter((r) => r.pick).slice(0, 12).map((r) => (
               <div key={r.id} className="flex items-center justify-between gap-2 border-t border-[#47106B]/30 pt-1">
                 <span className="truncate text-white">{r.seed}</span>
-                <span className="shrink-0 text-[#A8A8B8]">{r.pick === 'same' ? 'same' : r.pick === 'switch' ? 'switch better' : 'today better'} · switch {r.switch.yes}✓ {r.switch.no}✕ · today {r.today.yes}✓ {r.today.no}✕</span>
+                <span className="shrink-0 text-[#A8A8B8]">{r.pick === 'same' ? 'same' : r.pick === 'switch' ? `${OTHER[mode].short} better` : 'today better'} · {OTHER[mode].short} {r.switch.yes}✓ {r.switch.no}✕ · today {r.today.yes}✓ {r.today.no}✕</span>
               </div>
             ))}
           </div>

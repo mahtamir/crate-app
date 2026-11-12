@@ -22,7 +22,12 @@ export const DEFAULT_SEEDS = [
   "John Tejada - Feel It", "Ignez - A Love Dream", "Fred again.. - I Luv U", "100hz - The Field", "Ignez - Euphoria", "Front 242 - Matrix MegaHertz",
 ];
 
-/** "A" is today's list, "B" is the list with the cap-by-sound switch on. Never sent to the browser before a pick. */
+/** What the two lists compare. "cap": today's list against the same search with CRATE_SOUND_CAP_BY_SOUND on.
+ *  "sound": today's list (ordered by sound fingerprints, as live is) against the same search with the sound order OFF
+ *  (the old score order, which is also what a search with no fingerprints gets). */
+export type Mode = "cap" | "sound";
+const MODES: Mode[] = ["cap", "sound"];
+/** "A" is today's list, "B" is the other one (see Mode). Never sent to the browser before a pick. */
 type Variant = "A" | "B";
 export type Verdict = "yes" | "no";
 export type Pick = "left" | "right" | "same";
@@ -40,7 +45,8 @@ function lab(): DatabaseSync {
       left_variant TEXT NOT NULL CHECK (left_variant IN ('A', 'B')),
       list_a       TEXT NOT NULL,
       list_b       TEXT NOT NULL,
-      created_at   TEXT NOT NULL
+      created_at   TEXT NOT NULL,
+      mode         TEXT NOT NULL DEFAULT 'cap'
     );
     CREATE TABLE IF NOT EXISTS lab_marks (
       round_id   TEXT NOT NULL,
@@ -55,6 +61,9 @@ function lab(): DatabaseSync {
       created_at TEXT NOT NULL
     );
   `);
+  // A lab_rounds table made before the "sound" comparison existed has no mode column: add it (rounds already there were all "cap").
+  const cols = h.prepare("PRAGMA table_info(lab_rounds)").all() as { name: string }[];
+  if (!cols.some((c) => c.name === "mode")) h.exec("ALTER TABLE lab_rounds ADD COLUMN mode TEXT NOT NULL DEFAULT 'cap'");
   handle = h;
   return h;
 }
@@ -84,6 +93,7 @@ export interface LabSeed {
 
 export interface LabRound {
   id: string;
+  mode: Mode;
   seed: LabSeed;
   left: LabCard[];
   right: LabCard[];
@@ -97,12 +107,16 @@ export type RoundResult = { ok: true; round: LabRound } | { ok: false; error: st
 
 const audioUrlOf = (previewUrl: string | null) => (previewUrl ? `/api/audio-proxy?url=${encodeURIComponent(previewUrl)}` : null);
 
-/** One page of a search, built the way the app builds it, with the cap switch forced on or off. The two environment
+/** One page of a search, built the way the app builds it, with the switches forced. A (today) is always: sound order on,
+ *  cap-by-sound off. B is, for mode "cap": cap-by-sound on; for mode "sound": the sound order off. The two environment
  *  variables are put back exactly as they were; findMatches is synchronous, so nothing else can run in between. */
-function listFor(seed: AnalyzedTrack, variant: Variant, n: number): AnalyzedTrack[] {
+function listFor(seed: AnalyzedTrack, variant: Variant, n: number, mode: Mode): AnalyzedTrack[] {
   const before = { rerank: process.env.CRATE_SOUND_RERANK, cap: process.env.CRATE_SOUND_CAP_BY_SOUND };
-  process.env.CRATE_SOUND_RERANK = "1";
-  if (variant === "B") process.env.CRATE_SOUND_CAP_BY_SOUND = "1"; else delete process.env.CRATE_SOUND_CAP_BY_SOUND;
+  if (variant === "B" && mode === "sound") { delete process.env.CRATE_SOUND_RERANK; delete process.env.CRATE_SOUND_CAP_BY_SOUND; }
+  else {
+    process.env.CRATE_SOUND_RERANK = "1";
+    if (variant === "B") process.env.CRATE_SOUND_CAP_BY_SOUND = "1"; else delete process.env.CRATE_SOUND_CAP_BY_SOUND;
+  }
   try {
     return findMatches(seed, "match", "balanced", RANKED_CEILING, []).slice(0, n).map((m) => m.track);
   } finally {
@@ -120,18 +134,20 @@ export function randomSeedId(): number | null {
   return null;
 }
 
-export function generateRound(input: { query?: string; seedId?: number }, n = LAB_PAGE): RoundResult {
+export function generateRound(input: { query?: string; seedId?: number; mode?: Mode }, n = LAB_PAGE): RoundResult {
+  const mode: Mode = input.mode === undefined ? "cap" : input.mode;
+  if (!MODES.includes(mode)) return { ok: false, error: "Unknown comparison." };
   const seed = input.seedId !== undefined
     ? db.findByDbId(input.seedId)
     : (input.query ?? "").trim() ? db.findByQuery((input.query as string).trim()) : null;
   if (!seed) return { ok: false, error: "That song is not in the library. Search it once in the app first, then try again." };
 
   const noFingerprint = !db.soundVectors([seed.id]).has(seed.id);
-  const a = listFor(seed, "A", n), b = listFor(seed, "B", n);
+  const a = listFor(seed, "A", n, mode), b = listFor(seed, "B", n, mode);
   const left: Variant = crypto.randomInt(0, 2) === 0 ? "A" : "B";
   const id = crypto.randomUUID();
-  lab().prepare("INSERT INTO lab_rounds (id, seed_id, seed_label, left_variant, list_a, list_b, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
-    .run(id, seed.id, `${seed.artist} - ${seed.title}`, left, JSON.stringify(a.map((t) => t.id)), JSON.stringify(b.map((t) => t.id)), new Date().toISOString());
+  lab().prepare("INSERT INTO lab_rounds (id, seed_id, seed_label, left_variant, list_a, list_b, created_at, mode) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+    .run(id, seed.id, `${seed.artist} - ${seed.title}`, left, JSON.stringify(a.map((t) => t.id)), JSON.stringify(b.map((t) => t.id)), new Date().toISOString(), mode);
 
   const inA = new Set(a.map((t) => t.id)), inB = new Set(b.map((t) => t.id));
   const card = (t: AnalyzedTrack, other: Set<number>): LabCard => ({
@@ -143,6 +159,7 @@ export function generateRound(input: { query?: string; seedId?: number }, n = LA
     ok: true,
     round: {
       id,
+      mode,
       seed: { id: seed.id, artist: seed.artist, title: seed.title, bpm: seed.bpm, key: toCamelot(seed.pitch, seed.mode), coverUrl: seed.coverUrl, audioUrl: audioUrlOf(seed.previewUrl) },
       left: leftList.map((t) => card(t, leftOther)),
       right: rightList.map((t) => card(t, rightOther)),
@@ -152,11 +169,11 @@ export function generateRound(input: { query?: string; seedId?: number }, n = LA
   };
 }
 
-interface RoundRow { seedId: number; seedLabel: string; leftVariant: Variant; listA: number[]; listB: number[]; createdAt: string }
+interface RoundRow { seedId: number; seedLabel: string; leftVariant: Variant; listA: number[]; listB: number[]; createdAt: string; mode: Mode }
 function roundRow(id: string): RoundRow | null {
-  const r = lab().prepare("SELECT seed_id, seed_label, left_variant, list_a, list_b, created_at FROM lab_rounds WHERE id = ?").get(id) as any;
+  const r = lab().prepare("SELECT seed_id, seed_label, left_variant, list_a, list_b, created_at, mode FROM lab_rounds WHERE id = ?").get(id) as any;
   if (!r) return null;
-  return { seedId: r.seed_id, seedLabel: r.seed_label, leftVariant: r.left_variant, listA: JSON.parse(r.list_a), listB: JSON.parse(r.list_b), createdAt: r.created_at };
+  return { seedId: r.seed_id, seedLabel: r.seed_label, leftVariant: r.left_variant, listA: JSON.parse(r.list_a), listB: JSON.parse(r.list_b), createdAt: r.created_at, mode: r.mode === "sound" ? "sound" : "cap" };
 }
 
 /** A track's verdict for this round (one per track, whichever list it appeared in). null clears it. */
@@ -173,6 +190,7 @@ export function setMark(roundId: string, trackId: number, verdict: Verdict | nul
 export interface SideTally { only: number; yes: number; no: number }
 export interface RoundSummary {
   id: string;
+  mode: Mode;
   seed: string;
   createdAt: string;
   /** Which list the listener preferred, once picked. */
@@ -195,7 +213,7 @@ function summarize(id: string, r: RoundRow): RoundSummary {
   const p = lab().prepare("SELECT pick FROM lab_picks WHERE round_id = ?").get(id) as { pick: Pick } | undefined;
   const todayWas: "left" | "right" = r.leftVariant === "A" ? "left" : "right";
   const pick = !p ? null : p.pick === "same" ? "same" : p.pick === todayWas ? "today" : "switch";
-  return { id, seed: r.seedLabel, createdAt: r.createdAt, pick, today: tally(r.listA, B), switch: tally(r.listB, A), todayWas };
+  return { id, mode: r.mode, seed: r.seedLabel, createdAt: r.createdAt, pick, today: tally(r.listA, B), switch: tally(r.listB, A), todayWas };
 }
 
 /** Record which list was better and reveal which was which. Can be changed by picking again. */
@@ -208,6 +226,8 @@ export function setPick(roundId: string, pick: Pick): { ok: boolean; error?: str
 }
 
 export interface LabResults {
+  /** Which comparison these totals are for. The two never mix: a verdict on "cap" says nothing about "sound". */
+  mode: Mode;
   totals: {
     rounds: number;
     picked: number;
@@ -221,8 +241,8 @@ export interface LabResults {
 }
 
 /** Everything judged so far. Only rounds that were picked count toward the win counts; every marked track counts toward the rates. */
-export function labResults(limit = 100): LabResults {
-  const ids = lab().prepare("SELECT id FROM lab_rounds ORDER BY created_at DESC").all() as { id: string }[];
+export function labResults(limit = 100, mode: Mode = "cap"): LabResults {
+  const ids = lab().prepare("SELECT id FROM lab_rounds WHERE mode = ? ORDER BY created_at DESC").all(mode) as { id: string }[];
   const rounds: RoundSummary[] = [];
   for (const { id } of ids) { const r = roundRow(id); if (r) rounds.push(summarize(id, r)); }
   const t = { rounds: rounds.length, picked: 0, todayBetter: 0, switchBetter: 0, same: 0, onlyToday: { tracks: 0, yes: 0, no: 0 }, onlySwitch: { tracks: 0, yes: 0, no: 0 } };
@@ -231,7 +251,7 @@ export function labResults(limit = 100): LabResults {
     t.onlyToday.tracks += s.today.only; t.onlyToday.yes += s.today.yes; t.onlyToday.no += s.today.no;
     t.onlySwitch.tracks += s.switch.only; t.onlySwitch.yes += s.switch.yes; t.onlySwitch.no += s.switch.no;
   }
-  return { totals: t, rounds: rounds.slice(0, limit) };
+  return { mode, totals: t, rounds: rounds.slice(0, limit) };
 }
 
 /** What a round already has marked, so reopening it shows the same ticks. */

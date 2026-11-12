@@ -5,6 +5,7 @@
 import fs from "fs";
 import os from "os";
 import path from "path";
+import { DatabaseSync } from "node:sqlite";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "crate-labtest-"));
 process.env.CRATE_DB_PATH = path.join(dir, "test.sqlite");
@@ -31,6 +32,16 @@ let failed = 0;
 const check = (name: string, ok: boolean, detail = "") => { console.log(`${ok ? "  ok   " : "  FAIL "}${name}${detail ? "  - " + detail : ""}`); if (!ok) failed++; };
 
 async function main() {
+  // A lab_rounds table as an EARLIER version made it (no mode column), with one finished-looking round in it, put there before
+  // anything opens the database - to check the new column is added and the old round counts as the cap comparison.
+  {
+    const old = new DatabaseSync(process.env.CRATE_DB_PATH as string);
+    old.exec(`CREATE TABLE lab_rounds (id TEXT PRIMARY KEY, seed_id INTEGER NOT NULL, seed_label TEXT NOT NULL, left_variant TEXT NOT NULL CHECK (left_variant IN ('A', 'B')), list_a TEXT NOT NULL, list_b TEXT NOT NULL, created_at TEXT NOT NULL);
+      CREATE TABLE lab_picks (round_id TEXT PRIMARY KEY, pick TEXT NOT NULL CHECK (pick IN ('left', 'right', 'same')), created_at TEXT NOT NULL);`);
+    old.prepare("INSERT INTO lab_rounds VALUES ('old-round', 1, 'Old - Round', 'A', '[]', '[]', '2026-11-10T00:00:00Z')").run();
+    old.prepare("INSERT INTO lab_picks VALUES ('old-round', 'left', '2026-11-10T00:01:00Z')").run();
+    old.close();
+  }
   const db = await import("../engine/db");
   const lab = await import("../engine/lab");
   type Features = { bpm: number; pitch: number; mode: number; energy: number; danceability: number; instrumentalness: number; valence: number; acousticness: number; loudness: number };
@@ -119,9 +130,51 @@ async function main() {
   play(true, 0, 0); play(false, 2, 2); play("same", 1, 0);
   const res = lab.labResults();
   const tot = res.totals;
-  check("totals: 4 rounds picked: the switch won 2, today won 1, 1 was a draw", tot.picked === 4 && tot.switchBetter === 2 && tot.todayBetter === 1 && tot.same === 1, JSON.stringify({ picked: tot.picked, switchBetter: tot.switchBetter, todayBetter: tot.todayBetter, same: tot.same }));
+  check("totals: 5 rounds picked (4 made here + 1 from an earlier version, which was picked 'today'): the switch won 2, today won 2, 1 was a draw", tot.picked === 5 && tot.switchBetter === 2 && tot.todayBetter === 2 && tot.same === 1, JSON.stringify({ picked: tot.picked, switchBetter: tot.switchBetter, todayBetter: tot.todayBetter, same: tot.same }));
   check("totals: would-play on switch-only tracks = 2+0+2+1 = 5; no on today-only tracks = 1+0+2+0 = 3 (round 1 cleared X2)", tot.onlySwitch.yes === 2 + 0 + 2 + 1 && tot.onlyToday.no === 1 + 0 + 2 + 0 && tot.onlyToday.yes === 0 && tot.onlySwitch.no === 0, JSON.stringify({ onlySwitch: tot.onlySwitch, onlyToday: tot.onlyToday }));
   check("rounds that were only generated (never picked) do not count as wins but are listed", tot.rounds > tot.picked && res.rounds.length === tot.rounds);
+
+  check("(before the new comparison) the round made by an earlier version was kept and counts as the cap comparison", lab.labResults(100, "cap").rounds.some((r) => r.id === "old-round" && r.mode === "cap" && r.pick === "today"));
+  // The verdict totals only (rounds that were merely generated add to "rounds" and to the track counts, so those are left out).
+  const verdictsOf = (t: ReturnType<typeof lab.labResults>["totals"]) => JSON.stringify({ picked: t.picked, a: t.todayBetter, b: t.switchBetter, same: t.same, ty: t.onlyToday.yes, tn: t.onlyToday.no, sy: t.onlySwitch.yes, sn: t.onlySwitch.no });
+  const capTotals = verdictsOf(lab.labResults(100, "cap").totals);
+
+  console.log("\nTHE SECOND COMPARISON: SOUND ORDER ON (today) AGAINST OFF");
+  // Control, computed straight from the engine with the real switches (not through the lab): the two lists must differ on this
+  // library, otherwise nothing below could tell a working comparison from a broken one.
+  const { findMatches } = await import("../engine/match");
+  const direct = (rerank: boolean) => { const before = process.env.CRATE_SOUND_RERANK; if (rerank) process.env.CRATE_SOUND_RERANK = "1"; else delete process.env.CRATE_SOUND_RERANK; try { return findMatches(db.findByDbId(seedTrack.id)!, "match", "balanced", 400, []).slice(0, 16).map((m) => m.track.id); } finally { if (before === undefined) delete process.env.CRATE_SOUND_RERANK; else process.env.CRATE_SOUND_RERANK = before; } };
+  const withSound = direct(true), withoutSound = direct(false);
+  check("CONTROL: on this library the engine's page differs with the sound order on and off (so the test can tell them apart)", JSON.stringify(withSound) !== JSON.stringify(withoutSound), `${withSound.filter((x) => !withoutSound.includes(x)).length} tracks only with sound`);
+  const sr = must(lab.generateRound({ seedId: seedTrack.id, mode: "sound" }));
+  check("the round says it is the sound comparison", sr.mode === "sound");
+  const srSide = (ids: number[]) => (JSON.stringify(sr.left.map((c) => c.id)) === JSON.stringify(ids) ? "left" : JSON.stringify(sr.right.map((c) => c.id)) === JSON.stringify(ids) ? "right" : null);
+  check("one side is EXACTLY the engine's page with the sound order on, in the same order", srSide(withSound) !== null, String(srSide(withSound)));
+  check("the other side is EXACTLY the engine's page with the sound order off, in the same order", srSide(withoutSound) !== null && srSide(withoutSound) !== srSide(withSound), String(srSide(withoutSound)));
+  check("BLIND: the sound round also gives nothing away", !/variant|list_a|list_b|today|switch|cosine|similar|score/i.test(JSON.stringify(sr)));
+  check("the switches are left exactly as they were after a sound round (unset / unset)", snap() === "(unset)/(unset)", snap());
+  process.env.CRATE_SOUND_RERANK = "1"; lab.generateRound({ seedId: seedTrack.id, mode: "sound" });
+  check("re-rank on before (the live setup): still on after a sound round", snap() === "1/(unset)", snap());
+  delete process.env.CRATE_SOUND_RERANK;
+  const nfs = must(lab.generateRound({ seedId: noFp.id, mode: "sound" }));
+  check("a song with no fingerprint: both sound-comparison lists are identical and it is flagged", nfs.noFingerprint === true && nfs.different === 0);
+  check("an unknown comparison is refused and creates nothing", (() => { const r = lab.generateRound({ seedId: seedTrack.id, mode: "weather" as any }); return r.ok === false; })());
+  check("leaving the comparison out means the cap comparison (what every older caller got)", must(lab.generateRound({ seedId: seedTrack.id })).mode === "cap");
+
+  // Verdicts: tracks only in the ON list that I would play, tracks only in the OFF list that I would not. Known answers.
+  const sound1 = must(lab.generateRound({ seedId: seedTrack.id, mode: "sound" }));
+  const onSide = JSON.stringify(sound1.left.map((c) => c.id)) === JSON.stringify(withSound) ? "left" : "right";
+  const offSide = onSide === "left" ? "right" : "left";
+  const onOnly = (onSide === "left" ? sound1.left : sound1.right).filter((c) => !c.alsoInOther).map((c) => c.id);
+  const offOnly = (offSide === "left" ? sound1.left : sound1.right).filter((c) => !c.alsoInOther).map((c) => c.id);
+  for (const id of onOnly) lab.setMark(sound1.id, id, "yes");
+  for (const id of offOnly) lab.setMark(sound1.id, id, "no");
+  const pk1 = lab.setPick(sound1.id, onSide as "left" | "right");
+  check("picking the sound-ON side reveals it as today's and records the mode", pk1.ok && pk1.reveal?.pick === "today" && pk1.reveal.mode === "sound" && pk1.reveal.today.yes === onOnly.length && pk1.reveal.switch.no === offOnly.length, JSON.stringify(pk1.reveal && { pick: pk1.reveal.pick, today: pk1.reveal.today, switch: pk1.reveal.switch }));
+  const soundRes = lab.labResults(100, "sound");
+  check("sound totals: exactly 1 round picked, today (sound on) better; the unpicked sound rounds are listed but not counted", soundRes.mode === "sound" && soundRes.totals.picked === 1 && soundRes.totals.todayBetter === 1 && soundRes.totals.switchBetter === 0 && soundRes.rounds.every((r) => r.mode === "sound"), JSON.stringify(soundRes.totals));
+  check("the two comparisons never mix: the cap verdict totals (picks, would-play, no) are exactly what they were before any sound round", verdictsOf(lab.labResults(100, "cap").totals) === capTotals, `${verdictsOf(lab.labResults(100, "cap").totals)} vs ${capTotals}`);
+  check("every round in the cap results is a cap round", lab.labResults(100, "cap").rounds.every((r) => r.mode === "cap"));
 
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(failed ? `\n${failed} check(s) FAILED.` : "\nAll checks passed.");

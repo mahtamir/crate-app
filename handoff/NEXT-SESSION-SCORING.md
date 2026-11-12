@@ -214,3 +214,13 @@ Also built: `soundscale`, `soundcase`, `votetest`, `admintest`; save + flag now 
 - Deezer quota is shared with live searches; any background job stops on `deezer.isQuotaExhausted()`.
 - Licence: Essentia AGPL-3.0, models CC BY-NC-ND 4.0, non-commercial. **Ask MTG-UPF before charging, ads or going public.**
 - Do not push to `main` or deploy without Mahta's explicit yes; develop on the branch the session gives you, then ask.
+
+## 3g. Lab: second comparison "Fingerprints on / off" (2026-11-12, branch `claude/switches-clean`, admin only)
+
+- The Lab now has a toggle. **Cap switch** (as before): today's list vs the same search with `CRATE_SOUND_CAP_BY_SOUND` on. **Fingerprints on / off**:
+  today's list (sound order ON, as live is) vs the same search with the sound order OFF (old score order; also what a seed with no fingerprint gets).
+  Side is random and hidden until a pick, as before. The totals never mix the two comparisons (`lab_rounds.mode`).
+- One column added to the Lab's own table `lab_rounds` (`mode`, default `cap`), added on first use if the table is older. No other table touched.
+- Tested in `scripts/labtest.ts`: each side equals the engine's page called directly with the switch set, in the same order, with a control that the
+  two pages differ on the test library; switches restored; old-schema table migrated; totals separate. Also browsed at 390 and 1100 px.
+- Not measured: how often live falls back to the old order (seed without a fingerprint, or under 90% coverage in the head).

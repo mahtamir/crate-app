@@ -362,7 +362,9 @@ async function startServer() {
       if (picked === null) return res.status(404).json({ ok: false, error: "No fingerprinted song to pick." });
       seedId = picked;
     }
-    const result = lab.generateRound(wantsRandom ? { seedId } : { query });
+    const mode = req.body?.mode === "sound" ? "sound" : req.body?.mode === undefined || req.body?.mode === "cap" ? "cap" : null;
+    if (mode === null) return res.status(400).json({ ok: false, error: "Unknown comparison." });
+    const result = lab.generateRound(wantsRandom ? { seedId, mode } : { query, mode });
     if (!result.ok) return res.status(404).json(result);
     res.json({ ...result, marks: lab.roundMarks(result.round.id) });
   });
@@ -382,7 +384,7 @@ async function startServer() {
 
   app.get("/api/admin/lab/results", (req, res) => {
     if (!requireAdmin(req, res)) return;
-    res.json(lab.labResults());
+    res.json(lab.labResults(100, req.query.mode === "sound" ? "sound" : "cap"));
   });
 
   // ---- Growth and Outreach numbers (admin only). Reading creates nothing; saving a note or a test-device mark writes
