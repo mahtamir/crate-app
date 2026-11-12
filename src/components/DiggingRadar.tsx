@@ -6,6 +6,9 @@ import { CandidatePicker } from './CandidatePicker';
 import { SeedTrackHeader } from './SeedTrackHeader';
 import { FollowerFilterOption, SortOption } from './CompactFilterBar';
 import { seedTrackToTrack } from '../lib/trackDisplay';
+import { artistSize, SIZE_RANGE } from '../lib/artistSize';
+import { useHideScores } from '../lib/uiFlags';
+import { TONE_DOT } from '../lib/mix';
 
 interface DiggingRadarProps {
   tracks: Track[];
@@ -81,13 +84,8 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
   // is not assumed to be in any tier, so it only shows under "Any".
   const filteredTracks = useMemo(() => {
     if (followerFilter === 'any') return tracks;
-    return tracks.filter((t) => {
-      const fans = t.artist_follower_count;
-      if (typeof fans !== 'number') return false;
-      if (followerFilter === 'underground') return fans < 5000;
-      if (followerFilter === 'emerging') return fans >= 5000 && fans <= 50000;
-      return true;
-    });
+    const want = followerFilter === 'underground' ? 'hidden_gem' : followerFilter === 'emerging' ? 'rising' : 'established';
+    return tracks.filter((t) => artistSize(t.artist_follower_count) === want);
   }, [tracks, followerFilter]);
 
   // Real counts behind the empty-filter message below: this scene may just be genuinely
@@ -95,10 +93,10 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
   const tierCounts = useMemo(() => {
     let underground = 0, emerging = 0, established = 0, unknown = 0;
     for (const t of tracks) {
-      const fans = t.artist_follower_count;
-      if (typeof fans !== 'number') unknown++;
-      else if (fans < 5000) underground++;
-      else if (fans <= 50000) emerging++;
+      const size = artistSize(t.artist_follower_count);
+      if (size === null) unknown++;
+      else if (size === 'hidden_gem') underground++;
+      else if (size === 'rising') emerging++;
       else established++;
     }
     return { underground, emerging, established, unknown };
@@ -160,6 +158,7 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
     }
   };
 
+  const hideScores = useHideScores();
   const isSeedPlaying = playingTrackId === 'seed-track-reference';
   const isSeedLoading = loadingTrackId === 'seed-track-reference';
 
@@ -255,6 +254,17 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
             </div>
           )}
 
+          {/* What the small marks on the cards mean. Shown only where the cards carry them: scores hidden, and a searched track to compare with. */}
+          {tracks.length > 0 && seedTrack && hideScores && (
+            <p className="px-1 -mt-1 mb-0.5 text-[10.5px] font-sans text-[#A8A8B8] leading-snug flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+              <span>Key with yours:</span>
+              <span className="inline-flex items-center gap-1"><i className={`inline-block w-1.5 h-1.5 rounded-full ${TONE_DOT.good}`} />mixes</span>
+              <span className="inline-flex items-center gap-1"><i className={`inline-block w-1.5 h-1.5 rounded-full ${TONE_DOT.ok}`} />risky</span>
+              <span className="inline-flex items-center gap-1"><i className={`inline-block w-1.5 h-1.5 rounded-full ${TONE_DOT.bad}`} />clash</span>
+              <span className="basis-full">+1.6% = faster than yours, pitch down to match.</span>
+            </p>
+          )}
+
           {/* Render Track Cards */}
           {pageTracks.map((track, idx) => (
             <TrackCard
@@ -269,6 +279,7 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
               onCardTap={() => onOpenFullScreen(track)}
               onSelectPhase={(phase) => onSelectPhase?.(phase, track)}
               onSeek={onSeekTrack ? (ratio) => onSeekTrack(track, ratio) : undefined}
+              against={seedTrack ? { bpm: seedTrack.bpm, key: seedTrack.key } : null}
             />
           ))}
 
@@ -314,11 +325,11 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
           {sortedTracks.length === 0 && tracks.length > 0 && (
             <div className="text-center py-8 px-4 bg-[#1a1a2e]/60 rounded-[4px] border border-[#47106B]/50 my-2">
               <p className="text-xs text-white font-sans font-bold uppercase">
-                No {followerFilter === 'underground' ? 'hidden gems' : 'rising artists'} in these matches
+                No {followerFilter === 'underground' ? 'hidden gems' : followerFilter === 'emerging' ? 'rising artists' : 'established artists'} in these matches
               </p>
               <p className="text-[11px] text-[#A8A8B8] mt-1 font-sans">
-                Of these {tracks.length} matches: {tierCounts.underground} by hidden gems (under 5K fans),{' '}
-                {tierCounts.emerging} by rising artists (5K to 50K), {tierCounts.established} by established ones (over 50K)
+                Of these {tracks.length} matches: {tierCounts.underground} by hidden gems ({SIZE_RANGE.hidden_gem}),{' '}
+                {tierCounts.emerging} by rising artists ({SIZE_RANGE.rising}), {tierCounts.established} by established ones ({SIZE_RANGE.established})
                 {tierCounts.unknown > 0 ? `, ${tierCounts.unknown} where the artist's size is not known` : ''}.
                 Related artists in a search can genuinely skew this way — switch to "Any" to see them all.
               </p>

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ExternalLink, Disc, Volume2, Search, X, Play, Pause, Loader2, VolumeX } from 'lucide-react';
-import { Track } from '../types';
+import { Track, SeedTrackData } from '../types';
 import { audioEngine } from '../lib/audioEngine';
 import type { TrackSections, BandPeaks } from '../lib/audioAnalyzer';
 import { WaveformPlayhead } from './WaveformPlayhead';
@@ -12,6 +12,7 @@ import { useHideScores } from '../lib/uiFlags';
 import { CopyTrackButton } from './CopyTrackButton';
 import { LabelLink } from './LabelLink';
 import { ArtistLink } from './ArtistLink';
+import { MixPanel } from './MixPanel';
 import { trackToSavedItem } from '../lib/collections';
 import { logTrackEvent } from '../lib/tracking';
 import { displayArtist } from '../lib/trackDisplay';
@@ -41,6 +42,8 @@ interface FullScreenPlayerProps {
   onFindMatches?: (track: Track) => void;
   /** Sit above the label and artist pages (z-index), for when a track was opened from one of them. */
   elevated?: boolean;
+  /** The searched track, when this one is a match for it: the stat grid becomes a comparison with it. */
+  against?: SeedTrackData | null;
 }
 
 function formatPercent(v: number | undefined): string {
@@ -74,7 +77,8 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
   saveId,
   searchQuery,
   onFindMatches,
-  elevated = false
+  elevated = false,
+  against = null
 }) => {
   // Empty until the real preview audio has been decoded
   const [waveformPeaks, setWaveformPeaks] = useState<number[]>([]);
@@ -295,7 +299,7 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
           onPointerUp={handleDragEnd}
         >
         {/* Album Artwork with Neon Violet Border */}
-        <div className="relative w-48 h-48 max-w-[52vw] max-h-[52vw] rounded-[6px] overflow-hidden bg-[#1a1a2e] border-[2px] border-[#47106B] shadow-2xl flex items-center justify-center shrink-0">
+        <div className="relative w-40 h-40 max-w-[46vw] max-h-[46vw] rounded-[6px] overflow-hidden bg-[#1a1a2e] border-[2px] border-[#47106B] shadow-2xl flex items-center justify-center shrink-0">
           {track.coverArt ? (
             <img
               src={track.coverArt}
@@ -444,18 +448,22 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
           )}
         </div>
 
-        {/* Stat Grid: BPM, Key, Energy, Danceability - the four numbers matching actually runs on */}
-        <div className="grid grid-cols-2 gap-2.5 w-full mt-2.5 mb-2.5">
-          <StatTile label="Tempo" value={track.bpm} unit="BPM" />
-          <StatTile label="Key" value={track.key_name ?? '—'} sub={track.key} />
-          <StatTile label="Energy" value={formatPercent(track.energy)} />
-          <StatTile label="Danceability" value={formatPercent(track.danceability)} />
-        </div>
+        {/* With a searched track to compare with: how this one mixes with it. Otherwise the plain four numbers matching runs on. */}
+        {against && !isActiveSeed ? (
+          <MixPanel track={track} against={against} />
+        ) : (
+          <div className="grid grid-cols-2 gap-2.5 w-full mt-2.5 mb-2.5">
+            <StatTile label="Tempo" value={track.bpm} unit="BPM" />
+            <StatTile label="Key" value={track.key_name ?? '—'} sub={track.key} />
+            <StatTile label="Energy" value={formatPercent(track.energy)} />
+            <StatTile label="Danceability" value={formatPercent(track.danceability)} />
+          </div>
+        )}
 
         {/* Secondary metadata: quieter than the grid above on purpose - useful context, not the headline */}
         {(track.valence !== undefined || track.loudness !== undefined || albumInfo) && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 w-full mt-2 mb-2.5 px-0.5">
-            {track.valence !== undefined && (
+            {track.valence !== undefined && !(against && !isActiveSeed) && (
               <span className="text-[10px] font-sans text-[#A8A8B8]">
                 Valence <strong className="text-white font-bold">{formatPercent(track.valence)}</strong>
               </span>

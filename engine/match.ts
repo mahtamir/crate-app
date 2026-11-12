@@ -41,7 +41,7 @@ export function toCamelot(pitch: number | null, mode: number | null): string | n
   return `${num}${mode === 1 ? "B" : "A"}`;
 }
 
-function camelotCompatibility(a: string, b: string): number {
+export function camelotCompatibility(a: string, b: string): number {
   const na = parseInt(a, 10), nb = parseInt(b, 10);
   const la = a.slice(-1), lb = b.slice(-1);
   const step = Math.min((na - nb + 12) % 12, (nb - na + 12) % 12);
