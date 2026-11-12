@@ -270,3 +270,18 @@ Also built: `soundscale`, `soundcase`, `votetest`, `admintest`; save + flag now 
 - **Key dot only when the key is risky or clashes.** `npm run keyfit` on the live library: page one is 92% green, the first 64 92%, the
   first 400 81%. Caveat: the "first 400" are already the top 400 by score, so this understates how much the ranking favours good keys.
 - Label and artist pages: rows are plain divider rows aligned with the header's left edge (no boxes, no indent).
+
+## 3k. Artist identity corrected again, from live rows (2026-11-12)
+
+- Live rows of label WSNWG (pasted by Mahta) showed the real cause of repeats: every track credits the label owner (Rødhåd) and carries HIS Deezer profile
+  (id 4704247, ~16K fans). So (a) keying on the Deezer id folded Alex.Do, Fadi Mohem, Lucy, Peryl... into one entry named after the commonest first
+  credit, and (b) "Fadi Mohem: Rising" was Rødhåd's fan count. A track's `deezer_artist_id` / `artist_fans` belong to the track's MAIN artist, which is
+  often a co-credit.
+- Now (`engine/db.ts`): an artist = any credited NAME (case/accent-blind); a track counts for everyone credited on it, so Rødhåd's page lists every track
+  that credits him. Fan counts are used for an artist only from a profile he OWNS (`profileOwners`: the name credited on >= 80% of the tracks carrying
+  that id, library-wide); otherwise fans are "not known" and no size title shows. Tested from the pasted rows (`scripts/artisttest.ts`).
+- NOT changed: the Popularity FILTER and the cards still use the per-track `artist_fans` (the main artist's), so a track by a small artist on a big
+  artist's profile can be filtered as that big artist. Worth a decision.
+- Library-wide: by Deezer id there are ~3,073 artists (`shape.cjs`); by first-credited name there are ~11,177 with labelled playable tracks (Mahta's
+  query). Quote artist counts carefully. 67% of those artists are on one label, 15% on 2-3, 18% on 4+.
+- Order chips are now Best match / Closest tempo / Most energy / Least energy (Best key dropped: page one is ~92% green keys).

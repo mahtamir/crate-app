@@ -8,7 +8,7 @@ import { FollowerFilterOption, SortOption } from './CompactFilterBar';
 import { seedTrackToTrack } from '../lib/trackDisplay';
 import { artistSize, SIZE_RANGE } from '../lib/artistSize';
 import { useHideScores } from '../lib/uiFlags';
-import { TONE_DOT, pitchGap, keyRelation } from '../lib/mix';
+import { TONE_DOT, pitchGap } from '../lib/mix';
 
 interface DiggingRadarProps {
   tracks: Track[];
@@ -115,10 +115,11 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
       // Smallest pitch change to the searched track first. Array.sort is stable, so ties keep Crate's own order.
       const gap = (t: Track) => { const g = pitchGap(seedTrack.bpm, t.bpm, t.tempo_relation); return g ? Math.abs(g.pct) : Infinity; };
       resultList = list.sort((a, b) => gap(a) - gap(b));
-    } else if (sortBy === 'key' && seedTrack) {
-      // Keys that mix with the searched track first (same key, relative, one step), then the riskier ones. Ties keep Crate's own order.
-      const fit = (t: Track) => keyRelation(seedTrack.key, t.key)?.score ?? -1;
-      resultList = list.sort((a, b) => fit(b) - fit(a));
+    } else if (sortBy === 'energy-high' || sortBy === 'energy-low') {
+      // Highest or lowest energy first; a track with no energy measured goes last either way. Ties keep Crate's own order.
+      const up = sortBy === 'energy-high';
+      const e = (t: Track) => (typeof t.energy === 'number' ? t.energy : null);
+      resultList = list.sort((a, b) => { const x = e(a), y = e(b); if (x === null && y === null) return 0; if (x === null) return 1; if (y === null) return -1; return up ? y - x : x - y; });
     }
     console.log('[DIGGING RADAR] First 3 tracks AFTER sorting:', resultList.slice(0, 3).map(t => ({
       artist: t.artist,

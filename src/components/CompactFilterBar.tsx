@@ -6,7 +6,7 @@ import { SIZE_SHORT } from '../lib/artistSize';
 // The values are what the server reads (followers, priority); only the words changed. The order options are applied in the browser to
 // the matches already loaded, so changing them never starts a new search.
 export type FollowerFilterOption = 'any' | 'underground' | 'emerging' | 'established';
-export type SortOption = 'match' | 'tempo' | 'key';
+export type SortOption = 'match' | 'tempo' | 'energy-high' | 'energy-low';
 export type MatchPriorityOption = 'balanced' | 'bpm' | 'energy' | 'vibe' | 'danceability';
 
 interface CompactFilterBarProps {
@@ -35,11 +35,16 @@ const MATCHES: { value: MatchPriorityOption; chip: string; how: string }[] = [
   { value: 'danceability', chip: 'Groove', how: 'Weighs how danceable it is most' },
 ];
 
-/** How the loaded matches are lined up. The first is the order Crate ranked them in. */
+/**
+ * How the loaded matches are lined up. The first is the order Crate ranked them in. A filter (Popularity) decides WHICH songs are shown and
+ * Match decides how they are ranked; this only re-lines the ones already loaded, which is why it can answer "take it up or bring it down".
+ * "Best key" was tried and dropped: on page one about nine in ten keys already mix with yours, so it moved almost nothing.
+ */
 const ORDERS: { value: SortOption; chip: string; how: string }[] = [
   { value: 'match', chip: 'Best match', how: 'The order Crate ranked them in' },
   { value: 'tempo', chip: 'Closest tempo', how: 'Smallest pitch change to your track first' },
-  { value: 'key', chip: 'Best key', how: 'Keys that mix with yours first' },
+  { value: 'energy-high', chip: 'Most energy', how: 'Highest energy first. For building up' },
+  { value: 'energy-low', chip: 'Least energy', how: 'Lowest energy first. For bringing it down' },
 ];
 
 type Open = 'size' | 'match' | 'order' | null;
