@@ -10,7 +10,11 @@ people, so every file says where its facts came from and marks what is uncertain
 **Starting the scoring and ranking session? Read [NEXT-SESSION-SCORING.md](NEXT-SESSION-SCORING.md) first** (2026-10-22): reading list,
 what is done, what is unknown, the research helpers to build, and the phased plan.
 
-**NEWEST (2026-10-21/22): sound ordering is LIVE on `main` (`ae9b93c`).** Read section 10 of
+**NEWEST (2026-11-12): read [DELIVERY-2026-11-12.md](DELIVERY-2026-11-12.md) first** - what is live, everything shipped that day (label and artist pages,
+size titles, filter chips, label facts from MusicBrainz), the jobs run and how to undo them, what is NOT finished or tested, the questions for Mahta, and a
+read-only check to paste on the server. It does not know whether fingerprint batches after 2026-10-28 were made or loaded.
+
+**Previous (2026-10-21/22): sound ordering is LIVE on `main` (`ae9b93c`).** Read section 10 of
 [SESSION-2026-10-20-POOL-TEST-AND-EARS.md](SESSION-2026-10-20-POOL-TEST-AND-EARS.md) first: what is live, what is NOT verified, the
 evidence and the bar that was not met, and the open items (scoring and ranking is next). STATE.md below predates it.
 
