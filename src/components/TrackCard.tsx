@@ -169,9 +169,41 @@ export const TrackCard: React.FC<TrackCardProps> = ({
               {confidentGenreTags.join(', ')}
             </p>
           )}
+
+          {/* Scores hidden: the numbers DJs mix by sit under the title, top left, in one quiet line. The same three the
+              full-screen view leads with (tempo, key, energy). A stat that was not measured is left out, not shown as a dash. */}
+          {hideScores && (
+            <div className="flex items-center gap-x-2.5 mt-1.5 font-sans tabular-nums whitespace-nowrap overflow-hidden">
+              <span className="text-[12px] font-black text-white leading-none">
+                {track.bpm}
+                <span className="ml-1 text-[8px] font-bold uppercase tracking-wider text-[#A8A8B8]">BPM</span>
+              </span>
+              {(track.tempo_relation === 'half' || track.tempo_relation === 'double') && (
+                <span
+                  className="text-[8px] font-bold uppercase tracking-wider text-[#c99ee8]"
+                  title={`Mixes at ${track.tempo_relation === 'half' ? 'half' : 'double'} time, not at the same tempo`}
+                >
+                  {track.tempo_relation === 'half' ? '½ time' : '2× time'}
+                </span>
+              )}
+              {track.key && (
+                <span className="text-[12px] font-black text-white leading-none">
+                  {track.key}
+                  <span className="ml-1 text-[8px] font-bold uppercase tracking-wider text-[#A8A8B8]">Key</span>
+                </span>
+              )}
+              {typeof track.energy === 'number' && (
+                <span className="text-[12px] font-black text-white leading-none">
+                  {Math.round(track.energy * 100)}%
+                  <span className="ml-1 text-[8px] font-bold uppercase tracking-wider text-[#A8A8B8]">Energy</span>
+                </span>
+              )}
+            </div>
+          )}
         </div>
 
-        {/* Right Stats: BPM, Key & Match Score */}
+        {/* Right Stats: BPM, Key & Match Score. With scores hidden they moved under the title and this block is gone. */}
+        {!hideScores && (
         <div className="flex items-center gap-2 shrink-0">
           {/* BPM. A half/double-time match is still a real mix, but not a straight beatmatch - the
               label under the number says which, so no chip means "just beatmatch it". */}
@@ -205,16 +237,10 @@ export const TrackCard: React.FC<TrackCardProps> = ({
             </div>
           )}
 
-          {/* Match score: sonic closeness to the searched track. Hidden (CRATE_HIDE_SCORES) it gives way to the
-              save and flag buttons, which keep the "why this matched" text as their hover title. */}
-          {hideScores ? (
-            <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()} title={track.match_reasoning}>
-              {vote}
-            </div>
-          ) : (
-            <Score label="Match" value={track.match_score} title={track.match_reasoning} />
-          )}
+          {/* Match score: sonic closeness to the searched track. */}
+          <Score label="Match" value={track.match_score} title={track.match_reasoning} />
         </div>
+        )}
       </div>
 
       {/* Waveform cutting through the full width of the card with no padding */}
@@ -265,6 +291,12 @@ export const TrackCard: React.FC<TrackCardProps> = ({
           )}
           {!hideScores && vote}
         </div>
+        {/* Scores hidden: flag and save sit here, under the waveform, on the right, with the "why this matched" text as their hover title. */}
+        {hideScores && (
+          <div className="flex items-center gap-1.5" title={track.match_reasoning}>
+            {vote}
+          </div>
+        )}
       </div>
     </div>
   );
