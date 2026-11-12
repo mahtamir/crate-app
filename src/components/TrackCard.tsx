@@ -170,10 +170,10 @@ export const TrackCard: React.FC<TrackCardProps> = ({
             </p>
           )}
 
-          {/* Scores hidden: the two numbers DJs mix by (tempo and key) sit under the title, top left, in one quiet line.
-              A key that was not measured is left out, not shown as a dash. */}
+          {/* Scores hidden: the two numbers DJs mix by (tempo and key) sit under the title, top left, in one quiet line,
+              with the record label on the right of that line. A key or label that was not measured is left out, not shown as a dash. */}
           {hideScores && (
-            <div className="flex items-center gap-x-2.5 mt-1.5 font-sans tabular-nums whitespace-nowrap overflow-hidden">
+            <div className="flex items-center gap-x-2.5 mt-1.5 min-h-[15px] font-sans tabular-nums whitespace-nowrap overflow-hidden">
               <span className="text-[12px] font-black text-white leading-none">
                 {track.bpm}
                 <span className="ml-1 text-[8px] font-bold uppercase tracking-wider text-[#A8A8B8]">BPM</span>
@@ -190,6 +190,13 @@ export const TrackCard: React.FC<TrackCardProps> = ({
                 <span className="text-[12px] font-black text-white leading-none">
                   {track.key}
                   <span className="ml-1 text-[8px] font-bold uppercase tracking-wider text-[#A8A8B8]">Key</span>
+                </span>
+              )}
+              {/* The record label, right side of the same line so the card does not grow. A long name is cut with "…"
+                  (the full name is the hover title). Nothing is drawn when the label is not known. */}
+              {track.label && track.label.trim() && (
+                <span className="ml-auto min-w-0 truncate text-[10px] font-mono uppercase tracking-wide text-[#c99ee8]" title={track.label.trim()}>
+                  {track.label.trim()}
                 </span>
               )}
             </div>
