@@ -36,6 +36,8 @@ async function main() {
   check("style tags: commonest first, nationality dropped, at most 3", d.status === "found" && JSON.stringify(d.tags) === JSON.stringify(["electronic", "idm", "experimental"]), d.status === "found" ? JSON.stringify(d.tags) : "");
 
   check("housekeeping and nationality tags are dropped (english, european, fixme)", JSON.stringify(li.styleTags([{ name: "english", count: 3 }, { name: "european", count: 2 }, { name: "fixme", count: 1 }, { name: "techno", count: 1 }], "Berlin, Germany")) === JSON.stringify(["techno"]));
+  check("curly and straight apostrophes are the same name (Spinnin')", li.nameKey("Spinnin\u2019 Records") === li.nameKey("Spinnin' Records") && li.decide("Spinnin' Records", [E({ id: "sp", name: "Spinnin\u2019 Records", country: "NL", "life-span": { begin: "2005" } }), E({ id: "spw", name: "Spinnin' Records White Label", country: "NL" })], { firstYear: 2010 }).status === "found");
+  check("name-joke and French nationality tags are dropped", JSON.stringify(li.styleTags([{ name: "alliteration", count: 1 }, { name: "britannique", count: 1 }, { name: "uk garage", count: 1 }], null)) === JSON.stringify(["uk garage"]));
   d = li.decide("!K7 Records", [E({ id: "k7", name: "K7 Records", country: "IT", "life-span": { begin: "1996" } })], { firstYear: 1998 });
   check("!K7 must NOT match the unrelated K7 Records", d.status === "none", JSON.stringify(d));
 

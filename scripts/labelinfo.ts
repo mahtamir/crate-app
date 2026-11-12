@@ -3,6 +3,7 @@
 //   npm run labelinfo -- --probe              asks about 6 labels whose answers are known, writes NOTHING, tells you if the pipeline is sane
 //   npm run labelinfo -- --limit 300          asks about the 300 biggest labels not asked yet (default 300), saves the answers
 //   npm run labelinfo -- --limit 300 --min-tracks 3   only labels with at least 3 playable tracks (default 3)
+//   npm run labelinfo -- --retry-none         ask again only about labels earlier answered 'none' (use after a matching rule was fixed)
 //   npm run labelinfo -- --refresh            ask again about labels already answered (default: skip them; 'error' ones are always retried)
 //
 // It calls an OUTSIDE service (musicbrainz.org), at most one request a second, with a generic app name and no personal details.
@@ -87,9 +88,9 @@ async function main() {
 
   const limit = num("--limit", 300), minTracks = num("--min-tracks", 3);
   const known = db.labelInfoKnown();
-  const refresh = flag("--refresh");
+  const refresh = flag("--refresh"), retryNone = flag("--retry-none");
   const all = db.labelsForLookup(minTracks);
-  const todo = all.filter((l) => { const k = known.get(normalize(l.label)); return refresh || !k || k.status === "error"; }).slice(0, limit);
+  const todo = all.filter((l) => { const k = known.get(normalize(l.label)); return refresh || !k || k.status === "error" || (retryNone && k.status === "none"); }).slice(0, limit);
   const requestsEach = 1.8;
   console.log(`Library: ${total} tracks. Labels with >= ${minTracks} playable tracks: ${all.length}. Already answered: ${all.length - all.filter((l) => !known.has(normalize(l.label))).length}.`);
   console.log(`This run: ${todo.length} labels, about ${Math.ceil((todo.length * requestsEach * 1.1) / 60)} minutes at one request a second. Ctrl-C stops it safely.\n`);
