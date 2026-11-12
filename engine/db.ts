@@ -49,6 +49,21 @@ db.exec(`
     artist           TEXT NOT NULL,
     expanded_at      TEXT NOT NULL
   );
+  -- What MusicBrainz says about a label (see engine/labelinfo.ts). One row per label name, written only by the lookup job.
+  -- status: found | none | ambiguous | conflict | error. Only 'found' rows are ever shown.
+  CREATE TABLE IF NOT EXISTS label_info (
+    label_key  TEXT PRIMARY KEY,
+    label      TEXT NOT NULL,
+    status     TEXT NOT NULL,
+    mbid       TEXT,
+    mb_name    TEXT,
+    place      TEXT,
+    since      INTEGER,
+    tags       TEXT,
+    score      INTEGER,
+    note       TEXT,
+    fetched_at TEXT NOT NULL
+  );
 `);
 // Migration for databases created before album_title existed - CREATE TABLE IF NOT EXISTS above
 // is a no-op on an already-existing table, so an older table needs the column added by hand.
@@ -475,6 +490,44 @@ export function artistPage(by: { name?: string; trackId?: number; artistId?: num
     tracks: tracks.slice(0, ARTIST_TRACK_CAP),
     totalTracks: tracks.length,
   };
+}
+
+export interface LabelInfoRow {
+  label: string; status: "found" | "none" | "ambiguous" | "conflict" | "error";
+  mbid: string | null; mbName: string | null; place: string | null; since: number | null; tags: string[]; score: number | null; note: string | null;
+}
+
+/** Labels worth asking about, biggest first, with the first release year Crate holds for each (a sanity check on the answer). Read-only. */
+export function labelsForLookup(minTracks: number): { label: string; tracks: number; firstYear: number | null }[] {
+  const rows = db.prepare(
+    `SELECT TRIM(label) AS label, COUNT(*) AS n,
+            MIN(CASE WHEN release_date >= '1900-01-01' AND release_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' THEN CAST(substr(release_date, 1, 4) AS INTEGER) END) AS y
+     FROM tracks WHERE label IS NOT NULL AND TRIM(label) != '' AND preview_url IS NOT NULL AND preview_url != ''
+     GROUP BY TRIM(label) HAVING n >= ? ORDER BY n DESC`
+  ).all(minTracks) as { label: string; n: number; y: number | null }[];
+  const best = new Map<string, { label: string; tracks: number; firstYear: number | null }>();
+  for (const r of rows) { const k = normalize(r.label); if (k && !best.has(k)) best.set(k, { label: r.label, tracks: r.n, firstYear: r.y }); }   // biggest spelling first
+  return [...best.values()];
+}
+
+/** Label names already asked about, with their status and when. */
+export function labelInfoKnown(): Map<string, { status: string; fetchedAt: string }> {
+  const out = new Map<string, { status: string; fetchedAt: string }>();
+  for (const r of db.prepare("SELECT label_key AS k, status, fetched_at AS f FROM label_info").all() as { k: string; status: string; f: string }[]) out.set(r.k, { status: r.status, fetchedAt: r.f });
+  return out;
+}
+
+export function labelInfoPut(row: LabelInfoRow, now = new Date()): void {
+  db.prepare(
+    `INSERT OR REPLACE INTO label_info (label_key, label, status, mbid, mb_name, place, since, tags, score, note, fetched_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(normalize(row.label), row.label, row.status, row.mbid, row.mbName, row.place, row.since, row.tags.length ? row.tags.join("|") : null, row.score, row.note, now.toISOString());
+}
+
+/** What is known about a label to SHOW: only a row that passed every check, and only if it has something to say. null otherwise. */
+export function labelInfoGet(label: string): { place: string | null; since: number | null; tags: string[] } | null {
+  const r = db.prepare("SELECT place, since, tags FROM label_info WHERE label_key = ? AND status = 'found'").get(normalize(label)) as { place: string | null; since: number | null; tags: string | null } | undefined;
+  if (!r || (r.place === null && r.since === null)) return null;
+  return { place: r.place, since: r.since, tags: r.tags ? r.tags.split("|").filter(Boolean) : [] };
 }
 
 /** Stores a track's release details. Called with a null label to record that there is none to find. */

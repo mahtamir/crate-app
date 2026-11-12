@@ -49,6 +49,7 @@
     "soundtest": "tsx scripts/soundtest.ts",
     "focuscompare": "tsx scripts/focuscompare.ts",
     "keyfit": "tsx scripts/keyfit.ts",
+    "labelinfo": "tsx scripts/labelinfo.ts",
     "weekly": "tsx scripts/weekly.ts"
   },
   "dependencies": {

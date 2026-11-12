@@ -285,3 +285,13 @@ Also built: `soundscale`, `soundcase`, `votetest`, `admintest`; save + flag now 
 - Library-wide: by Deezer id there are ~3,073 artists (`shape.cjs`); by first-credited name there are ~11,177 with labelled playable tracks (Mahta's
   query). Quote artist counts carefully. 67% of those artists are on one label, 15% on 2-3, 18% on 4+.
 - Order chips are now Best match / Closest tempo / Most energy / Least energy (Best key dropped: page one is ~92% green keys).
+
+## 3l. Label facts from MusicBrainz (2026-11-12, branch `claude/switches-clean`)
+
+What the label page shows for ALL labels, not just the 15 hand-written bios: where it is, since when, style - "Berlin, Germany · since 2018 / techno, minimal / From MusicBrainz". Shown only when the label has no hand-written bio and a lookup passed every check.
+
+- **Nothing runs by itself.** `npm run labelinfo` (an outside call to musicbrainz.org, one request a second, generic User-Agent `CrateApp/1.0`; a contact is added only if `CRATE_MB_CONTACT` is set). Writes only the new `label_info` table. Resumable: answered labels are skipped, `error` ones retried, `--refresh` asks again. `--probe` writes nothing and checks 6 labels with known answers first.
+- **Rules (engine/labelinfo.ts, each from something seen when probing the live service):** exactly ONE real entry whose name equals ours (punctuation kept - "!K7" is not "K7"; a trailing Records/Music/Ltd... is ignored, so "Warp Records" finds "Warp"); bootleg entries dropped; empty shells (no place, no year) dropped; two or more real namesakes -> `ambiguous`, show nothing (Columbia, and "Hospital Records" has a London and a New York entry); a start year later than the first release Crate holds (+1 year) -> `conflict`, show nothing. Style tags: top 3, nationality/housekeeping tags dropped.
+- **The probe corrected two of my own expectations**: "!K7 Records" DOES exist exactly (Berlin) so it is found, not none; Warp comes back as a country (United Kingdom), not Sheffield. The unit test still pins the trap (a different "K7 Records" must not match). Test fixtures are shaped like the real answers, not recorded verbatim.
+- **Known limit:** famous names shared with another label show nothing. That is the safe answer; the hand-written bios cover the biggest ones.
+- Tests: `npx tsx scripts/labelinfotest.ts` (known answers, fake clock/network). Switch-off fingerprint unchanged (e8aa4b2e...).
