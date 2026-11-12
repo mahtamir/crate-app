@@ -12,6 +12,8 @@ import { trackToSavedItem } from '../lib/collections';
 import { displayArtist } from '../lib/trackDisplay';
 import { logTrackEvent } from '../lib/tracking';
 import { useHideScores } from '../lib/uiFlags';
+import { LabelLink } from './LabelLink';
+import { ArtistLink } from './ArtistLink';
 import { cn } from '../lib/utils';
 
 interface TrackCardProps {
@@ -160,7 +162,7 @@ export const TrackCard: React.FC<TrackCardProps> = ({
             {track.title}
           </h4>
           <p className="text-[11.5px] md:text-[12.5px] text-[#A8A8B8] truncate mt-0.5 font-sans">
-            {artist.name}
+            <ArtistLink name={artist.name} trackId={track.id} />
           </p>
 
           {/* Confident AI-Inferred Genre Tags (Only displayed if high confidence) */}
@@ -195,9 +197,7 @@ export const TrackCard: React.FC<TrackCardProps> = ({
               {/* The record label, right side of the same line so the card does not grow. A long name is cut with "…"
                   (the full name is the hover title). Nothing is drawn when the label is not known. */}
               {track.label && track.label.trim() && (
-                <span className="ml-auto min-w-0 truncate text-[10px] font-mono uppercase tracking-wide text-[#c99ee8]" title={track.label.trim()}>
-                  {track.label.trim()}
-                </span>
+                <LabelLink label={track.label} className="ml-auto min-w-0 truncate py-1 -my-1 text-[10px] font-mono uppercase tracking-wide text-[#c99ee8]" />
               )}
             </div>
           )}

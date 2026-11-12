@@ -224,3 +224,18 @@ Also built: `soundscale`, `soundcase`, `votetest`, `admintest`; save + flag now 
 - Tested in `scripts/labtest.ts`: each side equals the engine's page called directly with the switch set, in the same order, with a control that the
   two pages differ on the test library; switches restored; old-schema table migrated; totals separate. Also browsed at 390 and 1100 px.
 - Not measured: how often live falls back to the old order (seed without a fingerprint, or under 90% coverage in the head).
+
+## 3h. Label and artist pages (2026-11-12, branch `claude/switches-clean`, both OFF by default)
+
+- `CRATE_LABEL_PAGES=1`: label names (cards, Your Search box, full-screen view) open a page of the ARTISTS with playable tracks on that label in
+  Crate's library, with fan count and newest release date on that label; sort Newest / Most fans / A-Z. `CRATE_ARTIST_PAGES=1`: artist names
+  open an artist page: their playable tracks (play button on each, tap = full-screen), the labels they appear on, BPM/key/year, sort Newest / BPM /
+  A-Z. Either off: nothing tappable, its route answers 404. `/api/ui-config` reports `labelPages` and `artistPages`.
+- Data: `engine/db.ts` `labelArtists` and `artistPage` (read-only; no Deezer or ReccoBeats calls). Artists are grouped by `deezer_artist_id` (a track
+  credited to someone as a secondary name under another artist's id is not on their page); a track with no id falls back to the artist name.
+  Capped at 600 artists / 300 tracks (totals still true). Tests: `scripts/labeltest.ts`, `scripts/artisttest.ts` (planted answers).
+- App: `src/lib/browse.ts` is a stack of open pages (label -> artist -> label ...); Back and the close button peel one at a time; any search closes
+  them all; a page opened from inside the full-screen view closes it; a track opened from a page sits ABOVE the pages (`elevated`).
+- Events: `label_open` and `artist_open` are written server-side for known devices (detail = the name). They are not in the admin tiles yet.
+- Not verified: a tap on an artist on the label page when artist pages are OFF runs a normal search (no internet in the test setup, so the
+  results were not seen); real audio on the play buttons; how many live artists have only 1-3 stored tracks (run a read-only count first).

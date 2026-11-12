@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ExternalLink, Disc, Volume2, Search, X } from 'lucide-react';
+import { ExternalLink, Disc, Volume2, Search, X, Play, Pause, Loader2, VolumeX } from 'lucide-react';
 import { Track } from '../types';
 import { audioEngine } from '../lib/audioEngine';
 import type { TrackSections, BandPeaks } from '../lib/audioAnalyzer';
@@ -10,6 +10,8 @@ import { BookmarkButton } from './BookmarkButton';
 import { MatchVote } from './MatchVote';
 import { useHideScores } from '../lib/uiFlags';
 import { CopyTrackButton } from './CopyTrackButton';
+import { LabelLink } from './LabelLink';
+import { ArtistLink } from './ArtistLink';
 import { trackToSavedItem } from '../lib/collections';
 import { logTrackEvent } from '../lib/tracking';
 import { displayArtist } from '../lib/trackDisplay';
@@ -37,6 +39,8 @@ interface FullScreenPlayerProps {
   /** Runs a fresh search using this track as the seed - offered when there's no active search to
    *  compare it against (e.g. opened straight from Saved). */
   onFindMatches?: (track: Track) => void;
+  /** Sit above the label and artist pages (z-index), for when a track was opened from one of them. */
+  elevated?: boolean;
 }
 
 function formatPercent(v: number | undefined): string {
@@ -69,7 +73,8 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
   onSeek,
   saveId,
   searchQuery,
-  onFindMatches
+  onFindMatches,
+  elevated = false
 }) => {
   // Empty until the real preview audio has been decoded
   const [waveformPeaks, setWaveformPeaks] = useState<number[]>([]);
@@ -185,7 +190,8 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
   return (
     <div
       className={cn(
-        "fixed inset-0 z-50 flex flex-col justify-between bg-[#041208] text-white overflow-y-auto overscroll-none",
+        "fixed inset-0 flex flex-col justify-between bg-[#041208] text-white overflow-y-auto overscroll-none",
+        elevated ? "z-[70]" : "z-50",
         !isDragging && "transition-transform duration-200 animate-in slide-in-from-bottom"
       )}
       style={{
@@ -264,11 +270,12 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => logTrackEvent('spotify_exit', track.id)}
-            className="h-11 w-11 shrink-0 rounded-[4px] border-[1.5px] border-[#47106B] text-[#A8A8B8] flex items-center justify-center hover:text-[#2ebd54] hover:border-[#1F6131] transition-colors"
+            className="h-11 shrink-0 rounded-[4px] border-[1.5px] border-[#47106B] px-3 text-[#A8A8B8] flex items-center justify-center gap-1.5 hover:text-[#2ebd54] hover:border-[#1F6131] transition-colors"
             title={visitLabel}
             aria-label={visitLabel}
           >
             <ExternalLink className="w-4 h-4" />
+            <span className="text-[10px] font-sans font-bold uppercase tracking-wider">Spotify</span>
           </a>
         </div>
       </div>
@@ -288,7 +295,7 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
           onPointerUp={handleDragEnd}
         >
         {/* Album Artwork with Neon Violet Border */}
-        <div className="relative w-56 h-56 max-w-[65vw] max-h-[65vw] rounded-[6px] overflow-hidden bg-[#1a1a2e] border-[2px] border-[#47106B] shadow-2xl flex items-center justify-center shrink-0">
+        <div className="relative w-48 h-48 max-w-[52vw] max-h-[52vw] rounded-[6px] overflow-hidden bg-[#1a1a2e] border-[2px] border-[#47106B] shadow-2xl flex items-center justify-center shrink-0">
           {track.coverArt ? (
             <img
               src={track.coverArt}
@@ -314,15 +321,15 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
           <h2 className="text-lg font-black text-white tracking-tight truncate font-sans uppercase">
             {track.title}
           </h2>
-          <div className="flex items-center justify-center gap-1.5 mt-0.5 min-w-0">
-            <p className="text-[13px] text-[#A8A8B8] font-medium truncate font-sans">
-              {artist.name}
-            </p>
+          <div className="flex items-center justify-center gap-2 mt-1 min-w-0">
             <CopyTrackButton artist={artist.name} title={track.title} trackId={track.id} query={searchQuery} variant="icon" />
+            <p className="text-[13px] text-[#A8A8B8] font-medium truncate font-sans">
+              <ArtistLink name={artist.name} trackId={isActiveSeed ? saveId : track.id} className="py-0.5" />
+            </p>
           </div>
           {(track.label || track.catalog_number) && (
-            <p className="text-[11px] text-[#A8A8B8]/70 truncate mt-0.5 font-sans uppercase tracking-wider">
-              {track.label} {track.catalog_number ? `• ${track.catalog_number}` : ''}
+            <p className="text-[11.5px] truncate mt-1 font-mono uppercase tracking-wide text-[#c99ee8]">
+              {track.label && <LabelLink label={track.label} />}{track.catalog_number ? <span className="text-[#A8A8B8]/70">{track.label ? ' • ' : ''}{track.catalog_number}</span> : null}
             </p>
           )}
           {confidentGenreTags && (
@@ -333,16 +340,72 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
         </div>
         </div>
 
+        {/* Play/pause and the waveform, right under the title so they are on screen without scrolling. Tap anywhere on the
+            waveform to play from there. (The intro/drop/outro buttons and the coloured strip marking those sections were
+            removed 2026-10-12: they named parts of the clip by guess, and a tap reaches any part of it directly.) */}
+        <div className="w-full mt-3 flex items-center gap-3">
+          <button
+            type="button"
+            onClick={onTogglePlay}
+            disabled={!hasPreview}
+            aria-label={!hasPreview ? 'No preview available' : isPlaying ? 'Pause' : 'Play'}
+            title={!hasPreview ? 'No preview available for this track' : isPlaying ? 'Pause' : 'Play the preview'}
+            className={cn(
+              'h-10 w-10 shrink-0 rounded-full border-[1.5px] flex items-center justify-center transition-colors',
+              hasPreview
+                ? 'border-[#2ebd54]/70 bg-[#1F6131]/15 text-[#2ebd54] hover:bg-[#2ebd54] hover:text-black cursor-pointer'
+                : 'border-[#47106B]/60 text-[#A8A8B8]/60 cursor-default'
+            )}
+          >
+            {!hasPreview ? (
+              <VolumeX className="w-4 h-4 stroke-[1.75]" />
+            ) : isLoading ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : isPlaying ? (
+              <Pause className="w-4 h-4 fill-current stroke-[1.5]" />
+            ) : (
+              <Play className="w-4 h-4 fill-current ml-0.5 stroke-[1.5]" />
+            )}
+          </button>
+          <div className="flex-1 min-w-0">
+            {(() => {
+              const activeSection = isPlaying && auditionPhase && analysis ? analysis.sections[auditionPhase] : null;
+              const fmt = (s: number) => `0:${String(Math.round(s)).padStart(2, '0')}`;
+              return (
+                <div className="flex items-center justify-between gap-2 text-[10px] font-mono text-[#A8A8B8] mb-1 px-0.5">
+                  <span>{activeSection ? fmt(activeSection.start) : '0:00'}</span>
+                  <span className="text-[#1F6131] font-bold truncate">
+                    {activeSection ? `${auditionPhase!.toUpperCase()} ZOOMED` : analysisFailed ? 'AUDIO NOT ANALYZED' : hasPreview ? 'TAP ANYWHERE TO PLAY' : 'PREVIEW WAVEFORM'}
+                  </span>
+                  <span>{activeSection ? fmt(activeSection.start + activeSection.duration) : analysis ? fmt(analysis.duration) : ''}</span>
+                </div>
+              );
+            })()}
+            <WaveformPlayhead
+              progress={auditionProgress}
+              isPlaying={isPlaying}
+              phase={auditionPhase}
+              customPeaks={zoomedPeaks ?? waveformPeaks}
+              bandPeaks={zoomedBandPeaks ?? bandPeaks}
+              height={44}
+              barCount={110}
+              onSeek={hasPreview ? onSeek : undefined}
+            />
+          </div>
+        </div>
+
         {/* Context: match score, or why this track is being viewed at all */}
-        <div className="w-full mt-2.5">
+        <div className="w-full mt-3">
           {typeof track.match_score === 'number' && hideScores ? (
             // Score hidden: just the save and flag buttons (the score itself stays on the track, unshown).
             !isActiveSeed && saveItem ? (
-              <div className="flex items-center justify-between gap-2 bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[3px] px-2.5 py-1.5 w-full" title={track.match_reasoning}>
-                <span className="text-[10px] font-sans font-bold uppercase tracking-wider text-[#A8A8B8]">
+              <div className="flex items-center justify-between gap-3 bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] px-3.5 py-2.5 w-full" title={track.match_reasoning}>
+                <span className="text-[11px] font-sans font-bold uppercase tracking-wider text-[#A8A8B8]">
                   Your call
                 </span>
-                <MatchVote item={saveItem} query={searchQuery} artist={track.artist} title={track.title} />
+                <div className="flex items-center gap-2.5">
+                  <MatchVote item={saveItem} query={searchQuery} artist={track.artist} title={track.title} size="md" />
+                </div>
               </div>
             ) : null
           ) : typeof track.match_score === 'number' ? (
@@ -409,36 +472,6 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
             )}
           </div>
         )}
-
-        {/* Sharp Angular Waveform Scrubber */}
-        <div className="w-full">
-          {(() => {
-            const activeSection = isPlaying && auditionPhase && analysis ? analysis.sections[auditionPhase] : null;
-            const fmt = (s: number) => `0:${String(Math.round(s)).padStart(2, '0')}`;
-            return (
-              <div className="flex items-center justify-between text-[10px] font-mono text-[#A8A8B8] mb-1 px-0.5">
-                <span>{activeSection ? fmt(activeSection.start) : '0:00'}</span>
-                <span className="text-[#1F6131] font-bold">
-                  {activeSection ? `${auditionPhase!.toUpperCase()} ZOOMED` : analysisFailed ? 'AUDIO NOT ANALYZED' : hasPreview ? 'TAP ANYWHERE TO PLAY' : 'PREVIEW WAVEFORM'}
-                </span>
-                <span>{activeSection ? fmt(activeSection.start + activeSection.duration) : analysis ? fmt(analysis.duration) : ''}</span>
-              </div>
-            );
-          })()}
-          {/* Tap anywhere to play from there. The intro/drop/outro buttons and the coloured strip
-              marking those sections were removed 2026-10-12: they named parts of the clip by guess,
-              and a tap reaches any part of it directly. */}
-          <WaveformPlayhead
-            progress={auditionProgress}
-            isPlaying={isPlaying}
-            phase={auditionPhase}
-            customPeaks={zoomedPeaks ?? waveformPeaks}
-            bandPeaks={zoomedBandPeaks ?? bandPeaks}
-            height={36}
-            barCount={150}
-            onSeek={hasPreview ? onSeek : undefined}
-          />
-        </div>
       </div>
 
     </div>
