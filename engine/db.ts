@@ -287,106 +287,188 @@ export function tracksMissingRelease(limit: number): AnalyzedTrack[] {
   return rows.map(rowToTrack);
 }
 
+/** The first-named artist of a credit, as the cards show it: "Charlie, Delta" -> "Charlie". */
+function firstCredit(artist: string): string {
+  return (artist.split(",")[0] ?? "").trim() || artist.trim();
+}
+
+/**
+ * Everyone credited on a track: "Fadi Mohem, Rodhad" is two people. Each as { key, name } where key is the name compared the way every
+ * name here is (case, accents and punctuation ignored). A credit with nothing in it counts as one name, the whole string.
+ */
+function credits(artist: string): { key: string; name: string }[] {
+  const out: { key: string; name: string }[] = [];
+  const seen = new Set<string>();
+  for (const part of artist.split(",")) {
+    const name = part.trim();
+    const key = name ? normalize(name) : "";
+    if (key && !seen.has(key)) { seen.add(key); out.push({ key, name }); }
+  }
+  if (out.length === 0) { const key = normalize(artist); out.push({ key: key || artist.trim().toLowerCase(), name: artist.trim() }); }
+  return out;
+}
+
+/**
+ * WHO IS "AN ARTIST" ON THE LABEL AND ARTIST PAGES: a NAME, anyone credited on a track, compared case/accent/punctuation-blind. Two earlier
+ * rules were wrong on live data. Keying on Deezer's artist id listed one artist twice (two profiles). Keying on the first-named artist
+ * folded a whole roster into one entry, because on a label like WSNWG every track credits the label owner and carries HIS Deezer id.
+ * Two different artists who share a name are merged by this rule; in a curated library that is far rarer than the problems above.
+ */
+
+/**
+ * Whose Deezer profile is each id? A track's deezer_artist_id is the profile of the track's MAIN artist, which is often a co-credited name
+ * (the label owner), not the artist a row is being counted for. The owner of an id is the name credited on at least 80% of the tracks that
+ * carry it, library-wide (more than one name when every one of those tracks credits both). A fan count may only be used for an artist
+ * if that artist owns the profile it came from; otherwise it is some other person's popularity and the answer is "not known".
+ */
+function profileOwners(ids: number[]): Map<number, Set<string>> {
+  const owners = new Map<number, Set<string>>();
+  const unique = [...new Set(ids)];
+  for (let i = 0; i < unique.length; i += 500) {
+    const chunk = unique.slice(i, i + 500);
+    const rows = db.prepare(`SELECT deezer_artist_id AS aid, artist FROM tracks WHERE deezer_artist_id IN (${chunk.map(() => "?").join(",")})`).all(...chunk) as { aid: number; artist: string }[];
+    const per = new Map<number, { n: number; names: Map<string, number> }>();
+    for (const r of rows) {
+      let e = per.get(r.aid); if (!e) { e = { n: 0, names: new Map() }; per.set(r.aid, e); }
+      e.n++;
+      for (const c of credits(r.artist)) e.names.set(c.key, (e.names.get(c.key) ?? 0) + 1);
+    }
+    for (const [aid, e] of per) owners.set(aid, new Set([...e.names.entries()].filter(([, c]) => c >= 0.8 * e.n).map(([k]) => k)));
+  }
+  return owners;
+}
+
 export interface LabelArtist {
-  /** Primary artist as the app shows it (the first name of a joint credit). */
+  /** As the app shows it (the commonest spelling of the name). */
   name: string;
-  /** Deezer's id for the artist, which the artist page is looked up by. null when a track never had one. */
-  id: number | null;
-  /** Deezer fans, the highest seen on any of their tracks here. null when never looked up. */
+  /** Deezer fans, from a profile this artist actually owns (see profileOwners). null when never looked up or only a co-credit's profile is known. */
   fans: number | null;
   /** Newest release date among their tracks on this label, YYYY-MM-DD. null when no usable date is stored. */
   latest: string | null;
-  /** Playable tracks of theirs on this label. */
+  /** Playable tracks on this label that credit them. */
   tracks: number;
 }
-export interface LabelPage { artists: LabelArtist[]; totalArtists: number; totalTracks: number }
+/** What the library itself says about a label's music. Computed, never written by hand, for every label. */
+export interface LabelFacts {
+  /** Deezer's genre tags on the label's releases, the commonest first (at most 3, each on at least a fifth of the tagged tracks). Coarse. */
+  genres: string[];
+  /** The tempo the middle half of its tracks sit in, or min and max when there are fewer than 8. null with no tracks. */
+  bpmLow: number | null;
+  bpmHigh: number | null;
+  /** First and last release year among tracks with a usable date. */
+  fromYear: number | null;
+  toYear: number | null;
+}
+export interface LabelPage { artists: LabelArtist[]; totalArtists: number; totalTracks: number; facts: LabelFacts }
 /** An artist list longer than this is cut (the totals still say the truth). The biggest label in the live library is ~470 tracks. */
 export const LABEL_ARTIST_CAP = 600;
 
+const validDate = (d: string | null | undefined): string | null => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= "1900-01-01" ? d : null);
+
 /**
- * The artists who have PLAYABLE tracks on a label, from what Crate holds - not the label's full catalogue. The label is
- * compared exactly (spaces at either end ignored, case matters), which is how the app sends it. Joint credits count for
- * their first-named artist, the way the cards show them. Newest release first; ties by name. Read-only.
+ * The artists credited on PLAYABLE tracks of a label, from what Crate holds - not the label's full catalogue, plus facts about its music.
+ * The label is compared exactly (spaces at either end ignored, case matters), which is how the app sends it. One entry per name (see
+ * above); a track with three credits counts for all three. Newest release first; ties by name. Read-only.
  */
 export function labelArtists(label: string): LabelPage {
+  const empty: LabelFacts = { genres: [], bpmLow: null, bpmHigh: null, fromYear: null, toYear: null };
   const name = label.trim();
-  if (!name) return { artists: [], totalArtists: 0, totalTracks: 0 };
+  if (!name) return { artists: [], totalArtists: 0, totalTracks: 0, facts: empty };
   const rows = db.prepare(
-    `SELECT artist, deezer_artist_id AS aid, artist_norm AS norm, artist_fans AS fans, release_date AS rd
+    `SELECT artist, deezer_artist_id AS aid, artist_fans AS fans, release_date AS rd, bpm, genres
      FROM tracks WHERE TRIM(label) = ? AND preview_url IS NOT NULL AND preview_url != ''`
-  ).all(name) as { artist: string; aid: number | null; norm: string; fans: number | null; rd: string | null }[];
-  const groups = new Map<string, { id: number | null; names: Map<string, number>; fans: number | null; latest: string | null; tracks: number }>();
+  ).all(name) as { artist: string; aid: number | null; fans: number | null; rd: string | null; bpm: number; genres: string | null }[];
+  const owners = profileOwners(rows.map((r) => r.aid).filter((x): x is number => x !== null));
+  const groups = new Map<string, { names: Map<string, number>; fans: number | null; latest: string | null; tracks: number }>();
+  const genreCount = new Map<string, number>();
+  let tagged = 0;
+  const bpms: number[] = []; let fromYear: number | null = null, toYear: number | null = null;
   for (const r of rows) {
-    const key = r.aid !== null ? `id:${r.aid}` : `n:${r.norm}`;
-    let g = groups.get(key);
-    if (!g) { g = { id: r.aid, names: new Map(), fans: null, latest: null, tracks: 0 }; groups.set(key, g); }
-    const first = (r.artist.split(",")[0] ?? "").trim() || r.artist.trim();
-    g.names.set(first, (g.names.get(first) ?? 0) + 1);
-    if (typeof r.fans === "number" && (g.fans === null || r.fans > g.fans)) g.fans = r.fans;
-    if (r.rd && /^\d{4}-\d{2}-\d{2}$/.test(r.rd) && r.rd >= "1900-01-01" && (g.latest === null || r.rd > g.latest)) g.latest = r.rd;
-    g.tracks++;
+    const d = validDate(r.rd);
+    for (const c of credits(r.artist)) {
+      let g = groups.get(c.key);
+      if (!g) { g = { names: new Map(), fans: null, latest: null, tracks: 0 }; groups.set(c.key, g); }
+      g.names.set(c.name, (g.names.get(c.name) ?? 0) + 1);
+      if (typeof r.fans === "number" && r.aid !== null && owners.get(r.aid)?.has(c.key) && (g.fans === null || r.fans > g.fans)) g.fans = r.fans;
+      if (d && (g.latest === null || d > g.latest)) g.latest = d;
+      g.tracks++;
+    }
+    if (typeof r.bpm === "number" && r.bpm > 0) bpms.push(r.bpm);
+    if (d) { const y = Number(d.slice(0, 4)); if (fromYear === null || y < fromYear) fromYear = y; if (toYear === null || y > toYear) toYear = y; }
+    const tags = (r.genres ?? "").split("|").map((t) => t.trim()).filter(Boolean);
+    if (tags.length) tagged++;
+    for (const t of new Set(tags)) genreCount.set(t, (genreCount.get(t) ?? 0) + 1);
   }
   const all: LabelArtist[] = [...groups.values()].map((g) => ({
     name: [...g.names.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0],
-    id: g.id, fans: g.fans, latest: g.latest, tracks: g.tracks,
+    fans: g.fans, latest: g.latest, tracks: g.tracks,
   }));
   all.sort((a, b) => (a.latest === b.latest ? 0 : a.latest === null ? 1 : b.latest === null ? -1 : a.latest < b.latest ? 1 : -1) || a.name.localeCompare(b.name));
-  return { artists: all.slice(0, LABEL_ARTIST_CAP), totalArtists: all.length, totalTracks: rows.length };
+  const sorted = [...bpms].sort((x, y) => x - y);
+  const at = (q: number) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))];
+  const facts: LabelFacts = {
+    genres: [...genreCount.entries()].filter(([, c]) => tagged > 0 && c >= Math.max(1, Math.ceil(tagged * 0.2))).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 3).map(([g]) => g),
+    bpmLow: sorted.length === 0 ? null : Math.round(sorted.length >= 8 ? at(0.25) : sorted[0]),
+    bpmHigh: sorted.length === 0 ? null : Math.round(sorted.length >= 8 ? at(0.75) : sorted[sorted.length - 1]),
+    fromYear, toYear,
+  };
+  return { artists: all.slice(0, LABEL_ARTIST_CAP), totalArtists: all.length, totalTracks: rows.length, facts };
 }
 
 export interface ArtistPage {
-  /** Deezer's id for the artist (null only when the tracks never had one and the page was found by name). */
-  id: number | null;
-  /** As the app shows it: the first name of a joint credit. */
+  /** As the app shows it (the commonest spelling of the name). */
   name: string;
+  /** Deezer fans from a profile this artist owns; null when only a co-credit's profile is known. */
   fans: number | null;
   /** Labels their playable tracks here came out on, most tracks first. */
   labels: { name: string; tracks: number }[];
   /** Their playable tracks, newest release first (unknown dates last), then by title. At most ARTIST_TRACK_CAP. */
   tracks: AnalyzedTrack[];
-  /** How many playable tracks they have here in all (may be more than `tracks`). */
+  /** How many playable tracks credit them here in all (may be more than `tracks`). */
   totalTracks: number;
 }
 export const ARTIST_TRACK_CAP = 300;
 
 /**
- * One artist's page, from what Crate holds - not their full catalogue. Found by Deezer artist id when it is known (what the
- * label page hands over), or from any one of their tracks (what a card hands over). Only tracks that carry that artist id
- * count, so a track credited to them as a secondary name under someone else's id is not here. Only playable tracks.
- * Read-only. null when the track or id is not in the library.
+ * One artist's page, from what Crate holds - not their full catalogue. The artist is a NAME: found by `name`, or from any one of their
+ * tracks (`trackId`: the first-named artist of that track, which is what a card shows), or from a Deezer artist id (`artistId`, for older
+ * callers: the first-named artist of one of that profile's tracks). Every playable track that CREDITS that name is on the page, as first
+ * or later name, whichever Deezer profile it came in under. Read-only. null when nobody by that name is in the library.
  */
-export function artistPage(by: { trackId?: number; artistId?: number }): ArtistPage | null {
-  let aid: number | null = by.artistId ?? null;
-  let norm: string | null = null;
-  if (aid === null && by.trackId !== undefined) {
-    const t = db.prepare("SELECT deezer_artist_id AS aid, artist_norm AS norm FROM tracks WHERE id = ?").get(by.trackId) as { aid: number | null; norm: string } | undefined;
-    if (!t) return null;
-    aid = t.aid; norm = t.norm;
+export function artistPage(by: { name?: string; trackId?: number; artistId?: number }): ArtistPage | null {
+  let who: string | null = by.name?.trim() || null;
+  if (!who && by.trackId !== undefined) {
+    const t = db.prepare("SELECT artist FROM tracks WHERE id = ?").get(by.trackId) as { artist: string } | undefined;
+    who = t ? firstCredit(t.artist) : null;
   }
-  if (aid === null && norm === null) return null;
-  const rows = (aid !== null
-    ? db.prepare("SELECT * FROM tracks WHERE deezer_artist_id = ? AND preview_url IS NOT NULL AND preview_url != ''").all(aid)
-    : db.prepare("SELECT * FROM tracks WHERE artist_norm = ? AND preview_url IS NOT NULL AND preview_url != ''").all(norm)) as any[];
+  if (!who && by.artistId !== undefined) {
+    const t = db.prepare("SELECT artist FROM tracks WHERE deezer_artist_id = ? LIMIT 1").get(by.artistId) as { artist: string } | undefined;
+    who = t ? firstCredit(t.artist) : null;
+  }
+  const key = who ? normalize(who) : "";
+  if (!key) return null;
+  const rows = (db.prepare(
+    "SELECT * FROM tracks WHERE artist_norm LIKE ? AND preview_url IS NOT NULL AND preview_url != ''"
+  ).all(`%${key.replace(/[%_]/g, "")}%`) as any[]).filter((r) => credits(r.artist).some((c) => c.key === key));
   if (rows.length === 0) return null;
+  const owners = profileOwners(rows.map((r) => r.deezer_artist_id).filter((x): x is number => typeof x === "number"));
   const tracks = rows.map(rowToTrack);
   const names = new Map<string, number>();
   const labels = new Map<string, number>();
   let fans: number | null = null;
   for (const t of tracks) {
-    const first = (t.artist.split(",")[0] ?? "").trim() || t.artist.trim();
-    names.set(first, (names.get(first) ?? 0) + 1);
-    if (typeof t.artistFans === "number" && (fans === null || t.artistFans > fans)) fans = t.artistFans;
+    const me = credits(t.artist).find((c) => c.key === key)!;
+    names.set(me.name, (names.get(me.name) ?? 0) + 1);
+    if (typeof t.artistFans === "number" && t.deezerArtistId !== null && owners.get(t.deezerArtistId)?.has(key) && (fans === null || t.artistFans > fans)) fans = t.artistFans;
     const l = (t.label ?? "").trim();
     if (l) labels.set(l, (labels.get(l) ?? 0) + 1);
   }
-  const valid = (d: string | null) => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= "1900-01-01" ? d : null);
   tracks.sort((a, b) => {
-    const da = valid(a.releaseDate), dbb = valid(b.releaseDate);
+    const da = validDate(a.releaseDate), dbb = validDate(b.releaseDate);
     if (da !== dbb) return da === null ? 1 : dbb === null ? -1 : da < dbb ? 1 : -1;
     return a.title.localeCompare(b.title);
   });
   return {
-    id: aid,
     name: [...names.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0],
     fans,
     labels: [...labels.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([name, tracks]) => ({ name, tracks })),

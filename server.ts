@@ -155,15 +155,17 @@ async function startServer() {
       label: name,
       // A short hand-written bio for the biggest labels (engine/labelBios.ts); null for every other label.
       bio: labelBio(name),
+      // What the library itself says about the label's music (genres, usual tempo, years): computed for every label.
+      facts: page.facts,
       totalArtists: page.totalArtists,
       totalTracks: page.totalTracks,
-      artists: page.artists.map((a) => ({ name: a.name, id: a.id, size: artistSize(a.fans) })),
+      artists: page.artists.map((a) => ({ name: a.name, size: artistSize(a.fans) })),
     });
   });
 
   // The artist page: one artist's playable tracks, from what Crate holds (not their full catalogue), with the labels they
-  // appear on. Found by Deezer artist id (the label page hands that over) or from one of their tracks (a card hands over its
-  // "db-<id>"). Read-only; never calls an outside service. Off unless CRATE_ARTIST_PAGES=1 (then 404). A tap is logged as
+  // appear on. An artist is a NAME (the first-named artist of a credit): found by `name` (the label page hands that over), from one of
+  // their tracks (a card hands over its "db-<id>"), or by a Deezer artist id (older callers). Read-only; never calls an outside service. Off unless CRATE_ARTIST_PAGES=1 (then 404). A tap is logged as
   // "artist_open" for known devices.
   app.get("/api/artist", (req, res) => {
     if (process.env.CRATE_ARTIST_PAGES !== "1") return res.status(404).json({ error: "Not available." });
@@ -173,11 +175,12 @@ async function startServer() {
     const rawArtist = typeof req.query.artistId === "string" ? req.query.artistId : "";
     const trackId = /^(db-)?\d{1,12}$/.test(rawTrack) ? Number(rawTrack.replace(/^db-/, "")) : undefined;
     const artistId = /^\d{1,12}$/.test(rawArtist) ? Number(rawArtist) : undefined;
-    if (trackId === undefined && artistId === undefined) return res.status(400).json({ error: "Which artist?" });
-    const page = db.artistPage({ trackId, artistId });
+    const name = typeof req.query.name === "string" ? req.query.name.trim().slice(0, 120) : "";
+    if (trackId === undefined && artistId === undefined && !name) return res.status(400).json({ error: "Which artist?" });
+    const page = db.artistPage({ name: name || undefined, trackId, artistId });
     if (!page) return res.status(404).json({ error: "No playable tracks from this artist are in Crate." });
     if (deviceId && access.findDevice(deviceId)) access.logEvent(deviceId, "artist_open", page.name.slice(0, 100));
-    res.json({ id: page.id, name: page.name, size: artistSize(page.fans), labels: page.labels.map((l) => l.name), totalTracks: page.totalTracks, tracks: page.tracks.map(plainApiTrack) });
+    res.json({ name: page.name, size: artistSize(page.fans), labels: page.labels.map((l) => l.name), totalTracks: page.totalTracks, tracks: page.tracks.map(plainApiTrack) });
   });
 
   // Audio streaming proxy

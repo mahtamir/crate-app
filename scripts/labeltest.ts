@@ -15,14 +15,14 @@ async function main() {
   const db = await import("../engine/db");
   const F = { bpm: 125, pitch: 0, mode: 1, energy: 0.5, danceability: 0.5, instrumentalness: 0.5, valence: 0.5, acousticness: 0.5, loudness: -10 };
   let n = 0;
-  const add = (o: { artist: string; title: string; aid: number | null; fans: number | null; date: string | null; label: string | null; preview?: string | null }) => {
+  const add = (o: { artist: string; title: string; aid: number | null; fans: number | null; date: string | null; label: string | null; preview?: string | null; bpm?: number; genres?: string[] }) => {
     const i = n++;
     const t = db.saveTrack({
       artist: o.artist, title: o.title, isrc: `LP${String(i).padStart(10, "0")}`, deezerId: 5_000_000 + i, deezerArtistId: o.aid, reccobeatsId: null, spotifyId: null,
       previewUrl: o.preview === undefined ? `https://cdn.dzcdn.net/preview/${i}.mp3` : o.preview, coverUrl: null, artistFans: o.fans, durationSec: 30, releaseDate: o.date,
       albumTitle: null, albumId: null, label: null, genres: [],
-    }, F, "reccobeats");
-    if (o.label !== null) db.attachRelease(t.id, o.label, []);
+    }, { ...F, bpm: o.bpm ?? F.bpm }, "reccobeats");
+    if (o.label !== null) db.attachRelease(t.id, o.label, o.genres ?? []);
     return t;
   };
 
@@ -42,19 +42,33 @@ async function main() {
   console.log("THE LABEL \"Minus\"");
   const r = db.labelArtists("Minus");
   const names = r.artists.map((a) => a.name);
-  check("exactly the artists with a playable track on Minus, newest release first, ties by name, unknown date last", JSON.stringify(names) === JSON.stringify(["Alpha", "India", "Charlie", "Foxtrot", "Bravo", "Hotel"]), names.join(", "));
+  check("exactly the people credited on a playable track on Minus, newest release first, ties by name, unknown date last (a joint credit lists both: Charlie and Delta)", JSON.stringify(names) === JSON.stringify(["Alpha", "India", "Charlie", "Delta", "Foxtrot", "Bravo", "Hotel"]), names.join(", "));
   const by = (nm: string) => r.artists.find((a) => a.name === nm)!;
   check("Alpha: 2 tracks, newest date 2023-06-10, the highest fan count seen (5200)", by("Alpha").tracks === 2 && by("Alpha").latest === "2023-06-10" && by("Alpha").fans === 5200, JSON.stringify(by("Alpha")));
-  check("a joint credit is listed under its first name (Charlie), with its own date and fans", by("Charlie").latest === "2022-03-01" && by("Charlie").fans === 120);
+  check("a joint credit lists both people (Charlie and Delta), each with the date and the fans of that track", by("Charlie").latest === "2022-03-01" && by("Charlie").fans === 120 && by("Delta").latest === "2022-03-01");
   check("an artist with nothing known is listed with fans null and date null (not 0, not blank text)", by("Bravo").fans === null && by("Bravo").latest === null);
   check("a junk date (0000-00-00) is ignored, not shown", by("Hotel").latest === null && by("Hotel").fans === 3);
   check("an unplayable track's artist (Echo) is left out", !names.includes("Echo"));
   check("a padded label ('  Minus  ') counts as Minus (Foxtrot is in)", names.includes("Foxtrot"));
   check("another label (Kompakt) and a lower-case 'minus' are NOT Minus (Golf and Juliet are out)", !names.includes("Golf") && !names.includes("Juliet"));
-  check("totals: 6 artists, 7 playable tracks (Alpha has two)", r.totalArtists === 6 && r.totalTracks === 7, `${r.totalArtists} artists, ${r.totalTracks} tracks`);
+  check("totals: 7 people credited, on 7 playable tracks (Alpha has two, the joint credit counts for two people)", r.totalArtists === 7 && r.totalTracks === 7, `${r.totalArtists} artists, ${r.totalTracks} tracks`);
   check("a label that is asked for with spaces round it gives the same answer", JSON.stringify(db.labelArtists("  Minus ").artists) === JSON.stringify(r.artists));
   check("a label nobody has, and an empty name, give an empty page (not an error)", db.labelArtists("Nobody Records").totalArtists === 0 && db.labelArtists("   ").artists.length === 0);
   check("the library was not changed by reading", db.labelArtists("Minus").totalTracks === 7);
+
+  console.log("\nLABEL FACTS (computed from the library, for every label)");
+  // "Facts Label": 10 tracks, tempos 120..129, genres tagged 6x [Electro, Dance], 3x [Dance], 1x [Pop], release years 2019..2024
+  const fl = [[120, "2019-03-01", ["Electro", "Dance"]], [121, "2020-03-01", ["Electro", "Dance"]], [122, "2021-03-01", ["Electro", "Dance"]], [123, "2022-03-01", ["Electro", "Dance"]], [124, "2023-03-01", ["Electro", "Dance"]], [125, "2024-03-01", ["Electro", "Dance"]], [126, "2024-04-01", ["Dance"]], [127, "2024-05-01", ["Dance"]], [128, "2024-06-01", ["Dance"]], [129, "0000-00-00", ["Pop"]]] as const;
+  fl.forEach(([bpm, date, genres], i) => add({ artist: `Facts Artist ${i}`, title: `F${i}`, aid: 300 + i, fans: 10, date, label: "Facts Label", bpm, genres: [...genres] }));
+  const f = db.labelArtists("Facts Label").facts;
+  check("tempo is the middle half of its tracks: 122 to 127 (the 25th and 75th of 120..129)", f.bpmLow === 122 && f.bpmHigh === 127, `${f.bpmLow}-${f.bpmHigh}`);
+  check("genres: those on at least a fifth of the tagged tracks, the commonest first (Dance 9, Electro 6; Pop 1 is left out)", JSON.stringify(f.genres) === JSON.stringify(["Dance", "Electro"]), JSON.stringify(f.genres));
+  check("years: first 2019, last 2024 (the junk date 0000-00-00 is ignored)", f.fromYear === 2019 && f.toYear === 2024, `${f.fromYear}-${f.toYear}`);
+  [[100, "2001-01-01"], [110, "2002-01-01"], [120, "2003-01-01"]].forEach(([bpm, date], i) => add({ artist: `Tiny Artist ${i}`, title: `S${i}`, aid: 400 + i, fans: 1, date: date as string, label: "Tiny Label", bpm: bpm as number }));
+  const tf = db.labelArtists("Tiny Label").facts;
+  check("a label with fewer than 8 tracks gets its lowest and highest tempo (100 to 120), no genres when none are tagged", tf.bpmLow === 100 && tf.bpmHigh === 120 && tf.genres.length === 0 && tf.fromYear === 2001 && tf.toYear === 2003, JSON.stringify(tf));
+  const nf = db.labelArtists("Nobody Records").facts;
+  check("a label nobody has: empty facts (nothing made up)", nf.bpmLow === null && nf.bpmHigh === null && nf.genres.length === 0 && nf.fromYear === null && nf.toYear === null);
 
   console.log("\nARTIST SIZE TITLES (the same bands as the follower filter)");
   const { artistSize, inTier } = await import("../engine/filter");

@@ -24,9 +24,7 @@ function set(next: readonly Sheet[]): void {
 function same(a: Sheet, b: Sheet): boolean {
   if (a.kind !== b.kind) return false;
   if (a.kind === 'label' && b.kind === 'label') return a.name === b.name;
-  if (a.kind === 'artist' && b.kind === 'artist') {
-    return a.artistId !== undefined && b.artistId !== undefined ? a.artistId === b.artistId : a.trackId !== undefined && a.trackId === b.trackId;
-  }
+  if (a.kind === 'artist' && b.kind === 'artist') return a.name.trim().toLowerCase() === b.name.trim().toLowerCase();
   return false;
 }
 
@@ -41,9 +39,9 @@ export function openLabelPage(name: string): void {
   if (n) push({ kind: 'label', name: n });
 }
 
-/** Open an artist's page by their Deezer artist id (what a label page has) or from one of their tracks (what a card has). */
+/** Open an artist's page. An artist is a name; a card also hands over the track it is on, which finds the same artist. */
 export function openArtistPage(a: { name: string; artistId?: number | null; trackId?: string }): void {
-  if (a.artistId == null && !a.trackId) return;
+  if (!a.name.trim()) return;
   push({ kind: 'artist', name: a.name, ...(a.artistId != null ? { artistId: a.artistId } : {}), ...(a.trackId ? { trackId: a.trackId } : {}) });
 }
 

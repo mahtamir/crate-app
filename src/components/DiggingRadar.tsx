@@ -8,7 +8,7 @@ import { FollowerFilterOption, SortOption } from './CompactFilterBar';
 import { seedTrackToTrack } from '../lib/trackDisplay';
 import { artistSize, SIZE_RANGE } from '../lib/artistSize';
 import { useHideScores } from '../lib/uiFlags';
-import { TONE_DOT } from '../lib/mix';
+import { TONE_DOT, pitchGap } from '../lib/mix';
 
 interface DiggingRadarProps {
   tracks: Track[];
@@ -111,10 +111,15 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
       // Backend returns results strictly ordered by exact Euclidean vector distance.
       // Preserve the backend's exact ranking rather than re-sorting by rounded match_score and follower count.
       resultList = list;
-    } else if (sortBy === 'bpm-asc') {
-      resultList = list.sort((a, b) => (a.bpm || 0) - (b.bpm || 0));
-    } else if (sortBy === 'bpm-desc') {
-      resultList = list.sort((a, b) => (b.bpm || 0) - (a.bpm || 0));
+    } else if (sortBy === 'tempo' && seedTrack) {
+      // Smallest pitch change to the searched track first. Array.sort is stable, so ties keep Crate's own order.
+      const gap = (t: Track) => { const g = pitchGap(seedTrack.bpm, t.bpm, t.tempo_relation); return g ? Math.abs(g.pct) : Infinity; };
+      resultList = list.sort((a, b) => gap(a) - gap(b));
+    } else if (sortBy === 'energy-high' || sortBy === 'energy-low') {
+      // Highest or lowest energy first; a track with no energy measured goes last either way. Ties keep Crate's own order.
+      const up = sortBy === 'energy-high';
+      const e = (t: Track) => (typeof t.energy === 'number' ? t.energy : null);
+      resultList = list.sort((a, b) => { const x = e(a), y = e(b); if (x === null && y === null) return 0; if (x === null) return 1; if (y === null) return -1; return up ? y - x : x - y; });
     }
     console.log('[DIGGING RADAR] First 3 tracks AFTER sorting:', resultList.slice(0, 3).map(t => ({
       artist: t.artist,
@@ -122,7 +127,7 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
       match_score: t.match_score ?? t.underground_score
     })));
     return resultList;
-  }, [tracks, filteredTracks, sortBy, followerFilter]);
+  }, [tracks, filteredTracks, sortBy, followerFilter, seedTrack]);
 
   // Starting points: one well-known track per genre, searched by artist + title through the same
   // engine as any other search. Each was checked to resolve to a fully measured track.
@@ -257,11 +262,10 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
           {/* What the small marks on the cards mean. Shown only where the cards carry them: scores hidden, and a searched track to compare with. */}
           {tracks.length > 0 && seedTrack && hideScores && (
             <p className="px-1 -mt-1 mb-0.5 text-[10.5px] font-sans text-[#A8A8B8] leading-snug flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
-              <span>Key with yours:</span>
-              <span className="inline-flex items-center gap-1"><i className={`inline-block w-1.5 h-1.5 rounded-full ${TONE_DOT.good}`} />mixes</span>
-              <span className="inline-flex items-center gap-1"><i className={`inline-block w-1.5 h-1.5 rounded-full ${TONE_DOT.ok}`} />risky</span>
+              <span>Dot on the key:</span>
+              <span className="inline-flex items-center gap-1"><i className={`inline-block w-1.5 h-1.5 rounded-full ${TONE_DOT.ok}`} />risky with yours</span>
               <span className="inline-flex items-center gap-1"><i className={`inline-block w-1.5 h-1.5 rounded-full ${TONE_DOT.bad}`} />clash</span>
-              <span className="basis-full">+1.6% = faster than yours, pitch down to match.</span>
+              <span className="basis-full">No dot = it mixes with yours. +1.6% = faster than yours, pitch down to match.</span>
             </p>
           )}
 

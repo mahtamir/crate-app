@@ -9,9 +9,20 @@ import { SIZE_TEXT, type ArtistSize } from '../lib/artistSize';
  * runs a search for them when the artist pages are off). It only shows what Crate holds - not the label's whole catalogue.
  */
 
-interface LabelArtist { name: string; id: number | null; size: ArtistSize | null }
+interface LabelArtist { name: string; size: ArtistSize | null }
 interface LabelBio { where: string | null; since: number; about: string; checked: string }
-interface LabelData { label: string; bio: LabelBio | null; artists: LabelArtist[]; totalArtists: number; totalTracks: number }
+interface LabelFacts { genres: string[]; bpmLow: number | null; bpmHigh: number | null; fromYear: number | null; toYear: number | null }
+interface LabelData { label: string; bio: LabelBio | null; facts: LabelFacts; artists: LabelArtist[]; totalArtists: number; totalTracks: number }
+
+/** One line about the label's music, from the library itself: "Dance, Electro · mostly 122–127 BPM · 2019–2024". Empty when nothing is known. */
+function factsLine(f: LabelFacts | undefined): string {
+  if (!f) return '';
+  const parts: string[] = [];
+  if (f.genres.length) parts.push(f.genres.join(', '));
+  if (f.bpmLow !== null && f.bpmHigh !== null) parts.push(`mostly ${f.bpmLow === f.bpmHigh ? f.bpmLow : `${f.bpmLow}–${f.bpmHigh}`} BPM`);
+  if (f.fromYear !== null && f.toYear !== null) parts.push(f.fromYear === f.toYear ? String(f.fromYear) : `${f.fromYear}–${f.toYear}`);
+  return parts.join(' · ');
+}
 
 /** "2026-11" -> "Nov 2026". */
 function checkedText(ym: string): string {
@@ -26,7 +37,7 @@ export const LabelSheet: React.FC<{
   /** Only the top page answers Esc. */
   active: boolean;
   onClose: () => void;
-  onPickArtist: (artist: { name: string; id: number | null }) => void;
+  onPickArtist: (artist: { name: string }) => void;
 }> = ({ label, deviceId, active, onClose, onPickArtist }) => {
   const [data, setData] = useState<LabelData | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -71,8 +82,11 @@ export const LabelSheet: React.FC<{
                 <p className="mt-1 text-[10px] font-sans text-[#A8A8B8]/70">Checked {checkedText(bio.checked)}</p>
               </div>
             )}
+            {data && factsLine(data.facts) && (
+              <p className="mt-2 text-[12px] leading-snug font-sans text-white/80" title="From the music Crate holds on this label">{factsLine(data.facts)}</p>
+            )}
             {data && (
-              <p className="mt-2 text-[11.5px] font-sans text-[#A8A8B8]">
+              <p className="mt-1 text-[11.5px] font-sans text-[#A8A8B8]">
                 {data.totalArtists} {data.totalArtists === 1 ? 'artist' : 'artists'} in Crate
               </p>
             )}
@@ -85,7 +99,7 @@ export const LabelSheet: React.FC<{
           </button>
         </div>
 
-        <div className="px-4 pb-6 border-t-[1.5px] border-[#47106B]/30 pt-3">
+        <div className="px-4 pb-6 border-t-[1.5px] border-[#47106B]/30 pt-1">
           {!data && !error && <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 text-[#A8A8B8] animate-spin" /></div>}
           {error && <div className="py-10 text-center text-[13px] text-[#C96470]">{error}</div>}
           {data && data.artists.length === 0 && (
@@ -93,12 +107,12 @@ export const LabelSheet: React.FC<{
           )}
           {data && data.artists.length > 0 && (
             <>
-              <ul className="flex flex-col gap-1.5">
+              <ul className="flex flex-col">
                 {artists.map((a) => (
-                  <li key={`${a.id ?? 'n'}-${a.name}`}>
+                  <li key={a.name.toLowerCase()} className="border-b border-[#47106B]/30 last:border-b-0">
                     <button
-                      type="button" onClick={() => onPickArtist({ name: a.name, id: a.id })}
-                      className="w-full min-h-[48px] flex items-center gap-3 rounded-[4px] border-[1.5px] border-[#47106B] bg-[#041208]/80 hover:border-[#7424A9] hover:bg-[#1a1a2e]/50 px-3 py-2 text-left transition-colors cursor-pointer"
+                      type="button" onClick={() => onPickArtist({ name: a.name })}
+                      className="w-full min-h-[52px] flex items-center gap-3 py-2.5 text-left cursor-pointer hover:bg-[#1a1a2e]/40 transition-colors"
                     >
                       <div className="min-w-0 flex-1">
                         <div className="text-[14px] font-bold text-white truncate font-sans">{a.name}</div>

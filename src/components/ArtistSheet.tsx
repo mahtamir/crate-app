@@ -12,7 +12,6 @@ import { SIZE_TEXT, type ArtistSize } from '../lib/artistSize';
  */
 
 interface ArtistData {
-  id: number | null;
   name: string;
   size: ArtistSize | null;
   labels: string[];
@@ -40,11 +39,11 @@ export const ArtistSheet: React.FC<{
   useEffect(() => {
     let cancelled = false;
     setData(null); setError(null);
-    axios.get('/api/artist', { params: { artistId, trackId, deviceId } })
+    axios.get('/api/artist', { params: { name, artistId, trackId, deviceId } })
       .then((r) => { if (!cancelled) setData(r.data); })
       .catch((e) => { if (!cancelled) setError(e?.response?.status === 404 ? 'No playable tracks from this artist are in Crate yet.' : "Couldn't load this artist. Check your connection and try again."); });
     return () => { cancelled = true; };
-  }, [artistId, trackId, deviceId]);
+  }, [name, artistId, trackId, deviceId]);
 
   useEffect(() => {
     if (!active) return;
@@ -92,20 +91,20 @@ export const ArtistSheet: React.FC<{
                 <div className="flex flex-wrap gap-1.5">
                   {data.labels.map((l) => (
                     <LabelLink
-                      key={l} label={l}
+                      key={l} label={l} variant="chip"
                       className="inline-flex items-center rounded-[4px] border-[1.5px] border-[#47106B]/70 px-2 py-1.5 text-[10.5px] font-mono uppercase tracking-wide text-[#c99ee8]"
                     />
                   ))}
                 </div>
               </div>
             )}
-            <ul className="flex flex-col gap-1.5 pt-3">
+            <ul className="flex flex-col pt-2">
               {tracks.map((t) => {
                 const hasPreview = !!t.previewUrl;
                 const isPlaying = playingTrackId === t.id && !isPaused;
                 const isLoading = loadingTrackId === t.id;
                 return (
-                  <li key={t.id} className="flex items-center gap-3 rounded-[4px] border-[1.5px] border-[#47106B] bg-[#041208]/80 p-2">
+                  <li key={t.id} className="flex items-center gap-3 py-2.5 border-b border-[#47106B]/30 last:border-b-0">
                     <button
                       type="button" onClick={() => onTogglePlay(t)} disabled={!hasPreview}
                       aria-label={`${isPlaying ? 'Pause' : 'Play'} ${t.title}`}
