@@ -170,8 +170,8 @@ export const TrackCard: React.FC<TrackCardProps> = ({
             </p>
           )}
 
-          {/* Scores hidden: the numbers DJs mix by sit under the title, top left, in one quiet line. The same three the
-              full-screen view leads with (tempo, key, energy). A stat that was not measured is left out, not shown as a dash. */}
+          {/* Scores hidden: the two numbers DJs mix by (tempo and key) sit under the title, top left, in one quiet line.
+              A key that was not measured is left out, not shown as a dash. */}
           {hideScores && (
             <div className="flex items-center gap-x-2.5 mt-1.5 font-sans tabular-nums whitespace-nowrap overflow-hidden">
               <span className="text-[12px] font-black text-white leading-none">
@@ -190,12 +190,6 @@ export const TrackCard: React.FC<TrackCardProps> = ({
                 <span className="text-[12px] font-black text-white leading-none">
                   {track.key}
                   <span className="ml-1 text-[8px] font-bold uppercase tracking-wider text-[#A8A8B8]">Key</span>
-                </span>
-              )}
-              {typeof track.energy === 'number' && (
-                <span className="text-[12px] font-black text-white leading-none">
-                  {Math.round(track.energy * 100)}%
-                  <span className="ml-1 text-[8px] font-bold uppercase tracking-wider text-[#A8A8B8]">Energy</span>
                 </span>
               )}
             </div>
