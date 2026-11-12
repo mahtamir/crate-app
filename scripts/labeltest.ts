@@ -61,6 +61,9 @@ async function main() {
   const cases: [number | null, string | null][] = [[0, "hidden_gem"], [4999, "hidden_gem"], [5000, "rising"], [50000, "rising"], [50001, "established"], [15_700_000, "established"], [null, null]];
   check("under 5,000 = hidden gem; 5,000 to 50,000 = rising; over 50,000 = established; unknown = no title", cases.every(([f, want]) => artistSize(f) === want), cases.map(([f]) => `${f}->${artistSize(f)}`).join(" "));
   check("the title and the filter never disagree at the edges: 4,999 is underground and 5,000 is not; 50,000 is emerging and 50,001 is not", inTier(4999, "underground") && !inTier(5000, "underground") && inTier(5000, "emerging") && inTier(50000, "emerging") && !inTier(50001, "emerging"));
+  const { parseTier } = await import("../engine/filter");
+  check("the Established filter: over 50,000 only (50,001 yes, 50,000 no, unknown no), and it is read from the request", inTier(50001, "established") && !inTier(50000, "established") && !inTier(null, "established") && parseTier("Established") === "established" && parseTier("nonsense") === "any" && parseTier(undefined) === "any");
+  check("every fan count is in exactly ONE of the three filters (and the size title agrees), from 0 to 200,000", (() => { for (const f of [0, 1, 4999, 5000, 5001, 49999, 50000, 50001, 200000]) { const hits = (["underground", "emerging", "established"] as const).filter((t) => inTier(f, t)); const title = artistSize(f); const want = f < 5000 ? ["underground"] : f <= 50000 ? ["emerging"] : ["established"]; const titleOk = (title === "hidden_gem") === (hits[0] === "underground") && (title === "rising") === (hits[0] === "emerging") && (title === "established") === (hits[0] === "established"); if (JSON.stringify(hits) !== JSON.stringify(want) || !titleOk) return false; } return true; })());
 
   console.log("\nLABEL BIOS");
   const { labelBio, LABEL_BIOS } = await import("../engine/labelBios");

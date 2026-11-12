@@ -86,6 +86,7 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
       if (typeof fans !== 'number') return false;
       if (followerFilter === 'underground') return fans < 5000;
       if (followerFilter === 'emerging') return fans >= 5000 && fans <= 50000;
+      if (followerFilter === 'established') return fans > 50000;
       return true;
     });
   }, [tracks, followerFilter]);
@@ -314,7 +315,7 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
           {sortedTracks.length === 0 && tracks.length > 0 && (
             <div className="text-center py-8 px-4 bg-[#1a1a2e]/60 rounded-[4px] border border-[#47106B]/50 my-2">
               <p className="text-xs text-white font-sans font-bold uppercase">
-                No {followerFilter === 'underground' ? 'hidden gems' : 'rising artists'} in these matches
+                No {followerFilter === 'underground' ? 'hidden gems' : followerFilter === 'emerging' ? 'rising artists' : 'established artists'} in these matches
               </p>
               <p className="text-[11px] text-[#A8A8B8] mt-1 font-sans">
                 Of these {tracks.length} matches: {tierCounts.underground} by hidden gems (under 5K fans),{' '}

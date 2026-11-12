@@ -16,18 +16,20 @@
 // changes for anyone until it is turned on deliberately.
 import type { ScoredMatch } from "./match";
 
-export type FollowerTier = "any" | "underground" | "emerging";
+export type FollowerTier = "any" | "underground" | "emerging" | "established";
 
 /** How many ranks down the filter will reach. A tuning constant: set it from the live pool. */
 export const FILTER_DEPTH = Number(process.env.CRATE_FILTER_DEPTH || 200);
 
-/** The same thresholds the browser filter and the card tiers use: under 5k, then 5k-50k. */
+/** The same thresholds the browser filter and the card tiers use: under 5k, then 5k-50k, then over 50k. */
 export function inTier(fans: number | null, tier: FollowerTier): boolean {
   if (tier === "any") return true;
   // A track whose fan count is unknown is not assumed to be in any tier, so it only shows under
   // "any" - the same rule the browser filter has always applied.
   if (fans === null || typeof fans !== "number") return false;
-  return tier === "underground" ? fans < 5000 : fans >= 5000 && fans <= 50000;
+  if (tier === "underground") return fans < 5000;
+  if (tier === "emerging") return fans >= 5000 && fans <= 50000;
+  return fans > 50000;
 }
 
 /** What an artist is called by size, from their Deezer fans. The same bands as `inTier` above, so a filter and a title never disagree:
@@ -46,5 +48,5 @@ export function filterByFollowers(ranked: ScoredMatch[], tier: FollowerTier, dep
 /** Reads the tier out of the request, defaulting to "any" for anything unrecognised. */
 export function parseTier(raw: unknown): FollowerTier {
   const v = String(raw ?? "any").toLowerCase();
-  return v === "underground" || v === "emerging" ? v : "any";
+  return v === "underground" || v === "emerging" || v === "established" ? v : "any";
 }
