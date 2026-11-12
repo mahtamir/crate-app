@@ -299,7 +299,7 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
           onPointerUp={handleDragEnd}
         >
         {/* Album Artwork with Neon Violet Border */}
-        <div className="relative w-48 h-48 max-w-[52vw] max-h-[52vw] rounded-[6px] overflow-hidden bg-[#1a1a2e] border-[2px] border-[#47106B] shadow-2xl flex items-center justify-center shrink-0">
+        <div className="relative w-40 h-40 max-w-[46vw] max-h-[46vw] rounded-[6px] overflow-hidden bg-[#1a1a2e] border-[2px] border-[#47106B] shadow-2xl flex items-center justify-center shrink-0">
           {track.coverArt ? (
             <img
               src={track.coverArt}

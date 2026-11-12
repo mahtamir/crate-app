@@ -48,7 +48,12 @@ export const MixPanel: React.FC<{ track: Track; against: SeedTrackData }> = ({ t
             <span className="text-[11px] text-[#A8A8B8] font-sans">BPM</span>
             {timeNote && <span className="text-[9px] font-bold uppercase tracking-wider text-[#c99ee8]">{timeNote}</span>}
           </div>
-          {gap && <div className="text-[11.5px] font-sans text-white/90">{gap.text}</div>}
+          {gap && (
+            <>
+              <div className="text-[11.5px] font-sans text-white/90">{gap.pct === 0 ? 'Same tempo as yours' : `${gap.text} than yours`}</div>
+              <div className="text-[10.5px] font-sans text-[#A8A8B8]">{gap.pct === 0 ? 'Beatmatch as it is' : `${gap.adjust} to match`}</div>
+            </>
+          )}
         </div>
         <div className="min-w-0">
           <div className="text-[9px] font-bold uppercase tracking-wider text-[#A8A8B8] font-sans">Key</div>
@@ -57,10 +62,13 @@ export const MixPanel: React.FC<{ track: Track; against: SeedTrackData }> = ({ t
             {track.key_name && <span className="min-w-0 truncate text-[11px] text-[#A8A8B8] font-sans">{track.key_name}</span>}
           </div>
           {rel && (
-            <div className={cn('flex items-center gap-1.5 text-[11.5px] font-sans font-bold', TONE_TEXT[rel.tone])}>
-              <span className={cn('inline-block w-1.5 h-1.5 rounded-full shrink-0', TONE_DOT[rel.tone])} aria-hidden="true" />
-              <span className="min-w-0 truncate">{rel.label}</span>
-            </div>
+            <>
+              <div className={cn('flex items-center gap-1.5 text-[11.5px] font-sans font-bold', TONE_TEXT[rel.tone])}>
+                <span className={cn('inline-block w-1.5 h-1.5 rounded-full shrink-0', TONE_DOT[rel.tone])} aria-hidden="true" />
+                <span className="min-w-0 truncate">{rel.label}</span>
+              </div>
+              <div className="text-[10.5px] font-sans text-[#A8A8B8]">{rel.tone === 'good' ? 'Mixes well with yours' : rel.tone === 'ok' ? 'Works, but riskier' : 'Clashes with yours'}</div>
+            </>
           )}
         </div>
       </div>

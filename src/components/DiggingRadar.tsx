@@ -7,6 +7,8 @@ import { SeedTrackHeader } from './SeedTrackHeader';
 import { FollowerFilterOption, SortOption } from './CompactFilterBar';
 import { seedTrackToTrack } from '../lib/trackDisplay';
 import { artistSize, SIZE_RANGE } from '../lib/artistSize';
+import { useHideScores } from '../lib/uiFlags';
+import { TONE_DOT } from '../lib/mix';
 
 interface DiggingRadarProps {
   tracks: Track[];
@@ -156,6 +158,7 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
     }
   };
 
+  const hideScores = useHideScores();
   const isSeedPlaying = playingTrackId === 'seed-track-reference';
   const isSeedLoading = loadingTrackId === 'seed-track-reference';
 
@@ -249,6 +252,17 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
                   : `${sortedTracks.length} MATCHES`}
               </span>
             </div>
+          )}
+
+          {/* What the small marks on the cards mean. Shown only where the cards carry them: scores hidden, and a searched track to compare with. */}
+          {tracks.length > 0 && seedTrack && hideScores && (
+            <p className="px-1 -mt-1 mb-0.5 text-[10.5px] font-sans text-[#A8A8B8] leading-snug flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+              <span>Key with yours:</span>
+              <span className="inline-flex items-center gap-1"><i className={`inline-block w-1.5 h-1.5 rounded-full ${TONE_DOT.good}`} />mixes</span>
+              <span className="inline-flex items-center gap-1"><i className={`inline-block w-1.5 h-1.5 rounded-full ${TONE_DOT.ok}`} />risky</span>
+              <span className="inline-flex items-center gap-1"><i className={`inline-block w-1.5 h-1.5 rounded-full ${TONE_DOT.bad}`} />clash</span>
+              <span className="basis-full">+1.6% = faster than yours, pitch down to match.</span>
+            </p>
           )}
 
           {/* Render Track Cards */}

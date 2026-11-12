@@ -35,6 +35,8 @@ export interface PitchGap {
   text: string;
   /** "+1.6%", "-0.8%" or "0%". */
   short: string;
+  /** What to do with the pitch fader to match the searched track: "pitch down 1.6%", "pitch up 0.8%", or "no pitch change". */
+  adjust: string;
 }
 
 /**
@@ -45,9 +47,9 @@ export function pitchGap(seedBpm: number, candBpm: number, relation?: 'same' | '
   if (!(seedBpm > 0) || !(candBpm > 0)) return null;
   const mixedAt = relation === 'half' ? candBpm * 2 : relation === 'double' ? candBpm / 2 : candBpm;
   const pct = Math.round((mixedAt / seedBpm - 1) * 1000) / 10;
-  if (Math.abs(pct) < 0.05) return { pct: 0, text: 'Same tempo', short: '0%' };
+  if (Math.abs(pct) < 0.05) return { pct: 0, text: 'Same tempo', short: '0%', adjust: 'no pitch change' };
   const abs = Math.abs(pct).toFixed(1);
-  return { pct, text: `${abs}% ${pct > 0 ? 'faster' : 'slower'}`, short: `${pct > 0 ? '+' : '-'}${abs}%` };
+  return { pct, text: `${abs}% ${pct > 0 ? 'faster' : 'slower'}`, short: `${pct > 0 ? '+' : '-'}${abs}%`, adjust: `pitch ${pct > 0 ? 'down' : 'up'} ${abs}%` };
 }
 
 export const TONE_DOT: Record<Tone, string> = { good: 'bg-[#2ebd54]', ok: 'bg-[#e0b341]', bad: 'bg-[#d9776b]' };

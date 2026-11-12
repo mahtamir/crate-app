@@ -23,6 +23,7 @@ check("a missing or odd key gives null (nothing is shown), not a wrong answer", 
 console.log("\nPITCH GAP");
 check("125 -> 127 is 1.6% faster", pitchGap(125, 127)?.text === "1.6% faster" && pitchGap(125, 127)?.short === "+1.6%", JSON.stringify(pitchGap(125, 127)));
 check("128 -> 126 is 1.6% slower (rounded the same way)", pitchGap(128, 126)?.text === "1.6% slower" && pitchGap(128, 126)?.short === "-1.6%", JSON.stringify(pitchGap(128, 126)));
+check("the pitch fader goes the OTHER way from the gap: a faster match needs pitch down, a slower one pitch up, a same-tempo one no change", pitchGap(125, 127)?.adjust === "pitch down 1.6%" && pitchGap(128, 126)?.adjust === "pitch up 1.6%" && pitchGap(126, 126)?.adjust === "no pitch change", `${pitchGap(125, 127)?.adjust} | ${pitchGap(128, 126)?.adjust} | ${pitchGap(126, 126)?.adjust}`);
 check("126 and 126 is 'Same tempo'; so is a gap too small to matter (126 vs 126.05)", pitchGap(126, 126)?.text === "Same tempo" && pitchGap(126, 126.05)?.text === "Same tempo");
 check("half time: a 64 BPM match for a 128 seed is the SAME tempo when mixed at double; 65 BPM is 1.6% faster", pitchGap(128, 64, "half")?.text === "Same tempo" && pitchGap(128, 65, "half")?.text === "1.6% faster");
 check("double time: a 128 match for a 64 seed is the same tempo when mixed at half; 130 is 1.6% faster", pitchGap(64, 128, "double")?.text === "Same tempo" && pitchGap(64, 130, "double")?.text === "1.6% faster");
