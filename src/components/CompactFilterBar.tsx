@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ChevronDown, ArrowUpDown } from 'lucide-react';
 import { cn } from '../lib/utils';
+import { SIZE_SHORT } from '../lib/artistSize';
 
 // The values are what the server reads; only the words changed.
 export type FollowerFilterOption = 'any' | 'underground' | 'emerging' | 'established';
@@ -16,21 +17,21 @@ interface CompactFilterBarProps {
   setMatchPriority: (p: MatchPriorityOption) => void;
 }
 
-/** Artist size: how many fans the artist has on Deezer. The bands are the same ones the size titles on the label and artist pages use. */
-const SIZES: { value: FollowerFilterOption; short: string; title: string; range: string }[] = [
-  { value: 'any', short: 'Any', title: 'Any size', range: 'No filter' },
-  { value: 'underground', short: 'Hidden gems', title: 'Hidden gem', range: 'under 5K fans' },
-  { value: 'emerging', short: 'Rising', title: 'Rising', range: '5K to 50K fans' },
-  { value: 'established', short: 'Established', title: 'Established', range: 'over 50K fans' },
+/** Artist size: how many fans the artist has on Deezer. The bands come from src/lib/artistSize.ts (the server has the same numbers). */
+const SIZES: { value: FollowerFilterOption; short: string; chip: string; range: string | null }[] = [
+  { value: 'any', short: 'Any', chip: 'Any', range: null },
+  { value: 'underground', short: 'Hidden gems', chip: 'Hidden gems', range: SIZE_SHORT.hidden_gem },
+  { value: 'emerging', short: 'Rising', chip: 'Rising', range: SIZE_SHORT.rising },
+  { value: 'established', short: 'Established', chip: 'Established', range: SIZE_SHORT.established },
 ];
 
 /** What each focus weighs more. It says what goes into the ranking, not what comes out. */
-const MATCHES: { value: MatchPriorityOption; short: string; title: string; how: string }[] = [
-  { value: 'balanced', short: 'Best overall', title: 'Best overall', how: 'Tempo, key and mood weighed together' },
-  { value: 'bpm', short: 'Tempo first', title: 'Tempo first', how: 'Weighs tempo most. For beatmatching' },
-  { value: 'energy', short: 'Same energy', title: 'Same energy', how: 'Weighs energy most' },
-  { value: 'vibe', short: 'Same mood', title: 'Same mood', how: 'Weighs mood most: dark or bright, vocal or instrumental' },
-  { value: 'danceability', short: 'Groove', title: 'Groove', how: 'Weighs how danceable it is most' },
+const MATCHES: { value: MatchPriorityOption; chip: string; how: string }[] = [
+  { value: 'balanced', chip: 'Best overall', how: 'Tempo, key and mood weighed together' },
+  { value: 'bpm', chip: 'Tempo first', how: 'Weighs tempo most. For beatmatching' },
+  { value: 'energy', chip: 'Same energy', how: 'Weighs energy most' },
+  { value: 'vibe', chip: 'Same mood', how: 'Weighs mood most: dark or bright, vocal or instrumental' },
+  { value: 'danceability', chip: 'Groove', how: 'Weighs how danceable it is most' },
 ];
 
 type Open = 'size' | 'match' | null;
@@ -43,7 +44,7 @@ export const CompactFilterBar: React.FC<CompactFilterBarProps> = ({
   matchPriority,
   setMatchPriority
 }) => {
-  // Which tab's badges are showing. Closed by default: the tab itself says what is picked.
+  // Which tab's chips are showing. Closed by default: the tab itself says what is picked.
   const [open, setOpen] = useState<Open>(null);
   const size = SIZES.find((s) => s.value === followerFilter) ?? SIZES[0];
   const match = MATCHES.find((m) => m.value === matchPriority) ?? MATCHES[0];
@@ -53,7 +54,7 @@ export const CompactFilterBar: React.FC<CompactFilterBarProps> = ({
       type="button"
       onClick={() => setOpen(open === id ? null : id)}
       aria-expanded={open === id}
-      aria-controls={`filter-badges-${id}`}
+      aria-controls={`filter-chips-${id}`}
       className={cn(
         'flex-1 min-w-0 h-8 px-2.5 rounded-[4px] border-[1.5px] flex items-center justify-between gap-1.5 text-left transition-colors cursor-pointer',
         open === id ? 'border-[#7424A9] bg-[#7424A9]/20' : active ? 'border-[#1F6131] bg-[#1F6131]/15' : 'border-[#47106B] bg-[#1a1a2e]'
@@ -67,18 +68,19 @@ export const CompactFilterBar: React.FC<CompactFilterBarProps> = ({
     </button>
   );
 
-  const badge = (selected: boolean, onPick: () => void, title: string, sub: string) => (
+  // A small pill. Picking one applies it and closes the row.
+  const chip = (selected: boolean, onPick: () => void, text: string, range?: string | null) => (
     <button
+      key={text}
       type="button"
       onClick={onPick}
       aria-pressed={selected}
       className={cn(
-        'min-h-[44px] px-2.5 py-1.5 rounded-[4px] border-[1.5px] text-left transition-colors cursor-pointer',
-        selected ? 'border-[#2ebd54] bg-[#1F6131]/30' : 'border-[#47106B]/70 bg-[#041208] hover:border-[#7424A9]'
+        'h-7 px-2 rounded-full border-[1.5px] text-[10.5px] font-sans font-bold whitespace-nowrap transition-colors cursor-pointer',
+        selected ? 'border-[#2ebd54] bg-[#1F6131]/35 text-white' : 'border-[#47106B]/80 bg-[#041208] text-[#d8d8e4] hover:border-[#7424A9]'
       )}
     >
-      <div className={cn('text-[12px] font-sans font-bold leading-tight', selected ? 'text-white' : 'text-[#e6e6ef]')}>{title}</div>
-      <div className="text-[10px] font-sans text-[#A8A8B8] leading-tight mt-0.5">{sub}</div>
+      {text}{range && <span className={cn('ml-1 font-semibold', selected ? 'text-white/70' : 'text-[#A8A8B8]')}>{range}</span>}
     </button>
   );
 
@@ -86,7 +88,7 @@ export const CompactFilterBar: React.FC<CompactFilterBarProps> = ({
     <div className="w-full bg-[#041208] px-3 py-1.5 border-b-[1.5px] border-[#47106B]/30 shrink-0 select-none">
       <div className="flex items-center gap-2 w-full">
         {tab('size', 'Size', size.short, followerFilter !== 'any')}
-        {tab('match', 'Match', match.short, matchPriority !== 'balanced')}
+        {tab('match', 'Match', match.chip, matchPriority !== 'balanced')}
 
         {/* Sort: a compact icon button rather than a full labeled dropdown - same native select underneath */}
         <div className="relative w-8 h-8 shrink-0">
@@ -106,19 +108,17 @@ export const CompactFilterBar: React.FC<CompactFilterBarProps> = ({
         </div>
       </div>
 
-      {/* The badges for the open tab. Picking one applies it and closes the row. */}
       {open === 'size' && (
-        <div id="filter-badges-size" className="mt-2" role="group" aria-label="Artist size: how many fans the artist has">
-          <div className="grid grid-cols-2 gap-1.5">
-            {SIZES.map((s) => badge(followerFilter === s.value, () => { setFollowerFilter(s.value); setOpen(null); }, s.title, s.range))}
-          </div>
+        <div id="filter-chips-size" className="mt-2 flex flex-wrap gap-1" role="group" aria-label="Artist size: how many fans the artist has">
+          {SIZES.map((s) => chip(followerFilter === s.value, () => { setFollowerFilter(s.value); setOpen(null); }, s.chip, s.range))}
         </div>
       )}
       {open === 'match' && (
-        <div id="filter-badges-match" className="mt-2" role="group" aria-label="Match focus: what counts most when ranking matches">
-          <div className="grid grid-cols-2 gap-1.5">
-            {MATCHES.map((m) => badge(matchPriority === m.value, () => { setMatchPriority(m.value); setOpen(null); }, m.title, m.how))}
+        <div id="filter-chips-match" className="mt-2" role="group" aria-label="Match focus: what counts most when ranking matches">
+          <div className="flex flex-wrap gap-1.5">
+            {MATCHES.map((m) => chip(matchPriority === m.value, () => { setMatchPriority(m.value); setOpen(null); }, m.chip))}
           </div>
+          <p className="mt-1.5 text-[10.5px] font-sans text-[#A8A8B8]">{match.how}</p>
         </div>
       )}
     </div>

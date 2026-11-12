@@ -769,6 +769,8 @@ function MainApp({ device }: { device: DeviceInfo }) {
           auditionPhase={auditionPhase}
           auditionProgress={auditionProgress}
           elevated={sheets.length > 0}
+          // Compare with the searched track only when this one is one of its matches on screen (not a saved or artist-page track).
+          against={currentTrack && seedTrack && tracks.some((t) => t.id === currentTrack.id) ? seedTrack : null}
           onClose={() => setIsFullScreenPlayerOpen(false)}
           onTogglePlay={() => {
             if (currentTrack?.id === 'seed-track-reference' && seedTrack) {

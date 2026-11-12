@@ -14,6 +14,7 @@ import { logTrackEvent } from '../lib/tracking';
 import { useHideScores } from '../lib/uiFlags';
 import { LabelLink } from './LabelLink';
 import { ArtistLink } from './ArtistLink';
+import { pitchGap, keyRelation, TONE_DOT } from '../lib/mix';
 import { cn } from '../lib/utils';
 
 interface TrackCardProps {
@@ -28,6 +29,8 @@ interface TrackCardProps {
   onSelectPhase?: (phase: 'intro' | 'drop' | 'outro') => void;
   /** A tap on the waveform: jump there, or start this track from there. */
   onSeek?: (ratio: number) => void;
+  /** The searched track, so the card can show how this one mixes with it (tempo gap, key relation). Left out: nothing extra is drawn. */
+  against?: { bpm: number; key?: string | null } | null;
 }
 
 export const TrackCard: React.FC<TrackCardProps> = ({
@@ -40,6 +43,7 @@ export const TrackCard: React.FC<TrackCardProps> = ({
   onTapAudition,
   onCardTap,
   onSeek,
+  against,
 }) => {
   // Dynamic waveform calculation
   // Empty until the real preview audio has been decoded; nothing is drawn from made-up data
@@ -87,6 +91,10 @@ export const TrackCard: React.FC<TrackCardProps> = ({
       title={track.title}
     />
   );
+
+  // How this track mixes with the searched one: the pitch fader gap and how the keys relate. Display only; ranking is untouched.
+  const gap = against ? pitchGap(against.bpm, track.bpm, track.tempo_relation) : null;
+  const keyRel = against ? keyRelation(against.key, track.key) : null;
 
   // Confident AI-inferred genre tags (only display if 2+ confident tags exist)
   const confidentGenreTags = track.genre_tags && track.genre_tags.length >= 2 ? track.genre_tags : null;
@@ -179,6 +187,7 @@ export const TrackCard: React.FC<TrackCardProps> = ({
               <span className="text-[12px] font-black text-white leading-none">
                 {track.bpm}
                 <span className="ml-1 text-[8px] font-bold uppercase tracking-wider text-[#A8A8B8]">BPM</span>
+                {gap && gap.pct !== 0 && <span className="ml-1 text-[9.5px] font-semibold text-[#A8A8B8]" title={`${gap.text} than your track`}>{gap.short}</span>}
               </span>
               {(track.tempo_relation === 'half' || track.tempo_relation === 'double') && (
                 <span
@@ -189,7 +198,8 @@ export const TrackCard: React.FC<TrackCardProps> = ({
                 </span>
               )}
               {track.key && (
-                <span className="text-[12px] font-black text-white leading-none">
+                <span className="text-[12px] font-black text-white leading-none" title={keyRel ? `Key: ${keyRel.label}` : undefined}>
+                  {keyRel && <span className={`inline-block w-1.5 h-1.5 rounded-full mr-1 align-middle ${TONE_DOT[keyRel.tone]}`} aria-hidden="true" />}
                   {track.key}
                   <span className="ml-1 text-[8px] font-bold uppercase tracking-wider text-[#A8A8B8]">Key</span>
                 </span>
