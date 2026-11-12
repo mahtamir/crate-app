@@ -27,6 +27,7 @@ import { getStoredDevice, pingDevice, fetchMyPass, DeviceInfo } from './lib/acce
 import { syncSavedWithServer } from './lib/savedSync';
 import { seedTrackToTrack } from './lib/trackDisplay';
 import { logTrackEvent } from './lib/tracking';
+import { loadUiFlags } from './lib/uiFlags';
 
 export default function App() {
   if (window.location.pathname === '/admin') {
@@ -54,6 +55,9 @@ function AccessGatedApp() {
   useEffect(() => {
     if (device && !hasSeenOnboarding()) setShowOnboarding(true);
   }, [device]);
+
+  // Which parts of the screen the server wants shown (see /api/ui-config). Read once; failure shows everything.
+  useEffect(() => { loadUiFlags(); }, []);
 
   // Everyone without a pass is asked for one on their next visit, which is also how the testers
   // who joined before passes existed get theirs. A failed lookup never blocks the app.

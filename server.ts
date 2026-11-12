@@ -7,6 +7,9 @@ import dotenv from "dotenv";
 import { analyzeArtistId, analyzeDeezerId, analyzeQuery, hasUpstreamError } from "./engine/analyze";
 import { backfillPreviews, backfillReleases, growLibraryAround } from "./engine/discover";
 import { describeSource, findMatches, lastSoundOutcome, toCamelot, toKeyName, trackConfidence, type MatchPriority } from "./engine/match";
+import { SOUND_HEAD } from "./engine/sound";
+import * as lab from "./engine/lab";
+import * as insights from "./engine/insights";
 import * as db from "./engine/db";
 import * as deezer from "./engine/deezer";
 import * as access from "./engine/access";
@@ -73,6 +76,13 @@ async function startServer() {
   // already compressed formats and are skipped automatically, so this only touches text.
   app.use(compression());
   app.use(express.json({ limit: "10mb" })); // feedback attachments (photo/voice) ride in as base64 JSON
+
+  // What the app should show, read once when it starts. Public and holds nothing secret; if it cannot be read the
+  // app shows everything, as it always did. CRATE_HIDE_SCORES=1 stops the app SHOWING the match score: the score is
+  // still worked out, stored and sent with every match, so nothing is lost and it can be switched back on.
+  app.get("/api/ui-config", (_req, res) => {
+    res.json({ hideScores: process.env.CRATE_HIDE_SCORES === "1" });
+  });
 
   // THE DOOR. The invite screen only lives in the browser; these routes used to answer anyone who could
   // reach the server. Every call the app makes already carries the tester's device id, so the check is
@@ -353,7 +363,83 @@ async function startServer() {
 
   app.get("/api/admin/overview", (req, res) => {
     if (!requireAdmin(req, res)) return;
-    res.json(access.adminOverview());
+    // ?range=week narrows each tester's counts to the last 7 days; anything else is everything.
+    res.json(access.adminOverview(req.query.range === "week" ? "week" : "total"));
+  });
+
+  // ---- The listening lab (admin only): two lists for a library song, left/right at random, judged by ear.
+  // It only reads the library and writes its own lab_* tables; it never calls an outside service. ----
+  app.get("/api/admin/lab/seeds", (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    res.json({ seeds: lab.DEFAULT_SEEDS });
+  });
+
+  app.post("/api/admin/lab/round", (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    const query = typeof req.body?.query === "string" ? req.body.query.slice(0, 200) : "";
+    const wantsRandom = req.body?.random === true;
+    let seedId: number | undefined;
+    if (wantsRandom) {
+      const picked = lab.randomSeedId();
+      if (picked === null) return res.status(404).json({ ok: false, error: "No fingerprinted song to pick." });
+      seedId = picked;
+    }
+    const mode = req.body?.mode === "sound" ? "sound" : req.body?.mode === undefined || req.body?.mode === "cap" ? "cap" : null;
+    if (mode === null) return res.status(400).json({ ok: false, error: "Unknown comparison." });
+    const result = lab.generateRound(wantsRandom ? { seedId, mode } : { query, mode });
+    if (!result.ok) return res.status(404).json(result);
+    res.json({ ...result, marks: lab.roundMarks(result.round.id) });
+  });
+
+  app.post("/api/admin/lab/mark", (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    const verdict = req.body?.verdict === null ? null : req.body?.verdict;
+    const result = lab.setMark(String(req.body?.roundId ?? ""), Number(req.body?.trackId), verdict);
+    res.status(result.ok ? 200 : 400).json(result);
+  });
+
+  app.post("/api/admin/lab/pick", (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    const result = lab.setPick(String(req.body?.roundId ?? ""), req.body?.pick);
+    res.status(result.ok ? 200 : 400).json(result);
+  });
+
+  app.get("/api/admin/lab/results", (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    res.json(lab.labResults(100, req.query.mode === "sound" ? "sound" : "cap"));
+  });
+
+  // ---- Growth and Outreach numbers (admin only). Reading creates nothing; saving a note or a test-device mark writes
+  // to two small tables of their own. No phone numbers or emails anywhere. ----
+  app.get("/api/admin/insights", (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    res.json(insights.insights());
+  });
+
+  app.post("/api/admin/internal", (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    const result = insights.setInternal(String(req.body?.deviceId ?? ""), req.body?.on === true);
+    res.status(result.ok ? 200 : 400).json(result);
+  });
+
+  app.get("/api/admin/outreach", (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    res.json({ rows: insights.outreachList(), stages: insights.STAGES, wouldPay: insights.WOULD_PAY });
+  });
+
+  app.post("/api/admin/outreach", (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    const b = req.body ?? {};
+    const pick = (v: unknown) => (typeof v === "string" ? v : undefined);
+    const result = insights.setOutreach(String(b.deviceId ?? ""), { stage: pick(b.stage), lastContacted: pick(b.lastContacted), wouldPay: pick(b.wouldPay), note: pick(b.note), quote: pick(b.quote) });
+    res.status(result.ok ? 200 : 400).json(result);
+  });
+
+  app.get("/api/admin/numbers.csv", (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", 'attachment; filename="crate-weekly-numbers.csv"');
+    res.send(insights.seriesCsv());
   });
 
   app.post("/api/admin/create-code", (req, res) => {
@@ -729,7 +815,7 @@ async function startServer() {
         const whyText = !why ? "unknown"
           : why.reason === "head too thin" ? `head too thin (${why.withVector} of ${why.head} have a vector)`
           : why.reason;
-        console.log(`   sound order: ${bySound} of ${matches.length} sent ordered by sound${bySound === 0 ? " (fell back to the usual order)" : ""} | why: ${whyText} | seed: ${seed.artist} - ${seed.title} (id ${seed.id}, source ${seed.source}, key ${toCamelot(seed.pitch, seed.mode) ?? "unknown"})`);
+        console.log(`   sound order: ${bySound} of ${matches.length} sent ordered by sound${bySound === 0 ? " (fell back to the usual order)" : ""} | why: ${whyText}${why?.cap ? ` | cap-by-sound: ${why.cap.swapped} places changed (${why.cap.headSwapped} in the first ${SOUND_HEAD}), ${why.cap.examined} tracks examined, ${why.cap.ms} ms` : ""} | seed: ${seed.artist} - ${seed.title} (id ${seed.id}, source ${seed.source}, key ${toCamelot(seed.pitch, seed.mode) ?? "unknown"})`);
       }
       console.log(`   seed: ${seed.artist} - ${seed.title} | ${seed.bpm} BPM | key ${toCamelot(seed.pitch, seed.mode) ?? "unknown"} | energy ${seed.energy ?? "unknown"} | source ${seed.source}`);
       console.log(`   ${matches.length} matches sent of ${pool.length} found${serverFiltered ? ` (${followerFilter} filter on the server, ${ranked.length} before it)` : ""}, from a library of ${librarySize} tracks`);

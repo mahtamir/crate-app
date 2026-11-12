@@ -8,6 +8,7 @@ import { useSegmentZoom } from '../lib/useSegmentZoom';
 import { Score } from './ScoreBadges';
 import { BookmarkButton } from './BookmarkButton';
 import { MatchVote } from './MatchVote';
+import { useHideScores } from '../lib/uiFlags';
 import { CopyTrackButton } from './CopyTrackButton';
 import { trackToSavedItem } from '../lib/collections';
 import { logTrackEvent } from '../lib/tracking';
@@ -82,6 +83,8 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
   const [dragY, setDragY] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
   const dragStartY = useRef<number | null>(null);
+  // Must sit with the other hooks, above the early return below. True when the server hides match scores.
+  const hideScores = useHideScores();
   const DISMISS_THRESHOLD = 110;
 
   useEffect(() => {
@@ -332,7 +335,17 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
 
         {/* Context: match score, or why this track is being viewed at all */}
         <div className="w-full mt-2.5">
-          {typeof track.match_score === 'number' ? (
+          {typeof track.match_score === 'number' && hideScores ? (
+            // Score hidden: just the save and flag buttons (the score itself stays on the track, unshown).
+            !isActiveSeed && saveItem ? (
+              <div className="flex items-center justify-between gap-2 bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[3px] px-2.5 py-1.5 w-full" title={track.match_reasoning}>
+                <span className="text-[10px] font-sans font-bold uppercase tracking-wider text-[#A8A8B8]">
+                  Your call
+                </span>
+                <MatchVote item={saveItem} query={searchQuery} artist={track.artist} title={track.title} />
+              </div>
+            ) : null
+          ) : typeof track.match_score === 'number' ? (
             <div className="flex items-stretch gap-2">
               {/* Crate says it is a match; this asks whether you agree. Framed like the score beside
                   it on purpose - two verdicts on the same track, side by side. */}

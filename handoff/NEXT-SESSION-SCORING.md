@@ -105,13 +105,73 @@ and unrelated. His searches were looked up (usage_events + `pm2 logs crate` + th
   only) vs a stand-in vector (artist centroid, or the mean of the old top-N candidates) vs fast top-ups; and the keyless-seed old score, which
   now decides what these DJs see.
 
+## 3c. Two switches built 2026-11-05 (branch `claude/focused-euler-2z55fy`, default OFF, NOT on the live server)
+- `CRATE_SOUND_FLOOR` / `CRATE_SOUND_CEIL` (engine/sound.ts `soundRange()`): re-set the displayed 0-10 without a code change. Unset = the old 0.472 / 0.88.
+  Invalid or floor >= ceil = the old numbers. Never changes an order. Value to try comes from `npm run soundcalibrate -- 120`.
+- `CRATE_HIDE_LABELS="Label A|Label B"` (engine/match.ts `hiddenLabels()`): tracks on those labels are left out of match lists. Nothing deleted; unset = nothing hidden.
+Both have known-answer checks in `npm run soundtest`; the switch-off fingerprint is still e8aa4b2e...
+
+## 3d. Findings and a switch from 2026-11-10 (branch `claude/switches-clean`, default OFF, NOT on the live server)
+
+Measured on the live library with `npm run soundcase` (6 songs picked by hand, 3 re-run after fixes; indicative, NOT a rate):
+- The card number is the cosine of two sound vectors on a fixed ruler (0.472 / 0.88, fitted to the best 80 of random seeds). The
+  test range 0.29 / 0.89 made non-matches read higher and was dropped: leave the live ruler alone. Live already separates a song
+  with no real neighbours (Ignez - A Love Dream, closest in the whole pool 0.844, nothing at 0.85+, rank 1 reads 7.8) from songs
+  with real twins (rank 1 reads 9.4-10).
+- Of the 24 closest-sounding tracks to three songs, 23 were not in the 400 the engine sends: 13 ranked 1,832-16,770 by the OLD score,
+  9 cut by the 3-per-artist cap (which keeps each artist's best 3 BY THE OLD SCORE, before the sound order), 1 blocked by the genre guard.
+- Mahta's ears on 10 of the hidden tracks: for John Tejada - Feel It 4 of 6 were tracks she would play (2 yes, 2 yes-kinda); for
+  Ignez 1 maybe of 4. One listener, 10 tracks: a signal, not a result.
+
+Switch built: `CRATE_SOUND_CAP_BY_SOUND=1` (needs `CRATE_SOUND_RERANK=1`). Inside the sound-ordered head, each artist keeps the SAME number of
+places but they go to the tracks that sound closest (drawn from all of that artist's eligible tracks); the closest take the artist's
+earliest places; two versions of one recording never take two places; a track with no vector is never swapped in. Artists with no
+track in the head, and the whole tail, are untouched. Falls back exactly as the re-rank does. Checks: `npx tsx scripts/captest.ts`
+(known answers + 40-seed properties); the switch-OFF fingerprint from `npm run soundtest -- --hash` must stay e8aa4b2e53c6f3cd1da9cd88a99c0f26d3876482.
+Limit to know: an artist whose places are ALL in the tail is not helped (places are fixed by the old order). `npm run soundcase` prints,
+per song, which of the 8 closest tracks the switch brings in, how many places it changed and how long it took.
+NOT built, NOT decided: widening SOUND_HEAD (the Feel It tracks she liked sit at old-score ranks 1,832 and 4,081, so a modest widening
+would not reach them) and a pool-wide sound ranking (reading + scoring ~33k fingerprints took 3-6 s per song; in-memory cost unmeasured).
+Also built: `soundscale`, `soundcase`, `votetest`, `admintest`; save + flag now work together; admin Total / Last 7 days switch.
+
+## 3e. Two more things built 2026-11-10 (branch `claude/switches-clean`, default OFF / admin-only, NOT on the live server)
+
+- **Hide the match score: `CRATE_HIDE_SCORES=1`.** The score is still worked out, stored and sent with every match (`match_score`); the app
+  just does not draw it. The server tells the app via `GET /api/ui-config` (public, no secrets; the app reads it once at start and shows
+  everything if it cannot). With it on, the save and flag buttons take the score's place at the top right of a card, and in the full-screen
+  view a "Your call" box replaces the score; the "why this matched" text stays as the hover title. Order is unaffected (the app keeps the
+  server's ranking). Checked in a real browser against a fake backend, 390 px and 1000 px wide: 0 score boxes, 12 vote buttons for 6 cards,
+  no sideways scroll, no page errors, the reasons panel still opens from the top-right flag.
+- **Listening lab: admin page `/admin`, tab Lab** (`engine/lab.ts`, `src/components/LabPanel.tsx`, `scripts/labtest.ts`). For a library song it
+  builds two pages - today's, and the same search with `CRATE_SOUND_CAP_BY_SOUND` on - left/right at random. You listen (the app's own audio
+  proxy), tick each track would-play / no, pick the better list; only then does it say which was which. Tracks in both lists are left out of
+  the tallies. It never calls Deezer or ReccoBeats and writes only `lab_rounds`, `lab_marks`, `lab_picks` (created on first use). Routes
+  `/api/admin/lab/*` need the admin password. The two environment variables it toggles are put back exactly as they were (tested).
+- Decision pending (Mahta): whether the cap-by-sound switch goes live depends on the Lab verdicts; whether scores stay hidden depends on how the
+  power users take it. One change at a time. The 0.29/0.89 score range is dropped; the live ruler stays.
+
+## 3f. Growth and Outreach tabs built 2026-11-11 (branch `claude/switches-clean`, admin-only, reads existing tables, NOT on the live server)
+
+- **What it is:** `engine/insights.ts` (the numbers), admin tabs **Growth** (`src/components/GrowthPanel.tsx`) and **Outreach**
+  (`src/components/OutreachPanel.tsx`), `npm run weekly` (`scripts/weekly.ts`, read-only, prints one page), `GET /api/admin/numbers.csv`
+  (no names, no query text), test `scripts/insightstest.ts` (planted history with known answers; run `npx tsx scripts/insightstest.ts`).
+- **Definitions (read from the code, not assumed):** "active" always means the device ran a `search` event; opening the app is not logged
+  and does not count. Retention is per person from their own join day (`devices.created_at`), finished weeks only. "Search led to
+  something" = a play, save, copy_link or spotify_exit within 15 minutes of a search on the same device (an estimate, labelled as one).
+  A search event is also logged for load-more, so searches are counted distinct by query text per day.
+- **Writes:** only two new tables, created on the first write (not on read): internal-device marks and outreach notes. No existing table is
+  altered, no existing tile changed. Nothing is sent to anyone; no email or phone is collected or stored.
+- **Not built on purpose (need Mahta's yes):** time-spent ping, an optional email field in the app, storing phone numbers, auto-messaging.
+- **Not verified:** the numbers on the LIVE data (the data check must be run on the server: `npm run weekly`). Check the "check before you
+  quote" lines at the bottom of the weekly output first - devices that joined long before the first recorded event make early weeks read low.
+
 ## 4. Research helpers to build first (small, read-only, each with a known-answer control)
 
 1. **`scripts/labcopy.ts`** - on the server, write a RESEARCH COPY with only public music data (tracks, `track_sound`, `artist_related`,
    `artist_tags`; **no** `usage_events`, devices, feedback, saved) via `VACUUM INTO` + dropping user tables; serve it once from `dist/` under a
    random name so the cloud session can fetch it over http (done before with the id list); Mahta deletes it after. Label every number from it
    "research copy of <date>". This lets scoring variants run offline at cloud speed (the server has 957 MB and cannot run experiments).
-2. **`scripts/soundcalibrate.ts`** - over >= 40 random live seeds: distribution of the shown score at ranks 1, 5, 16, 64; share reading 10.0
+2. **(BUILT 2026-10-22, branch `claude/focused-euler-2z55fy`, not yet run live: `npm run soundcalibrate`, `-- --selftest` for the made-up library; tolerance of its 8-seed control fixed at 0.03 before any live run)** **`scripts/soundcalibrate.ts`** - over >= 40 random live seeds: distribution of the shown score at ranks 1, 5, 16, 64; share reading 10.0
    or 0.0; ties; head coverage per seed; recommended floor/ceil. Control: the 8 known seeds must reproduce the p5/p99 in `engine/sound.ts`.
 3. **`scripts/ranklab.ts`** - run N named ranking variants (env or flag, default = today's behaviour byte for byte) on a seed list and print
    per variant: page one, overlap with today's, mean pairwise cosine of page one, artist/label spread, share of rank-1..16 from outside the old
@@ -119,7 +179,7 @@ and unrelated. His searches were looked up (usage_events + `pm2 logs crate` + th
 4. **`soundcompare --html`** - generate the phone A/B page (see `handoff/tests/sound-engine-test.html`: in-page Deezer player, answers string,
    per-person, key never in the file) straight from engine output, so nobody hand-builds pages again. Seeds: pull FRESH ones from tester searches
    (`artistreview.ts` already reads `usage_events`) plus the four seeds where sound lost.
-5. **`scripts/soundmissing.ts`** + a coverage line for the admin pool view: playable tracks with no `track_sound` row, by tempo band and by age;
+5. **(BUILT 2026-10-22 on branch `claude/focused-euler-2z55fy`: `npm run soundmissing -- --hours 24`, read-only, `--selftest` has known answers; shows what came in per day (added / playable / fingerprinted / playable without), who brought it in (the artist grown from vs its saved Deezer neighbours, by artist id, from expanded_artists + artist_related), what a fan limit on neighbours would have removed, last searches with NEW SONG / no-fingerprint / artist-only markers, and the missing-fingerprint split by day/tempo/source/artist. First live run 2026-10-23 (24 h): 174 added, all within 10 min after searches by one tester; its artist labels were wrong (joint credits) and were fixed on 10-25. Still to do from this helper: the coverage line in the admin pool view.)** **`scripts/soundmissing.ts`** + a coverage line for the admin pool view: playable tracks with no `track_sound` row, by tempo band and by age;
    the top-up job runs OFF the server (`claude/pool-worker` package, `worker/setup.sh`, ~1,000 tracks per 10 min per machine).
 6. **Offline label check:** her artist-review labels (40 yes / 18 no / 2 unsure, `SESSION-2026-10-20...` section 4) against a variant's page one:
    share of yes-artists. **Selection bias:** only artists that old page one showed were labelled - say so every time.
@@ -154,3 +214,13 @@ and unrelated. His searches were looked up (usage_events + `pm2 logs crate` + th
 - Deezer quota is shared with live searches; any background job stops on `deezer.isQuotaExhausted()`.
 - Licence: Essentia AGPL-3.0, models CC BY-NC-ND 4.0, non-commercial. **Ask MTG-UPF before charging, ads or going public.**
 - Do not push to `main` or deploy without Mahta's explicit yes; develop on the branch the session gives you, then ask.
+
+## 3g. Lab: second comparison "Fingerprints on / off" (2026-11-12, branch `claude/switches-clean`, admin only)
+
+- The Lab now has a toggle. **Cap switch** (as before): today's list vs the same search with `CRATE_SOUND_CAP_BY_SOUND` on. **Fingerprints on / off**:
+  today's list (sound order ON, as live is) vs the same search with the sound order OFF (old score order; also what a seed with no fingerprint gets).
+  Side is random and hidden until a pick, as before. The totals never mix the two comparisons (`lab_rounds.mode`).
+- One column added to the Lab's own table `lab_rounds` (`mode`, default `cap`), added on first use if the table is older. No other table touched.
+- Tested in `scripts/labtest.ts`: each side equals the engine's page called directly with the switch set, in the same order, with a control that the
+  two pages differ on the test library; switches restored; old-schema table migrated; totals separate. Also browsed at 390 and 1100 px.
+- Not measured: how often live falls back to the old order (seed without a fingerprint, or under 90% coverage in the head).

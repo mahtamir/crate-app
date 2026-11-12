@@ -1,0 +1,34 @@
+// Settings the server hands the app when it starts. Kept as a tiny store so any component can read them
+// without props being passed down. Everything defaults to what the app always did, so a failed or slow
+// request changes nothing.
+import { useSyncExternalStore } from 'react';
+import axios from 'axios';
+
+let hideScores = false;
+const listeners = new Set<() => void>();
+
+function subscribe(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+export function setHideScores(value: boolean): void {
+  if (hideScores === value) return;
+  hideScores = value;
+  listeners.forEach((fn) => fn());
+}
+
+/** True when the match score should not be shown (the server was started with CRATE_HIDE_SCORES=1). */
+export function useHideScores(): boolean {
+  return useSyncExternalStore(subscribe, () => hideScores, () => false);
+}
+
+/** Read once at start. Any failure leaves the scores showing. */
+export async function loadUiFlags(): Promise<void> {
+  try {
+    const res = await axios.get('/api/ui-config');
+    setHideScores(res.data?.hideScores === true);
+  } catch {
+    // Keep the default: show everything.
+  }
+}

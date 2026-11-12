@@ -42,7 +42,12 @@
     "pageexport": "tsx scripts/pageexport.ts",
     "soundimport": "tsx scripts/soundimport.ts",
     "soundcompare": "tsx scripts/soundcompare.ts",
-    "soundtest": "tsx scripts/soundtest.ts"
+    "soundcalibrate": "tsx scripts/soundcalibrate.ts",
+    "soundmissing": "tsx scripts/soundmissing.ts",
+    "soundcase": "tsx scripts/soundcase.ts",
+    "soundscale": "tsx scripts/soundscale.ts",
+    "soundtest": "tsx scripts/soundtest.ts",
+    "weekly": "tsx scripts/weekly.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

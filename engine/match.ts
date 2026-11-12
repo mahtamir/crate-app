@@ -3,7 +3,7 @@
 import * as db from "./db";
 import { sourceReliability } from "./adapters";
 import { artistsOverlap, normalize, normalizeTitle, sameRecording } from "./normalize";
-import { SOUND_HEAD, cosine, decodeSound, soundMinCoverage, soundRerankOn, soundScore } from "./sound";
+import { SOUND_HEAD, cosine, decodeSound, soundCapBySoundOn, soundMinCoverage, soundRerankOn, soundScore } from "./sound";
 import type { AnalyzedTrack } from "./types";
 
 const MAX_PER_ARTIST = 3;
@@ -375,6 +375,19 @@ export function blockedByGenre(t: AnalyzedTrack): boolean {
 }
 
 /**
+ * CRATE_HIDE_LABELS="Label A|Label B": tracks released on these labels are left out of every match list.
+ * For labels that do not belong in a crate of underground records (a Disney soundtrack label, a stock-music
+ * library). Names are compared the way every other name here is (case, accents and punctuation ignored)
+ * and split on "|" because label names can contain commas. A track with no label is never hidden, the
+ * searched track itself is never affected, and nothing is deleted - unset the variable and they are back.
+ */
+function hiddenLabels(): Set<string> {
+  const raw = process.env.CRATE_HIDE_LABELS;
+  if (!raw) return new Set();
+  return new Set(raw.split("|").map((l) => normalize(l)).filter(Boolean));
+}
+
+/**
  * CRATE_POOL_CUTOFF=YYYY-MM-DD: match as if the library held only what was stored BEFORE that day.
  * Unset - or anything that is not a plain date - means today's behaviour, byte for byte.
  *
@@ -429,6 +442,79 @@ export interface SoundOutcome {
   /** Candidates in the head, and how many of them had a usable vector. */
   head: number;
   withVector: number;
+  /** Only when CRATE_SOUND_CAP_BY_SOUND=1 acted: what it looked at, how many slots changed hands, and the time. */
+  cap?: { examined: number; swapped: number; headSwapped: number; ms: number };
+}
+
+/**
+ * CRATE_SOUND_CAP_BY_SOUND=1. The list keeps at most MAX_PER_ARTIST tracks per artist, and it picks WHICH tracks by
+ * the old score (tempo, key, mood) before the sound order exists. So an artist with five good matches kept the three
+ * the old score liked and dropped the one that sounded closest. This puts that choice after the sound order:
+ *
+ *  - Only artists with a track in the sound-ordered head (the first SOUND_HEAD) are touched. Everyone else, and the
+ *    whole tail, is exactly as before.
+ *  - An artist keeps exactly as many tracks in the list as before. Only WHICH of their eligible tracks changes:
+ *    the ones closest in sound to the seed, drawn from every track of theirs that passed the usual filters (tempo,
+ *    preview, genre guard, hidden labels), not just those the old cap let through.
+ *  - The closest of them take the artist's earliest places in the list, so a close track the old score had pushed
+ *    into the tail now lands in the head.
+ *  - Two versions of one recording (a live take, a remaster, a radio edit - the app's own sameRecording) never
+ *    take two slots, so "closest three" cannot become three copies of one tune.
+ *  - A track with no vector is never swapped in, and one already in the list that has no vector is left where it is.
+ */
+function closestPerArtist(
+  seedVec: Float32Array,
+  picked: ScoredMatch[],
+  scored: ScoredMatch[],
+  head: ScoredMatch[],
+): { picked: ScoredMatch[]; vectors: Map<number, Float32Array>; examined: number; swapped: number; headSwapped: number } {
+  const headArtists = new Set(head.map((m) => normalize(m.track.artist)));
+  const byArtist = new Map<string, ScoredMatch[]>();
+  for (const m of scored) {                       // `scored` is in the old order, so each artist's list is too
+    const a = normalize(m.track.artist);
+    if (!headArtists.has(a)) continue;
+    const l = byArtist.get(a);
+    if (l) l.push(m); else byArtist.set(a, [m]);
+  }
+  const ids: number[] = [];
+  for (const l of byArtist.values()) for (const m of l) ids.push(m.track.id);
+  const blobs = new Map<number, Uint8Array>();
+  for (let i = 0; i < ids.length; i += 500) for (const [id, b] of db.soundVectors(ids.slice(i, i + 500))) blobs.set(id, b);
+  const sim = new Map<number, number>();
+  for (const [id, b] of blobs) { const v = decodeSound(b); if (v) sim.set(id, cosine(seedVec, v)); }
+
+  const out = picked.slice();
+  const vectors = new Map<number, Float32Array>();
+  let swapped = 0, headSwapped = 0;
+  for (const [artist, candidates] of byArtist) {
+    // The places this artist holds today that can be re-filled: the ones whose track has a usable vector.
+    const places: number[] = [];
+    picked.forEach((m, i) => { if (normalize(m.track.artist) === artist && sim.has(m.track.id)) places.push(i); });
+    if (places.length === 0) continue;
+    const ranked = candidates.filter((m) => sim.has(m.track.id)).sort((a, b) => (sim.get(b.track.id) as number) - (sim.get(a.track.id) as number));
+    const chosen: ScoredMatch[] = [];
+    for (const c of ranked) {
+      if (chosen.length >= places.length) break;
+      if (chosen.some((x) => sameRecording(x.track.title, c.track.title))) continue;
+      chosen.push(c);
+    }
+    // Too few distinct recordings to fill every place: keep the artist's current tracks in the rest, as before.
+    for (const i of places) {
+      if (chosen.length >= places.length) break;
+      const cur = picked[i];
+      if (!chosen.some((x) => x.track.id === cur.track.id)) chosen.push(cur);
+    }
+    chosen.sort((a, b) => (sim.get(b.track.id) as number) - (sim.get(a.track.id) as number));
+    places.forEach((pos, k) => {
+      const c = chosen[k];
+      if (out[pos].track.id !== c.track.id) { swapped++; if (pos < SOUND_HEAD) headSwapped++; }
+      out[pos] = c;
+      const b = blobs.get(c.track.id);
+      const v = b ? decodeSound(b) : null;
+      if (v) vectors.set(c.track.id, v);
+    });
+  }
+  return { picked: out, vectors, examined: ids.length, swapped, headSwapped };
 }
 let lastSound: SoundOutcome | null = null;
 /** Null when the switch is off (nothing was attempted). */
@@ -436,9 +522,9 @@ export function lastSoundOutcome(): SoundOutcome | null {
   return lastSound;
 }
 
-function rerankBySound(seed: AnalyzedTrack, picked: ScoredMatch[]): ScoredMatch[] {
-  const head = picked.slice(0, SOUND_HEAD);
-  const tail = picked.slice(SOUND_HEAD);
+function rerankBySound(seed: AnalyzedTrack, picked: ScoredMatch[], scored?: ScoredMatch[]): ScoredMatch[] {
+  let head = picked.slice(0, SOUND_HEAD);
+  let tail = picked.slice(SOUND_HEAD);
   const stored = db.soundVectors([seed.id, ...head.map((m) => m.track.id)]);
   const seedBlob = stored.get(seed.id);
   const seedVec = seedBlob ? decodeSound(seedBlob) : null;
@@ -449,11 +535,22 @@ function rerankBySound(seed: AnalyzedTrack, picked: ScoredMatch[]): ScoredMatch[
   if (withVector / head.length < soundMinCoverage()) { lastSound = { reason: "head too thin", head: head.length, withVector }; return picked; }
   lastSound = { reason: "ordered", head: head.length, withVector };
 
+  // Only now, once the re-rank is certain to act, and only when the switch passed `scored` in. A fallback above
+  // returned the list untouched, so with the switch on a list that falls back is still byte-for-byte today's.
+  const swappedIn = new Map<number, Float32Array>();
+  if (scored) {
+    const t0 = Date.now();
+    const r = closestPerArtist(seedVec, picked, scored, head);
+    if (r.swapped > 0) { picked = r.picked; head = picked.slice(0, SOUND_HEAD); tail = picked.slice(SOUND_HEAD); }
+    for (const [id, v] of r.vectors) swappedIn.set(id, v);
+    lastSound = { ...lastSound, cap: { examined: r.examined, swapped: r.swapped, headSwapped: r.headSwapped, ms: Date.now() - t0 } };
+  }
+
   const heard: ScoredMatch[] = [];
   const unheard: ScoredMatch[] = [];
   for (const m of head) {
     const blob = stored.get(m.track.id);
-    const vec = blob ? decodeSound(blob) : null;
+    const vec = swappedIn.get(m.track.id) ?? (blob ? decodeSound(blob) : null);
     if (!vec) { unheard.push(m); continue; }
     const sim = cosine(seedVec, vec);
     heard.push({ ...m, soundSimilarity: sim, score: soundScore(sim), compared: [...m.compared, "sound"] });
@@ -495,6 +592,7 @@ export function findMatches(
     ? db.relatedArtistIds(seed.deezerArtistId)
     : undefined;
 
+  const hide = hiddenLabels();
   // Unset, this is `seed` and the unfiltered pool and nothing below differs from before.
   const cutoff = poolCutoff();
   const scoredSeed = cutoff ? asOf(seed, cutoff) : seed;
@@ -511,6 +609,8 @@ export function findMatches(
     .filter((t) => !!t.previewUrl)
     // Pop, rock, metal and world records sitting at the same tempo. Off unless CRATE_GENRE_GUARD=1.
     .filter((t) => !blockedByGenre(t))
+    // Labels the owner chose to hide. Nothing hidden unless CRATE_HIDE_LABELS is set.
+    .filter((t) => hide.size === 0 || !t.label || !hide.has(normalize(t.label)))
     .map((t) => {
       if (!cutoff) return scoreCandidate(seed, t, priority, relatedIds);
       // Scored as it stood then, but handed back as stored today so a page shows true labels.
@@ -535,7 +635,8 @@ export function findMatches(
     picked.push(m);
     if (picked.length >= want) break;
   }
-  if (rerank) picked = rerankBySound(seed, picked).slice(0, limit);
+  // `scored` goes in only when CRATE_SOUND_CAP_BY_SOUND=1; left out, rerankBySound is exactly what it was.
+  if (rerank) picked = rerankBySound(seed, picked, soundCapBySoundOn() ? scored : undefined).slice(0, limit);
 
   if (sort === "bpm-asc") picked.sort((a, b) => a.track.bpm - b.track.bpm);
   else if (sort === "bpm-desc") picked.sort((a, b) => b.track.bpm - a.track.bpm);

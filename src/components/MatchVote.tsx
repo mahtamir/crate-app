@@ -20,9 +20,11 @@ const REASONS = ['Tempo', 'Vibe', 'Genre / scene', 'Other'] as const;
 
 /**
  * Save and Not a match. Save keeps the track (it is the same action the thumbs-up used to be, so the
- * Saved list and the "worked" count cannot disagree). The flag marks the match "not related": it hides
+ * Saved list and the saved count cannot disagree). The flag marks the match "not related": it hides
  * nothing and removes nothing, it only tells whoever runs Crate that this match missed, and a small
- * panel offers a one-tap reason. The two are exclusive.
+ * panel offers a one-tap reason. The two are INDEPENDENT: a track can be a good find and still the wrong
+ * match for this search, so tapping one never undoes the other. Each is its own event in the log, so
+ * "saved but not a match" is a real, separate answer (a good track, the wrong match).
  */
 export const MatchVote: React.FC<MatchVoteProps> = ({ item, query, artist, title, size = 'sm' }) => {
   const liked = useIsSaved(item?.id);
@@ -67,10 +69,6 @@ export const MatchVote: React.FC<MatchVoteProps> = ({ item, query, artist, title
 
   const onSave = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (disliked) {
-      setDisliked(key, false);
-      logTrackEvent('undislike', detail);
-    }
     toggleSaved(item);
     logTrackEvent(liked ? 'unlike' : 'like', detail);
   };
@@ -92,10 +90,6 @@ export const MatchVote: React.FC<MatchVoteProps> = ({ item, query, artist, title
       logTrackEvent('undislike', detail);
       setPanel(null);
       return;
-    }
-    if (liked) {
-      toggleSaved(item);
-      logTrackEvent('unlike', detail);
     }
     setDisliked(key, true);
     logTrackEvent('dislike', detail);

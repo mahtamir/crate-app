@@ -11,6 +11,7 @@ import { CopyTrackButton } from './CopyTrackButton';
 import { trackToSavedItem } from '../lib/collections';
 import { displayArtist } from '../lib/trackDisplay';
 import { logTrackEvent } from '../lib/tracking';
+import { useHideScores } from '../lib/uiFlags';
 import { cn } from '../lib/utils';
 
 interface TrackCardProps {
@@ -73,6 +74,17 @@ export const TrackCard: React.FC<TrackCardProps> = ({
   // Some tracks genuinely have no preview clip licensed on the source catalog - shown upfront
   // instead of only failing with a toast after someone taps play.
   const hasPreview = !!track.previewUrl;
+  // With scores hidden, the save and flag buttons take the score's place at the top right instead of sitting in
+  // the bottom row. The score is still on the track (match_score); it is only not drawn.
+  const hideScores = useHideScores();
+  const vote = (
+    <MatchVote
+      item={trackToSavedItem(track, undefined, searchQuery)}
+      query={searchQuery}
+      artist={track.artist}
+      title={track.title}
+    />
+  );
 
   // Confident AI-inferred genre tags (only display if 2+ confident tags exist)
   const confidentGenreTags = track.genre_tags && track.genre_tags.length >= 2 ? track.genre_tags : null;
@@ -193,8 +205,15 @@ export const TrackCard: React.FC<TrackCardProps> = ({
             </div>
           )}
 
-          {/* Match score: sonic closeness to the searched track */}
-          <Score label="Match" value={track.match_score} title={track.match_reasoning} />
+          {/* Match score: sonic closeness to the searched track. Hidden (CRATE_HIDE_SCORES) it gives way to the
+              save and flag buttons, which keep the "why this matched" text as their hover title. */}
+          {hideScores ? (
+            <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()} title={track.match_reasoning}>
+              {vote}
+            </div>
+          ) : (
+            <Score label="Match" value={track.match_score} title={track.match_reasoning} />
+          )}
         </div>
       </div>
 
@@ -244,12 +263,7 @@ export const TrackCard: React.FC<TrackCardProps> = ({
               <ExternalLink className="w-3.5 h-3.5 stroke-[1.75]" />
             </a>
           )}
-          <MatchVote
-            item={trackToSavedItem(track, undefined, searchQuery)}
-            query={searchQuery}
-            artist={track.artist}
-            title={track.title}
-          />
+          {!hideScores && vote}
         </div>
       </div>
     </div>
