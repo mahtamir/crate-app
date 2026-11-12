@@ -192,7 +192,7 @@ function MainApp({ device }: { device: DeviceInfo }) {
         vibe: query,
         deviceId: device.deviceId,
         alreadyDug: seen,
-        filters: { followers: followerFilter, sort: sortBy, priority: matchPriority },
+        filters: { followers: followerFilter, sort: 'match', priority: matchPriority },
       });
       const more: Track[] = res.data.results || res.data.tracks || [];
       if (more.length > 0) {
@@ -369,7 +369,7 @@ function MainApp({ device }: { device: DeviceInfo }) {
         deezerId,
         filters: {
           followers: followerFilter,
-          sort: sortBy,
+          sort: 'match',
           priority: priorityOverride ?? matchPriority
         }
       });
@@ -834,10 +834,10 @@ function MainApp({ device }: { device: DeviceInfo }) {
               active={active}
               onClose={closeTopSheet}
               onPickArtist={(a) => {
-                if (artistPagesOn && a.id !== null) {
-                  openArtistPage({ name: a.name, artistId: a.id });
+                if (artistPagesOn) {
+                  openArtistPage({ name: a.name });
                 } else {
-                  // Artist pages are off (or this artist has no id): a tap is a fresh search for them, as typing the name would be.
+                  // Artist pages are off: a tap is a fresh search for them, as typing the name would be.
                   setVibe(a.name);
                   performSearch(a.name);
                 }

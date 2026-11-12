@@ -38,6 +38,10 @@ async function main() {
   // An artist with no Deezer id at all, found by name
   const nm = add({ artist: "Nameless", title: "N1", aid: null, fans: null, date: "2021-01-01", label: null });
   add({ artist: "Nameless", title: "N2", aid: null, fans: null, date: "2022-01-01", label: null });
+  // ONE artist, THREE Deezer entries: two profiles and a row with none, spelled slightly differently. They must read as one artist.
+  add({ artist: "Beta", title: "B1", aid: 11, fans: 900, date: "2022-05-05", label: "Minus" });
+  add({ artist: "Beta", title: "B2", aid: 12, fans: 20000, date: "2023-03-03", label: "Minus" });
+  add({ artist: "BETA", title: "B3", aid: null, fans: null, date: "2021-02-02", label: "Minus" });
 
   console.log("ARTIST BY ID");
   const p = db.artistPage({ artistId: 1 })!;
@@ -49,13 +53,24 @@ async function main() {
 
   console.log("\nARTIST FROM ONE OF THEIR TRACKS");
   const q = db.artistPage({ trackId: a1.id })!;
-  check("from a track id: the same page as by artist id", JSON.stringify(q.tracks.map((t) => t.id)) === JSON.stringify(p.tracks.map((t) => t.id)) && q.id === 1);
+  check("from a track id: the same page as by artist id", JSON.stringify(q.tracks.map((t) => t.id)) === JSON.stringify(p.tracks.map((t) => t.id)));
+  check("by name it is the same page again ('alpha' in any case)", JSON.stringify(db.artistPage({ name: "ALPHA" })!.tracks.map((t) => t.id)) === JSON.stringify(p.tracks.map((t) => t.id)));
   const z = db.artistPage({ artistId: 2 })!;
   check("Zed's page holds exactly Zed's two tracks (Zed Solo, and 'Zed, Alpha' which is under Zed's id) and none of Alpha's; the name is Zed", JSON.stringify(z.tracks.map((t) => t.title).sort()) === JSON.stringify(["Zed First", "Zed Solo"]) && z.name === "Zed" && z.totalTracks === 2, z.tracks.map((t) => t.title).join(", "));
 
   console.log("\nNO DEEZER ID, UNKNOWN AND EMPTY");
   const nl = db.artistPage({ trackId: nm.id })!;
-  check("an artist with no Deezer id is found by name through one of their tracks (both of theirs)", nl.id === null && nl.totalTracks === 2 && nl.name === "Nameless", JSON.stringify({ id: nl.id, n: nl.totalTracks }));
+  check("an artist with no Deezer id is found by name through one of their tracks (both of theirs)", nl.totalTracks === 2 && nl.name === "Nameless", JSON.stringify({ n: nl.totalTracks }));
+
+  console.log("\nTHE SAME ARTIST UNDER SEVERAL DEEZER ENTRIES (the bug seen on a live label page: one name listed twice)");
+  const beta = db.artistPage({ name: "Beta" })!;
+  check("name 'Beta' finds all three tracks: two profiles and the one with none, however it is cased", beta.totalTracks === 3 && JSON.stringify(beta.tracks.map((t) => t.title)) === JSON.stringify(["B2", "B1", "B3"]), beta.tracks.map((t) => t.title).join(","));
+  check("fans on the merged page are the highest of the three (20,000)", beta.fans === 20000, String(beta.fans));
+  check("from ONE profile's id or from ONE track, the page still holds all three", db.artistPage({ artistId: 11 })!.totalTracks === 3 && db.artistPage({ artistId: 12 })!.totalTracks === 3 && db.artistPage({ trackId: db.findByQuery("Beta - B1")!.id })!.totalTracks === 3);
+  const minus = db.labelArtists("Minus");
+  const betas = minus.artists.filter((a) => a.name.toLowerCase() === "beta");
+  check("on the label page 'Beta' is listed ONCE, with 3 tracks and the highest fans", betas.length === 1 && betas[0].tracks === 3 && betas[0].fans === 20000, JSON.stringify(betas));
+  check("no artist name appears twice on the label page", new Set(minus.artists.map((a) => a.name.toLowerCase())).size === minus.artists.length);
   check("a track or an artist id that is not in the library gives null, not an error", db.artistPage({ trackId: 999999 }) === null && db.artistPage({ artistId: 424242 }) === null && db.artistPage({}) === null);
 
   console.log("\nTHE CAP");
@@ -67,10 +82,6 @@ async function main() {
   const big = db.artistPage({ artistId: 777 })!;
   check("350 tracks: 300 are sent and the total still says 350", big.tracks.length === 300 && big.totalTracks === 350, `${big.tracks.length} of ${big.totalTracks}`);
   check("the library was not changed by reading", db.artistPage({ artistId: 1 })!.totalTracks === 6);
-
-  // The label page rows now carry the artist id
-  const lab = db.labelArtists("Minus");
-  check("label page rows carry the artist's Deezer id (Alpha 1, Zed 2)", lab.artists.find((a) => a.name === "Alpha")?.id === 1 && lab.artists.find((a) => a.name === "Zed")?.id === 2, JSON.stringify(lab.artists.map((a) => [a.name, a.id])));
 
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(failed ? `\n${failed} check(s) FAILED.` : "\nAll checks passed.");

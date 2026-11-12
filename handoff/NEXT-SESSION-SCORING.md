@@ -253,3 +253,20 @@ Also built: `soundscale`, `soundcase`, `votetest`, `admintest`; save + flag now 
   Mute, Armada, Shogun Audio, Kompakt, Columbia, RAM, Out of Line, !K7, Shall Not Fade, XL), from sources checked 2026-11. A label with no entry
   shows no bio; nothing is generated. Facts the sources disagreed on were left out. To add one: more than one source, keep it short, set `checked`.
   Re-check old ones. Tests in `scripts/labeltest.ts` (names match however spelled, no two bios share a name, length and date format).
+
+## 3j. Name-based artists, label facts, Popularity / Order controls (2026-11-12, branch `claude/switches-clean`)
+
+- **An artist on the label and artist pages is a NAME** (the first-named artist of a credit, case/accents/punctuation ignored; `engine/db.ts`
+  `artistKey`), not a Deezer id. A live label page listed "Fadi Mohem" twice because Deezer held two profiles for the artist (and a track can
+  have no profile). Now one entry, fans = the highest seen, the artist page holds every playable track by that name. Cost: two different artists
+  who share a name are merged. Cause on live not yet confirmed from live rows (read-only command given to Mahta); the planted test reproduces it.
+- **Label facts for every label** (computed, never written by hand): Deezer genre tags on at least a fifth of the tagged tracks (max 3), the
+  tempo the middle half of its tracks sit in (min-max when fewer than 8), first and last release year. Shown as one line on the label page;
+  the hand-written bios (`engine/labelBios.ts`) stay for the 15 big labels only.
+- **Filter bar:** tabs are now Popularity (was Size; says "how many fans the artist has on Deezer"), Match, and an Order icon that opens chips:
+  Best match / Closest tempo / Best key. The old sort (BPM low-high, high-low) was removed: it was an icon with no label and it ordered the
+  loaded matches by BPM, and the server applied it to the whole top 400 on the next search. Order is applied in the browser to the loaded
+  matches; the server always gets "match".
+- **Key dot only when the key is risky or clashes.** `npm run keyfit` on the live library: page one is 92% green, the first 64 92%, the
+  first 400 81%. Caveat: the "first 400" are already the top 400 by score, so this understates how much the ranking favours good keys.
+- Label and artist pages: rows are plain divider rows aligned with the header's left edge (no boxes, no indent).

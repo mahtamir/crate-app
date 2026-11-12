@@ -199,7 +199,8 @@ export const TrackCard: React.FC<TrackCardProps> = ({
               )}
               {track.key && (
                 <span className="text-[12px] font-black text-white leading-none" title={keyRel ? `Key: ${keyRel.label}` : undefined}>
-                  {keyRel && <span className={`inline-block w-1.5 h-1.5 rounded-full mr-1 align-middle ${TONE_DOT[keyRel.tone]}`} aria-hidden="true" />}
+                  {/* Only a key that is risky or clashes gets a dot: on page one about nine in ten mix with yours, so a dot on those said little. */}
+                  {keyRel && keyRel.tone !== 'good' && <span className={`inline-block w-1.5 h-1.5 rounded-full mr-1 align-middle ${TONE_DOT[keyRel.tone]}`} aria-hidden="true" />}
                   {track.key}
                   <span className="ml-1 text-[8px] font-bold uppercase tracking-wider text-[#A8A8B8]">Key</span>
                 </span>
