@@ -19,6 +19,8 @@ import * as taste from "./engine/taste";
 import { filterByFollowers, parseTier } from "./engine/filter";
 import { artistsOverlap } from "./engine/normalize";
 import type { AnalyzedTrack } from "./engine/types";
+import { MAX_QUERY_CHARS, cleanQuery } from "./engine/query";
+import { slidingLimiter } from "./engine/limit";
 
 dotenv.config();
 
@@ -81,6 +83,26 @@ async function startServer() {
   app.get("/api/ui-config", (_req, res) => {
     res.json({ hideScores: process.env.CRATE_HIDE_SCORES === "1" });
   });
+
+  // THE DOOR. The invite screen only lives in the browser; these routes used to answer anyone who could
+  // reach the server. Every call the app makes already carries the tester's device id, so the check is
+  // "is this device one we issued?" - the same check the saved-tracks and taste-test routes make.
+  //
+  // It is OFF by default so that turning this code on changes nothing for anyone. It always writes one
+  // "[GATE]" line when a call comes without a known device, so the log shows whether a real tester ever
+  // hits it BEFORE it is switched on. CRATE_REQUIRE_DEVICE=1 refuses those calls. Only exactly "1"
+  // counts: "0" or "true" do not switch it on.
+  const deviceGateOn = () => process.env.CRATE_REQUIRE_DEVICE === "1";
+  const passesGate = (deviceId: string, route: string): boolean => {
+    const known = !!deviceId && !!access.findDevice(deviceId);
+    if (!known) {
+      console.log(`[GATE] ${route}: ${deviceId ? "device id not known to this server" : "no device id"} - ${deviceGateOn() ? "refused" : "allowed, CRATE_REQUIRE_DEVICE is off"}`);
+    }
+    return known || !deviceGateOn();
+  };
+  const NOT_SIGNED_IN = "This device isn't signed in. Open your invite link, or sign in with your pass.";
+  // No tester writes ten feedback messages in ten minutes; a stuck button or a script does.
+  const feedbackLimiter = slidingLimiter(10 * 60 * 1000, 10);
 
   // Audio streaming proxy
   app.get("/api/audio-proxy", async (req, res) => {
@@ -447,6 +469,10 @@ async function startServer() {
   // FEEDBACK: in-app bug/idea/hello messages from testers, plus Mahta's replies to them
   app.post("/api/feedback", (req, res) => {
     const deviceId = typeof req.body?.deviceId === "string" ? req.body.deviceId : "";
+    if (!passesGate(deviceId, "feedback")) return res.status(403).json({ error: NOT_SIGNED_IN });
+    if (!feedbackLimiter.allow(deviceId || req.ip || "unknown")) {
+      return res.status(429).json({ error: "That's a lot of messages at once. Try again in a few minutes." });
+    }
     const category = typeof req.body?.category === "string" ? req.body.category : "";
     const message = typeof req.body?.message === "string" ? req.body.message : "";
     const attachment =
@@ -534,6 +560,7 @@ async function startServer() {
     // leaving for Spotify. Both carry the track id so the dashboard can show which tracks get used.
     const DETAIL_EVENTS = [...VOTE_EVENTS, "dislike_reason", "copy_link", "spotify_exit"];
     if (!deviceId || ![...["save", "unsave", "play"], ...DETAIL_EVENTS].includes(eventType)) return res.status(400).end();
+    if (!passesGate(deviceId, "track-event")) return res.status(403).end();
     // Only these carry detail, and it is capped: this endpoint is open to any tester, so it must
     // not be a way to write arbitrary text into the log.
     const detail = DETAIL_EVENTS.includes(eventType) && typeof req.body?.detail === "string"
@@ -667,7 +694,9 @@ async function startServer() {
   // SEARCH: analyze the seed (database first), grow the library around it, match against the library
   app.post("/api/search", async (req, res) => {
     try {
-      const query = typeof req.body?.vibe === "string" ? req.body.vibe.trim() : "";
+      const rawVibe = typeof req.body?.vibe === "string" ? req.body.vibe.trim() : "";
+      const query = cleanQuery(rawVibe);
+      if (rawVibe.length > MAX_QUERY_CHARS) console.log(`[SEARCH] text of ${rawVibe.length} characters cut to ${MAX_QUERY_CHARS}`);
       if (!query) {
         return res.status(400).json({ error: "Type an artist and track title to search." });
       }
@@ -686,6 +715,7 @@ async function startServer() {
             .slice(0, 500)
         : [];
       const deviceId = typeof req.body?.deviceId === "string" ? req.body.deviceId : null;
+      if (!passesGate(deviceId ?? "", "search")) return res.status(403).json({ error: NOT_SIGNED_IN });
       if (deviceId) access.logEvent(deviceId, "search", query);
 
       console.log(`\n[SEARCH] "${query}"`);

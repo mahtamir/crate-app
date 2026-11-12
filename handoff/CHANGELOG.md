@@ -11,6 +11,28 @@ fast-forward, so every commit hash below is unchanged.
 
 ---
 
+## 2026-11-11 (audit follow-up, branch `claude/tender-mccarthy-npwt5t`) - door and search-length fixes
+
+From the read-only audit of 2026-11-11. Nothing here changes what a tester sees. Tested on a throwaway
+database with no network; each test had a known-answer control.
+
+- **Search text is capped at 200 characters** (`engine/query.ts`, used in `server.ts`), and the "artist = the
+  first N words" guess in `engine/analyze.ts` stops at 8 words. Before, a query of N words cost N-1
+  sequential ReccoBeats lookups, and a ~120 KB query (1% of the allowed body) ran the process out of memory
+  (measured by the audit worker on a copy). For 1-9 word queries the new code is identical to the old
+  (3,600 random cases compared).
+- **`CRATE_REQUIRE_DEVICE` (off by default)** - see the switch table in `STATE.md`. Every call the app makes
+  already carries a device id; this makes the server check it for search, feedback and events, as it
+  already did for saved tracks and the taste test. Off = identical behaviour, plus a `[GATE]` log line.
+- **Feedback is limited to 10 messages per 10 minutes per device** (`engine/limit.ts`, in memory).
+- **Not done, on purpose:** limits keyed on IP address (waiting on whether a proxy sits in front of the app,
+  otherwise everyone shares one bucket and the admin can be locked out); `busy_timeout` (the database
+  driver is synchronous, so a wait would freeze the whole server instead of failing quietly - a trade-off,
+  not a free fix); a longer pass (a 4-digit pass cannot be made safe by rate limits alone: ~25 of 10,000
+  passes are taken, so any guess has a 0.25% chance of landing on someone).
+
+---
+
 ## 2026-10-15 (session started 2026-10-12, branch `claude/jolly-cerf-ptudnq`, merged to `main`)
 
 - **`da3b8b2`** — Hidden page **`/starttest`**: a blind listening test for one idea. Deezer picks
