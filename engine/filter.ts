@@ -30,6 +30,14 @@ export function inTier(fans: number | null, tier: FollowerTier): boolean {
   return tier === "underground" ? fans < 5000 : fans >= 5000 && fans <= 50000;
 }
 
+/** What an artist is called by size, from their Deezer fans. The same bands as `inTier` above, so a filter and a title never disagree:
+ *  under 5,000 = a hidden gem, 5,000-50,000 = rising, over 50,000 = established. null when the fan count is not known. */
+export type ArtistSize = "hidden_gem" | "rising" | "established";
+export function artistSize(fans: number | null | undefined): ArtistSize | null {
+  if (typeof fans !== "number") return null;
+  return fans < 5000 ? "hidden_gem" : fans <= 50000 ? "rising" : "established";
+}
+
 export function filterByFollowers(ranked: ScoredMatch[], tier: FollowerTier, depth = FILTER_DEPTH): ScoredMatch[] {
   if (tier === "any") return ranked;
   return ranked.slice(0, depth).filter((m) => inTier(m.track.artistFans, tier));

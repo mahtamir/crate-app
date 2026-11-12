@@ -16,7 +16,8 @@ import * as access from "./engine/access";
 import * as feedback from "./engine/feedback";
 import * as saved from "./engine/saved";
 import * as taste from "./engine/taste";
-import { filterByFollowers, parseTier } from "./engine/filter";
+import { artistSize, filterByFollowers, parseTier } from "./engine/filter";
+import { labelBio } from "./engine/labelBios";
 import { artistsOverlap } from "./engine/normalize";
 import type { AnalyzedTrack } from "./engine/types";
 import { MAX_QUERY_CHARS, cleanQuery } from "./engine/query";
@@ -78,8 +79,6 @@ function plainApiTrack(t: AnalyzedTrack) {
     loudness: orUndefined(t.loudness),
     album_title: orUndefined(t.albumTitle),
     label: orUndefined(t.label?.trim() || null),
-    follower_category: followerTier(t.artistFans),
-    artist_follower_count: orUndefined(t.artistFans),
     coverArt: t.coverUrl,
     previewUrl: t.previewUrl,
     preview_url: t.previewUrl,
@@ -150,7 +149,16 @@ async function startServer() {
     if (!name) return res.status(400).json({ error: "Which label?" });
     const page = db.labelArtists(name);
     if (deviceId && access.findDevice(deviceId)) access.logEvent(deviceId, "label_open", name.slice(0, 100));
-    res.json({ label: name, ...page });
+    // The fan count never leaves the server on this page: each artist carries a size title instead (hidden gem / rising /
+    // established, or null when not known). No dates either: the page is a plain roster.
+    res.json({
+      label: name,
+      // A short hand-written bio for the biggest labels (engine/labelBios.ts); null for every other label.
+      bio: labelBio(name),
+      totalArtists: page.totalArtists,
+      totalTracks: page.totalTracks,
+      artists: page.artists.map((a) => ({ name: a.name, id: a.id, size: artistSize(a.fans) })),
+    });
   });
 
   // The artist page: one artist's playable tracks, from what Crate holds (not their full catalogue), with the labels they
@@ -169,7 +177,7 @@ async function startServer() {
     const page = db.artistPage({ trackId, artistId });
     if (!page) return res.status(404).json({ error: "No playable tracks from this artist are in Crate." });
     if (deviceId && access.findDevice(deviceId)) access.logEvent(deviceId, "artist_open", page.name.slice(0, 100));
-    res.json({ id: page.id, name: page.name, fans: page.fans, labels: page.labels, totalTracks: page.totalTracks, tracks: page.tracks.map(plainApiTrack) });
+    res.json({ id: page.id, name: page.name, size: artistSize(page.fans), labels: page.labels.map((l) => l.name), totalTracks: page.totalTracks, tracks: page.tracks.map(plainApiTrack) });
   });
 
   // Audio streaming proxy

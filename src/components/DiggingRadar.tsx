@@ -314,12 +314,12 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
           {sortedTracks.length === 0 && tracks.length > 0 && (
             <div className="text-center py-8 px-4 bg-[#1a1a2e]/60 rounded-[4px] border border-[#47106B]/50 my-2">
               <p className="text-xs text-white font-sans font-bold uppercase">
-                No tracks match the "{followerFilter}" fan-count filter
+                No {followerFilter === 'underground' ? 'hidden gems' : 'rising artists'} in these matches
               </p>
               <p className="text-[11px] text-[#A8A8B8] mt-1 font-sans">
-                Of these {tracks.length} matches: {tierCounts.underground} Underground (&lt;5k fans),{' '}
-                {tierCounts.emerging} Emerging (5k–50k), {tierCounts.established} Established (50k+)
-                {tierCounts.unknown > 0 ? `, ${tierCounts.unknown} with an unknown fan count` : ''}.
+                Of these {tracks.length} matches: {tierCounts.underground} by hidden gems (under 5K fans),{' '}
+                {tierCounts.emerging} by rising artists (5K to 50K), {tierCounts.established} by established ones (over 50K)
+                {tierCounts.unknown > 0 ? `, ${tierCounts.unknown} where the artist's size is not known` : ''}.
                 Related artists in a search can genuinely skew this way — switch to "Any" to see them all.
               </p>
             </div>

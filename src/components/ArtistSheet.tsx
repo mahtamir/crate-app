@@ -2,8 +2,8 @@ import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { X, Loader2, Play, Pause, Disc, VolumeX } from 'lucide-react';
 import type { Track } from '../types';
-import { cn } from '../lib/utils';
 import { LabelLink } from './LabelLink';
+import { SIZE_TEXT, type ArtistSize } from '../lib/artistSize';
 
 /**
  * An artist's page: their playable tracks in Crate's library (not their whole catalogue) with BPM, key and label, the labels
@@ -14,23 +14,10 @@ import { LabelLink } from './LabelLink';
 interface ArtistData {
   id: number | null;
   name: string;
-  fans: number | null;
-  labels: { name: string; tracks: number }[];
+  size: ArtistSize | null;
+  labels: string[];
   totalTracks: number;
   tracks: Track[];
-}
-type SortKey = 'newest' | 'bpm' | 'title';
-
-const SORTS: { key: SortKey; text: string }[] = [
-  { key: 'newest', text: 'Newest' },
-  { key: 'bpm', text: 'BPM' },
-  { key: 'title', text: 'A–Z' },
-];
-
-function fansText(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(n >= 10_000_000 ? 0 : 1).replace(/\.0$/, '')}M`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(n >= 10_000 ? 0 : 1).replace(/\.0$/, '')}K`;
-  return String(n);
 }
 
 export const ArtistSheet: React.FC<{
@@ -49,7 +36,6 @@ export const ArtistSheet: React.FC<{
 }> = ({ name, artistId, trackId, deviceId, active, onClose, onOpenTrack, playingTrackId, loadingTrackId, isPaused, onTogglePlay }) => {
   const [data, setData] = useState<ArtistData | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [sort, setSort] = useState<SortKey>('newest');
 
   useEffect(() => {
     let cancelled = false;
@@ -67,10 +53,8 @@ export const ArtistSheet: React.FC<{
     return () => window.removeEventListener('keydown', onKey);
   }, [active, onClose]);
 
-  const tracks = data
-    ? sort === 'newest' ? data.tracks // the server sends them newest first
-      : [...data.tracks].sort((a, b) => sort === 'bpm' ? a.bpm - b.bpm || a.title.localeCompare(b.title) : a.title.localeCompare(b.title))
-    : [];
+  // The server sends the tracks newest release first.
+  const tracks = data ? data.tracks : [];
 
   return (
     <div
@@ -85,7 +69,7 @@ export const ArtistSheet: React.FC<{
           <h2 className="mt-1 text-[22px] leading-tight font-sans font-black tracking-tight text-white break-words">{data?.name ?? name}</h2>
           {data && (
             <p className="mt-1 text-[11.5px] font-sans text-[#A8A8B8] tabular-nums">
-              {data.fans !== null ? `${fansText(data.fans)} fans · ` : ''}{data.totalTracks} playable {data.totalTracks === 1 ? 'track' : 'tracks'} in Crate
+              {data.size ? `${SIZE_TEXT[data.size]} · ` : ''}{data.totalTracks} {data.totalTracks === 1 ? 'track' : 'tracks'} in Crate
             </p>
           )}
         </div>
@@ -108,27 +92,14 @@ export const ArtistSheet: React.FC<{
                 <div className="flex flex-wrap gap-1.5">
                   {data.labels.map((l) => (
                     <LabelLink
-                      key={l.name} label={l.name}
+                      key={l} label={l}
                       className="inline-flex items-center rounded-[4px] border-[1.5px] border-[#47106B]/70 px-2 py-1.5 text-[10.5px] font-mono uppercase tracking-wide text-[#c99ee8]"
-                    >
-                      {l.name}<span className="ml-1.5 text-[#A8A8B8]">{l.tracks}</span>
-                    </LabelLink>
+                    />
                   ))}
                 </div>
               </div>
             )}
-            <div className="flex items-center gap-1.5 py-3" role="group" aria-label="Sort the tracks">
-              {SORTS.map((s) => (
-                <button
-                  key={s.key} type="button" onClick={() => setSort(s.key)} aria-pressed={sort === s.key}
-                  className={cn(
-                    'h-8 px-3 rounded-[4px] border-[1.5px] text-[10.5px] font-sans font-bold uppercase tracking-wider transition-colors',
-                    sort === s.key ? 'border-[#7424A9] bg-[#7424A9]/20 text-white' : 'border-[#47106B]/60 text-[#A8A8B8] hover:text-white'
-                  )}
-                >{s.text}</button>
-              ))}
-            </div>
-            <ul className="flex flex-col gap-1.5">
+            <ul className="flex flex-col gap-1.5 pt-3">
               {tracks.map((t) => {
                 const hasPreview = !!t.previewUrl;
                 const isPlaying = playingTrackId === t.id && !isPaused;
@@ -150,7 +121,6 @@ export const ArtistSheet: React.FC<{
                       <div className="text-[11px] text-[#A8A8B8] font-sans tabular-nums truncate">
                         <span className="text-white font-bold">{t.bpm}</span> BPM
                         {t.key ? <> · <span className="text-white font-bold">{t.key}</span> key</> : null}
-                        {t.release_year ? ` · ${t.release_year}` : ''}
                       </div>
                       {t.label && t.label.trim() && <div className="text-[10px] font-mono uppercase tracking-wide text-[#c99ee8] truncate">{t.label.trim()}</div>}
                     </button>
@@ -159,7 +129,7 @@ export const ArtistSheet: React.FC<{
               })}
             </ul>
             <p className="mt-4 text-[11px] text-[#A8A8B8]/80 leading-snug">
-              Only what Crate has in its library, not their whole catalogue.
+              Only what's in Crate's library.
               {data.totalTracks > data.tracks.length ? ` Showing the first ${data.tracks.length} of ${data.totalTracks}.` : ''}
             </p>
           </>
