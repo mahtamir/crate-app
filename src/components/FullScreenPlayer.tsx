@@ -345,20 +345,20 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
             aria-label={!hasPreview ? 'No preview available' : isPlaying ? 'Pause' : 'Play'}
             title={!hasPreview ? 'No preview available for this track' : isPlaying ? 'Pause' : 'Play the preview'}
             className={cn(
-              'h-14 w-14 shrink-0 rounded-[4px] border-[1.5px] flex items-center justify-center transition-colors',
+              'h-10 w-10 shrink-0 rounded-full border-[1.5px] flex items-center justify-center transition-colors',
               hasPreview
-                ? 'bg-[#1F6131] border-[#2ebd54]/50 text-white hover:bg-[#2ebd54] hover:text-black cursor-pointer'
+                ? 'border-[#2ebd54]/70 bg-[#1F6131]/15 text-[#2ebd54] hover:bg-[#2ebd54] hover:text-black cursor-pointer'
                 : 'border-[#47106B]/60 text-[#A8A8B8]/60 cursor-default'
             )}
           >
             {!hasPreview ? (
-              <VolumeX className="w-6 h-6 stroke-[1.5]" />
+              <VolumeX className="w-4 h-4 stroke-[1.75]" />
             ) : isLoading ? (
-              <Loader2 className="w-6 h-6 animate-spin" />
+              <Loader2 className="w-4 h-4 animate-spin" />
             ) : isPlaying ? (
-              <Pause className="w-6 h-6 fill-current stroke-[1.5]" />
+              <Pause className="w-4 h-4 fill-current stroke-[1.5]" />
             ) : (
-              <Play className="w-6 h-6 fill-current ml-0.5 stroke-[1.5]" />
+              <Play className="w-4 h-4 fill-current ml-0.5 stroke-[1.5]" />
             )}
           </button>
           <div className="flex-1 min-w-0">
