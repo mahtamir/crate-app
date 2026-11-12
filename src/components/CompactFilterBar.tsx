@@ -25,17 +25,19 @@ export const CompactFilterBar: React.FC<CompactFilterBarProps> = ({
   return (
     <div className="w-full bg-[#041208] px-3 py-1.5 border-b-[1.5px] border-[#47106B]/30 shrink-0 select-none">
       <div className="flex items-center gap-2 w-full">
-        {/* Simplified Followers Filter: Any, Underground (<5k), Emerging (5k-50k) */}
+        {/* Artist size filter. The values are the old ones (the server reads them); the words say what they mean:
+            "underground" = under 5K fans = a hidden gem, "emerging" = 5K-50K fans = rising. */}
         <div className="relative flex-1 min-w-0">
           <select
             value={followerFilter}
             onChange={(e) => setFollowerFilter(e.target.value as FollowerFilterOption)}
             className="w-full h-8 pl-2 pr-5 text-[11px] font-sans font-bold bg-[#1a1a2e] text-white border-[1.5px] border-[#47106B] rounded-[4px] appearance-none focus:outline-none focus:border-[#1F6131] transition-colors cursor-pointer truncate"
-            aria-label="Filter by artist followers"
+            aria-label="Only show artists of this size, by how many fans they have"
+            title="Artist size: how many fans the artist has. Hidden gems are under 5K fans, rising artists 5K to 50K."
           >
-            <option value="any">Followers: Any</option>
-            <option value="underground">Underground (&lt; 5k)</option>
-            <option value="emerging">Emerging (5k–50k)</option>
+            <option value="any">Artist size: Any</option>
+            <option value="underground">Hidden gems · under 5K fans</option>
+            <option value="emerging">Rising · 5K to 50K fans</option>
           </select>
           <ChevronDown className="w-3.5 h-3.5 text-[#A8A8B8] absolute right-1.5 top-1/2 -translate-y-1/2 pointer-events-none" />
         </div>

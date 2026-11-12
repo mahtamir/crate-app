@@ -239,3 +239,17 @@ Also built: `soundscale`, `soundcase`, `votetest`, `admintest`; save + flag now 
 - Events: `label_open` and `artist_open` are written server-side for known devices (detail = the name). They are not in the admin tiles yet.
 - Not verified: a tap on an artist on the label page when artist pages are OFF runs a normal search (no internet in the test setup, so the
   results were not seen); real audio on the play buttons; how many live artists have only 1-3 stored tracks (run a read-only count first).
+
+## 3i. Artist size titles, label bios, simpler pages (2026-11-12, branch `claude/switches-clean`)
+
+- **No raw fan counts shown anywhere in the app.** Artists get a size title from their Deezer fans, in the same bands the follower filter uses
+  (`engine/filter.ts` `artistSize`, mirrored in `src/lib/artistSize.ts`): under 5,000 = Hidden gem, 5,000-50,000 = Rising, over 50,000 = Established,
+  no title when unknown. Shown on the label page rows, the artist page header and the artist picker. `/api/label` and `/api/artist` send the title,
+  never the number. The filter dropdown now reads "Artist size: Any / Hidden gems · under 5K fans / Rising · 5K to 50K fans" (values unchanged, so
+  the server filter is untouched). There is no "Established" filter option (it never existed); adding one changes what the filter returns.
+- **Label and artist pages are plainer:** no dates, no sort buttons, no per-label track counts, no years on track rows. The label page lists artists
+  A to Z; the artist page lists tracks newest release first.
+- **Label bios:** `engine/labelBios.ts`, hand-written for the 15 biggest labels in the live library (Hospital, Warp, Ninja Tune, Critical, Defected,
+  Mute, Armada, Shogun Audio, Kompakt, Columbia, RAM, Out of Line, !K7, Shall Not Fade, XL), from sources checked 2026-11. A label with no entry
+  shows no bio; nothing is generated. Facts the sources disagreed on were left out. To add one: more than one source, keep it short, set `checked`.
+  Re-check old ones. Tests in `scripts/labeltest.ts` (names match however spelled, no two bios share a name, length and date format).

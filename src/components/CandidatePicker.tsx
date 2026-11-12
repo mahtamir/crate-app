@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, Disc, Pause, Play } from 'lucide-react';
 import { ArtistOption, TitleCandidate } from '../types';
 import { audioEngine } from '../lib/audioEngine';
+import { artistSize, SIZE_TEXT, type ArtistSize } from '../lib/artistSize';
 
 type ArtistSort = 'popular' | 'newest' | 'album';
 
@@ -119,7 +120,7 @@ export const CandidatePicker: React.FC<Props> = ({ candidates, artistOptions = [
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-sans font-bold text-white group-hover:text-[#2ebd54] transition-colors truncate">{a.name}</p>
                   <p className="text-[10.5px] font-sans text-[#A8A8B8] truncate">
-                    {a.fans.toLocaleString()} fans{a.albums ? ` · ${a.albums} albums` : ''}
+                    {[artistSize(a.fans) ? SIZE_TEXT[artistSize(a.fans) as ArtistSize] : null, a.albums ? `${a.albums} albums` : null].filter(Boolean).join(' · ')}
                   </p>
                 </div>
               </button>

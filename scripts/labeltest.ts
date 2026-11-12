@@ -56,6 +56,25 @@ async function main() {
   check("a label nobody has, and an empty name, give an empty page (not an error)", db.labelArtists("Nobody Records").totalArtists === 0 && db.labelArtists("   ").artists.length === 0);
   check("the library was not changed by reading", db.labelArtists("Minus").totalTracks === 7);
 
+  console.log("\nARTIST SIZE TITLES (the same bands as the follower filter)");
+  const { artistSize, inTier } = await import("../engine/filter");
+  const cases: [number | null, string | null][] = [[0, "hidden_gem"], [4999, "hidden_gem"], [5000, "rising"], [50000, "rising"], [50001, "established"], [15_700_000, "established"], [null, null]];
+  check("under 5,000 = hidden gem; 5,000 to 50,000 = rising; over 50,000 = established; unknown = no title", cases.every(([f, want]) => artistSize(f) === want), cases.map(([f]) => `${f}->${artistSize(f)}`).join(" "));
+  check("the title and the filter never disagree at the edges: 4,999 is underground and 5,000 is not; 50,000 is emerging and 50,001 is not", inTier(4999, "underground") && !inTier(5000, "underground") && inTier(5000, "emerging") && inTier(50000, "emerging") && !inTier(50001, "emerging"));
+
+  console.log("\nLABEL BIOS");
+  const { labelBio, LABEL_BIOS } = await import("../engine/labelBios");
+  const { normalize } = await import("../engine/normalize");
+  const w = labelBio("Warp Records");
+  check("a bio is found for a label as stored, however it is spaced or cased ('  WARP records ')", w !== null && JSON.stringify(labelBio("  WARP records ")) === JSON.stringify(w) && w.since === 1989);
+  check("punctuation in a name does not matter ('!K7 Records' finds the bio, and so does 'K7 Records')", labelBio("!K7 Records")?.since === 1985 && labelBio("K7 Records")?.since === 1985);
+  check("a label with no bio, and an empty name, give null (nothing is made up)", labelBio("Nobody Records") === null && labelBio("") === null && labelBio("   ") === null);
+  check("every one of the 15 labels asked for has a bio under the name the library stores", ["Hospital Records", "Warp Records", "Ninja Tune", "Critical Music", "Defected Records", "Mute", "Armada Music", "Shogun Audio", "Kompakt", "Columbia", "RAM Records", "Out of Line Music", "!K7 Records", "Shall Not Fade", "XL Recordings"].every((n) => labelBio(n) !== null));
+  const seen = new Map<string, string>(); let clash = "";
+  for (const b of LABEL_BIOS) for (const n of b.names) { const k = normalize(n); if (seen.has(k) && seen.get(k) !== b.names[0]) clash = n; seen.set(k, b.names[0]); }
+  check("no two bios claim the same name", clash === "", clash);
+  check("every bio is short (4 to 230 characters), has a sane year, and a YYYY-MM checked date", LABEL_BIOS.every((b) => b.about.length >= 4 && b.about.length <= 230 && b.since >= 1850 && b.since <= 2026 && /^\d{4}-(0[1-9]|1[0-2])$/.test(b.checked)), LABEL_BIOS.filter((b) => b.about.length > 230).map((b) => `${b.names[0]}:${b.about.length}`).join(" "));
+
   console.log("\nTHE CAP AND THE SPEED (a made-up label of 700 artists, inside a 91,000-track library)");
   const raw = new (await import("node:sqlite")).DatabaseSync(process.env.CRATE_DB_PATH as string);
   raw.exec("BEGIN");
