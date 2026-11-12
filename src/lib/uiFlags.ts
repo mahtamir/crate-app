@@ -6,6 +6,7 @@ import axios from 'axios';
 
 let hideScores = false;
 let labelPages = false;
+let artistPages = false;
 const listeners = new Set<() => void>();
 
 function subscribe(fn: () => void): () => void {
@@ -25,6 +26,17 @@ export function setLabelPages(value: boolean): void {
   listeners.forEach((fn) => fn());
 }
 
+export function setArtistPages(value: boolean): void {
+  if (artistPages === value) return;
+  artistPages = value;
+  listeners.forEach((fn) => fn());
+}
+
+/** True when artist names are tappable and open the artist page (the server was started with CRATE_ARTIST_PAGES=1). */
+export function useArtistPages(): boolean {
+  return useSyncExternalStore(subscribe, () => artistPages, () => false);
+}
+
 /** True when label names are tappable and open the label page (the server was started with CRATE_LABEL_PAGES=1). */
 export function useLabelPages(): boolean {
   return useSyncExternalStore(subscribe, () => labelPages, () => false);
@@ -41,6 +53,7 @@ export async function loadUiFlags(): Promise<void> {
     const res = await axios.get('/api/ui-config');
     setHideScores(res.data?.hideScores === true);
     setLabelPages(res.data?.labelPages === true);
+    setArtistPages(res.data?.artistPages === true);
   } catch {
     // Keep the default: show everything.
   }

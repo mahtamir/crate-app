@@ -1,7 +1,7 @@
 import React from 'react';
 import { cn } from '../lib/utils';
 import { useLabelPages } from '../lib/uiFlags';
-import { openLabelPage } from '../lib/labelPage';
+import { openLabelPage } from '../lib/browse';
 
 /**
  * A record label's name. With the label pages switched on (CRATE_LABEL_PAGES=1) it is a button that opens that label's

@@ -4,6 +4,7 @@ import { SeedTrackData, Track } from '../types';
 import { cn } from '../lib/utils';
 import { CopyTrackButton } from './CopyTrackButton';
 import { LabelLink } from './LabelLink';
+import { ArtistLink } from './ArtistLink';
 
 interface SeedTrackHeaderProps {
   seedTrack: SeedTrackData;
@@ -108,7 +109,7 @@ export const SeedTrackHeader: React.FC<SeedTrackHeaderProps> = ({
             {seedTrack.title}
           </h3>
           <p className="text-[12px] text-[#A8A8B8] font-medium truncate font-sans">
-            {seedTrack.artist}
+            <ArtistLink name={seedTrack.artist} trackId={seedTrack.id} className="py-0.5" />
           </p>
           {/* The record label, in the same purple as on the match cards. Nothing is drawn when it is not known. */}
           {seedTrack.label && seedTrack.label.trim() && (

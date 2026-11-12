@@ -290,6 +290,8 @@ export function tracksMissingRelease(limit: number): AnalyzedTrack[] {
 export interface LabelArtist {
   /** Primary artist as the app shows it (the first name of a joint credit). */
   name: string;
+  /** Deezer's id for the artist, which the artist page is looked up by. null when a track never had one. */
+  id: number | null;
   /** Deezer fans, the highest seen on any of their tracks here. null when never looked up. */
   fans: number | null;
   /** Newest release date among their tracks on this label, YYYY-MM-DD. null when no usable date is stored. */
@@ -313,11 +315,11 @@ export function labelArtists(label: string): LabelPage {
     `SELECT artist, deezer_artist_id AS aid, artist_norm AS norm, artist_fans AS fans, release_date AS rd
      FROM tracks WHERE TRIM(label) = ? AND preview_url IS NOT NULL AND preview_url != ''`
   ).all(name) as { artist: string; aid: number | null; norm: string; fans: number | null; rd: string | null }[];
-  const groups = new Map<string, { names: Map<string, number>; fans: number | null; latest: string | null; tracks: number }>();
+  const groups = new Map<string, { id: number | null; names: Map<string, number>; fans: number | null; latest: string | null; tracks: number }>();
   for (const r of rows) {
     const key = r.aid !== null ? `id:${r.aid}` : `n:${r.norm}`;
     let g = groups.get(key);
-    if (!g) { g = { names: new Map(), fans: null, latest: null, tracks: 0 }; groups.set(key, g); }
+    if (!g) { g = { id: r.aid, names: new Map(), fans: null, latest: null, tracks: 0 }; groups.set(key, g); }
     const first = (r.artist.split(",")[0] ?? "").trim() || r.artist.trim();
     g.names.set(first, (g.names.get(first) ?? 0) + 1);
     if (typeof r.fans === "number" && (g.fans === null || r.fans > g.fans)) g.fans = r.fans;
@@ -326,10 +328,71 @@ export function labelArtists(label: string): LabelPage {
   }
   const all: LabelArtist[] = [...groups.values()].map((g) => ({
     name: [...g.names.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0],
-    fans: g.fans, latest: g.latest, tracks: g.tracks,
+    id: g.id, fans: g.fans, latest: g.latest, tracks: g.tracks,
   }));
   all.sort((a, b) => (a.latest === b.latest ? 0 : a.latest === null ? 1 : b.latest === null ? -1 : a.latest < b.latest ? 1 : -1) || a.name.localeCompare(b.name));
   return { artists: all.slice(0, LABEL_ARTIST_CAP), totalArtists: all.length, totalTracks: rows.length };
+}
+
+export interface ArtistPage {
+  /** Deezer's id for the artist (null only when the tracks never had one and the page was found by name). */
+  id: number | null;
+  /** As the app shows it: the first name of a joint credit. */
+  name: string;
+  fans: number | null;
+  /** Labels their playable tracks here came out on, most tracks first. */
+  labels: { name: string; tracks: number }[];
+  /** Their playable tracks, newest release first (unknown dates last), then by title. At most ARTIST_TRACK_CAP. */
+  tracks: AnalyzedTrack[];
+  /** How many playable tracks they have here in all (may be more than `tracks`). */
+  totalTracks: number;
+}
+export const ARTIST_TRACK_CAP = 300;
+
+/**
+ * One artist's page, from what Crate holds - not their full catalogue. Found by Deezer artist id when it is known (what the
+ * label page hands over), or from any one of their tracks (what a card hands over). Only tracks that carry that artist id
+ * count, so a track credited to them as a secondary name under someone else's id is not here. Only playable tracks.
+ * Read-only. null when the track or id is not in the library.
+ */
+export function artistPage(by: { trackId?: number; artistId?: number }): ArtistPage | null {
+  let aid: number | null = by.artistId ?? null;
+  let norm: string | null = null;
+  if (aid === null && by.trackId !== undefined) {
+    const t = db.prepare("SELECT deezer_artist_id AS aid, artist_norm AS norm FROM tracks WHERE id = ?").get(by.trackId) as { aid: number | null; norm: string } | undefined;
+    if (!t) return null;
+    aid = t.aid; norm = t.norm;
+  }
+  if (aid === null && norm === null) return null;
+  const rows = (aid !== null
+    ? db.prepare("SELECT * FROM tracks WHERE deezer_artist_id = ? AND preview_url IS NOT NULL AND preview_url != ''").all(aid)
+    : db.prepare("SELECT * FROM tracks WHERE artist_norm = ? AND preview_url IS NOT NULL AND preview_url != ''").all(norm)) as any[];
+  if (rows.length === 0) return null;
+  const tracks = rows.map(rowToTrack);
+  const names = new Map<string, number>();
+  const labels = new Map<string, number>();
+  let fans: number | null = null;
+  for (const t of tracks) {
+    const first = (t.artist.split(",")[0] ?? "").trim() || t.artist.trim();
+    names.set(first, (names.get(first) ?? 0) + 1);
+    if (typeof t.artistFans === "number" && (fans === null || t.artistFans > fans)) fans = t.artistFans;
+    const l = (t.label ?? "").trim();
+    if (l) labels.set(l, (labels.get(l) ?? 0) + 1);
+  }
+  const valid = (d: string | null) => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= "1900-01-01" ? d : null);
+  tracks.sort((a, b) => {
+    const da = valid(a.releaseDate), dbb = valid(b.releaseDate);
+    if (da !== dbb) return da === null ? 1 : dbb === null ? -1 : da < dbb ? 1 : -1;
+    return a.title.localeCompare(b.title);
+  });
+  return {
+    id: aid,
+    name: [...names.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0],
+    fans,
+    labels: [...labels.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([name, tracks]) => ({ name, tracks })),
+    tracks: tracks.slice(0, ARTIST_TRACK_CAP),
+    totalTracks: tracks.length,
+  };
 }
 
 /** Stores a track's release details. Called with a null label to record that there is none to find. */

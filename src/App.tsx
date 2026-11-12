@@ -27,9 +27,10 @@ import { getStoredDevice, pingDevice, fetchMyPass, DeviceInfo } from './lib/acce
 import { syncSavedWithServer } from './lib/savedSync';
 import { seedTrackToTrack } from './lib/trackDisplay';
 import { logTrackEvent } from './lib/tracking';
-import { loadUiFlags } from './lib/uiFlags';
-import { useOpenLabel, closeLabelPage } from './lib/labelPage';
+import { loadUiFlags, useArtistPages } from './lib/uiFlags';
+import { useSheetStack, closeTopSheet, closeAllSheets, openArtistPage } from './lib/browse';
 import { LabelSheet } from './components/LabelSheet';
+import { ArtistSheet } from './components/ArtistSheet';
 
 export default function App() {
   if (window.location.pathname === '/admin') {
@@ -102,8 +103,9 @@ function MainApp({ device }: { device: DeviceInfo }) {
   const [isInvitePanelOpen, setIsInvitePanelOpen] = useState(false);
   const [isWhatsNewOpen, setIsWhatsNewOpen] = useState(false);
   const [isSignOutOpen, setIsSignOutOpen] = useState(false);
-  // The label whose page is open (set by tapping a label name; see lib/labelPage). Null when none.
-  const openLabel = useOpenLabel();
+  // The label and artist pages that are open, bottom first (set by tapping a label or artist name; see lib/browse).
+  const sheets = useSheetStack();
+  const artistPagesOn = useArtistPages();
   const [hasUnread, setHasUnread] = useState(false);
 
   useEffect(() => {
@@ -287,9 +289,19 @@ function MainApp({ device }: { device: DeviceInfo }) {
   if (isInvitePanelOpen) backLayers.push(() => setIsInvitePanelOpen(false));
   if (isWhatsNewOpen) backLayers.push(() => setIsWhatsNewOpen(false));
   if (isSignOutOpen) backLayers.push(() => setIsSignOutOpen(false));
+  // One layer per open label/artist page, so Back peels them off one at a time.
+  for (let i = 0; i < sheets.length; i++) backLayers.push(closeTopSheet);
+  // The full-screen view is always the top layer when it is open: it closes itself when a page opens from inside it, and when
+  // it is opened from a page it sits above that page (see `elevated` below).
   if (isFullScreenPlayerOpen) backLayers.push(() => setIsFullScreenPlayerOpen(false));
-  // On top of everything else, so Back closes the label page first.
-  if (openLabel) backLayers.push(closeLabelPage);
+
+  // A label or artist page opened from inside the full-screen view would sit underneath it, so the full-screen view closes.
+  // (A track opened FROM a page does not change the number of pages, so it is left alone and sits above them.)
+  const prevSheetCount = useRef(0);
+  useEffect(() => {
+    if (sheets.length > prevSheetCount.current && isFullScreenPlayerOpen) setIsFullScreenPlayerOpen(false);
+    prevSheetCount.current = sheets.length;
+  }, [sheets.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const depth = backLayers.length;
   // Read by the popstate listener, which is registered once - so it always sees the current layers
@@ -327,6 +339,8 @@ function MainApp({ device }: { device: DeviceInfo }) {
   const performSearch = useCallback(async (searchQuery: string, priorityOverride?: MatchPriorityOption, continuingDig = false, artistId?: number, deezerId?: number) => {
     const query = searchQuery.trim();
     if (!query) return;
+    // A search from anywhere (a label or artist page, the full-screen view) lands on the results, so any open page closes.
+    closeAllSheets();
     // Stored BEFORE anything is cleared, so Back can put this exact list back rather than re-running it.
     pushSearchSnapshot();
     if (!continuingDig) dugTrail.current = [];
@@ -754,6 +768,7 @@ function MainApp({ device }: { device: DeviceInfo }) {
           isLoading={currentTrack ? loadingTrackId === currentTrack.id : false}
           auditionPhase={auditionPhase}
           auditionProgress={auditionProgress}
+          elevated={sheets.length > 0}
           onClose={() => setIsFullScreenPlayerOpen(false)}
           onTogglePlay={() => {
             if (currentTrack?.id === 'seed-track-reference' && seedTrack) {
@@ -806,20 +821,47 @@ function MainApp({ device }: { device: DeviceInfo }) {
           />
         )}
 
-        {openLabel && (
-          <LabelSheet
-            label={openLabel}
-            deviceId={device.deviceId}
-            onClose={closeLabelPage}
-            onSearchArtist={(name) => {
-              // A tap on an artist is a fresh search for them (not a step further into the current dig).
-              closeLabelPage();
-              setIsFullScreenPlayerOpen(false);
-              setVibe(name);
-              performSearch(name);
-            }}
-          />
-        )}
+        {sheets.map((sheet, i) => {
+          // Only the top page answers Esc, and not while the full-screen view (which answers it) is open.
+          const active = i === sheets.length - 1 && !isFullScreenPlayerOpen;
+          return sheet.kind === 'label' ? (
+            <LabelSheet
+              key={`${i}-label-${sheet.name}`}
+              label={sheet.name}
+              deviceId={device.deviceId}
+              active={active}
+              onClose={closeTopSheet}
+              onPickArtist={(a) => {
+                if (artistPagesOn && a.id !== null) {
+                  openArtistPage({ name: a.name, artistId: a.id });
+                } else {
+                  // Artist pages are off (or this artist has no id): a tap is a fresh search for them, as typing the name would be.
+                  setVibe(a.name);
+                  performSearch(a.name);
+                }
+              }}
+            />
+          ) : (
+            <ArtistSheet
+              key={`${i}-artist-${sheet.artistId ?? sheet.trackId}`}
+              name={sheet.name}
+              artistId={sheet.artistId}
+              trackId={sheet.trackId}
+              deviceId={device.deviceId}
+              active={active}
+              onClose={closeTopSheet}
+              onOpenTrack={(track) => {
+                // The track opens full-screen above the page; closing it returns to the page.
+                setCurrentTrack(track);
+                setIsFullScreenPlayerOpen(true);
+              }}
+              playingTrackId={playingTrackId}
+              loadingTrackId={loadingTrackId}
+              isPaused={isPaused}
+              onTogglePlay={(track) => toggleAudition(track)}
+            />
+          );
+        })}
 
         <FeedbackBubble deviceId={device.deviceId} hasDockedPlayer={!!currentTrack} />
       </div>

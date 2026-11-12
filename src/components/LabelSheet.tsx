@@ -5,11 +5,11 @@ import { cn } from '../lib/utils';
 
 /**
  * A label's page: the artists who have playable tracks on it in Crate's library, with their fan count and their newest
- * release date where known. Tapping an artist runs a search for them. It only shows what Crate holds - not the label's
+ * release date where known. Tapping an artist opens their page (or runs a search for them when the artist pages are off). It only shows what Crate holds - not the label's
  * whole catalogue - and says so.
  */
 
-interface LabelArtist { name: string; fans: number | null; latest: string | null; tracks: number }
+interface LabelArtist { name: string; id: number | null; fans: number | null; latest: string | null; tracks: number }
 interface LabelData { label: string; artists: LabelArtist[]; totalArtists: number; totalTracks: number }
 type SortKey = 'newest' | 'fans' | 'name';
 
@@ -33,9 +33,11 @@ function dateText(d: string): string {
 export const LabelSheet: React.FC<{
   label: string;
   deviceId: string;
+  /** Only the top page answers Esc. */
+  active: boolean;
   onClose: () => void;
-  onSearchArtist: (name: string) => void;
-}> = ({ label, deviceId, onClose, onSearchArtist }) => {
+  onPickArtist: (artist: { name: string; id: number | null }) => void;
+}> = ({ label, deviceId, active, onClose, onPickArtist }) => {
   const [data, setData] = useState<LabelData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sort, setSort] = useState<SortKey>('newest');
@@ -50,10 +52,11 @@ export const LabelSheet: React.FC<{
   }, [label, deviceId]);
 
   useEffect(() => {
+    if (!active) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [active, onClose]);
 
   const artists = data ? [...data.artists].sort((a, b) => {
     if (sort === 'name') return a.name.localeCompare(b.name);
@@ -111,11 +114,11 @@ export const LabelSheet: React.FC<{
             </div>
             <ul className="flex flex-col gap-1.5">
               {artists.map((a) => (
-                <li key={a.name}>
+                <li key={`${a.id ?? 'n'}-${a.name}`}>
                   <button
-                    type="button" onClick={() => onSearchArtist(a.name)}
+                    type="button" onClick={() => onPickArtist({ name: a.name, id: a.id })}
                     className="w-full min-h-[52px] flex items-center gap-3 rounded-[4px] border-[1.5px] border-[#47106B] bg-[#041208]/80 hover:border-[#7424A9] hover:bg-[#1a1a2e]/50 px-3 py-2 text-left transition-colors cursor-pointer"
-                    title={`Search for ${a.name}`}
+                    title={`${a.name}`}
                   >
                     <div className="min-w-0 flex-1">
                       <div className="text-[14px] font-bold text-white truncate font-sans">{a.name}</div>

@@ -11,6 +11,7 @@ import { MatchVote } from './MatchVote';
 import { useHideScores } from '../lib/uiFlags';
 import { CopyTrackButton } from './CopyTrackButton';
 import { LabelLink } from './LabelLink';
+import { ArtistLink } from './ArtistLink';
 import { trackToSavedItem } from '../lib/collections';
 import { logTrackEvent } from '../lib/tracking';
 import { displayArtist } from '../lib/trackDisplay';
@@ -38,6 +39,8 @@ interface FullScreenPlayerProps {
   /** Runs a fresh search using this track as the seed - offered when there's no active search to
    *  compare it against (e.g. opened straight from Saved). */
   onFindMatches?: (track: Track) => void;
+  /** Sit above the label and artist pages (z-index), for when a track was opened from one of them. */
+  elevated?: boolean;
 }
 
 function formatPercent(v: number | undefined): string {
@@ -70,7 +73,8 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
   onSeek,
   saveId,
   searchQuery,
-  onFindMatches
+  onFindMatches,
+  elevated = false
 }) => {
   // Empty until the real preview audio has been decoded
   const [waveformPeaks, setWaveformPeaks] = useState<number[]>([]);
@@ -186,7 +190,8 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
   return (
     <div
       className={cn(
-        "fixed inset-0 z-50 flex flex-col justify-between bg-[#041208] text-white overflow-y-auto overscroll-none",
+        "fixed inset-0 flex flex-col justify-between bg-[#041208] text-white overflow-y-auto overscroll-none",
+        elevated ? "z-[70]" : "z-50",
         !isDragging && "transition-transform duration-200 animate-in slide-in-from-bottom"
       )}
       style={{
@@ -319,7 +324,7 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
           <div className="flex items-center justify-center gap-2 mt-1 min-w-0">
             <CopyTrackButton artist={artist.name} title={track.title} trackId={track.id} query={searchQuery} variant="icon" />
             <p className="text-[13px] text-[#A8A8B8] font-medium truncate font-sans">
-              {artist.name}
+              <ArtistLink name={artist.name} trackId={isActiveSeed ? saveId : track.id} className="py-0.5" />
             </p>
           </div>
           {(track.label || track.catalog_number) && (
