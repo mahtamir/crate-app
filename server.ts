@@ -185,30 +185,23 @@ async function startServer() {
     res.json({ name: page.name, size: artistSize(page.fans), labels: page.labels.map((l) => l.name), totalTracks: page.totalTracks, tracks: page.tracks.map(plainApiTrack) });
   });
 
-  // Surprise Me - CRATE_NEW_HOME only (then 404, as if the route did not exist). One random
-  // underground track not claimed in the last 30 days (db.surprisePick). A tap is logged as
-  // "surprise_open" for known devices. See db.surprisePick for the exclusion rule.
+  // Surprise Me / Shuffle - CRATE_NEW_HOME only (then 404, as if the route did not exist). One
+  // random underground track, excluding whatever the client has already seen this session
+  // (?exclude=db-1,db-2,...) so hitting Shuffle never repeats. A tap is logged as "surprise_open"
+  // for known devices.
   app.get("/api/surprise", (req, res) => {
     if (process.env.CRATE_NEW_HOME !== "1") return res.status(404).json({ error: "Not available." });
     const deviceId = typeof req.query.deviceId === "string" ? req.query.deviceId : "";
     if (!passesGate(deviceId, "surprise")) return res.status(403).json({ error: NOT_SIGNED_IN });
-    const track = db.surprisePick();
+    const rawExclude = typeof req.query.exclude === "string" ? req.query.exclude : "";
+    const excludeIds = rawExclude.split(",")
+      .map((s) => Number(s.replace(/^db-/, "")))
+      .filter((n) => Number.isInteger(n) && n > 0)
+      .slice(0, 200);
+    const track = db.surprisePick(excludeIds);
     if (!track) return res.status(404).json({ error: "Nothing to surprise you with right now." });
     if (deviceId && access.findDevice(deviceId)) access.logEvent(deviceId, "surprise_open", `db-${track.id}`);
     res.json({ track: plainApiTrack(track) });
-  });
-
-  // Marks a Surprise Me track claimed - called right when it's saved or copied, so it sits out of
-  // the surprise pool for other testers for a while. CRATE_NEW_HOME only.
-  app.post("/api/surprise/claim", (req, res) => {
-    if (process.env.CRATE_NEW_HOME !== "1") return res.status(404).json({ error: "Not available." });
-    const deviceId = typeof req.body?.deviceId === "string" ? req.body.deviceId : "";
-    if (!passesGate(deviceId, "surprise-claim")) return res.status(403).json({ error: NOT_SIGNED_IN });
-    const rawId = typeof req.body?.trackId === "string" ? req.body.trackId : "";
-    const trackId = /^(db-)?\d{1,12}$/.test(rawId) ? Number(rawId.replace(/^db-/, "")) : undefined;
-    if (trackId === undefined) return res.status(400).json({ error: "Which track?" });
-    db.claimSurprise(trackId);
-    res.json({ ok: true });
   });
 
   // Browse Labels / Artists Crate Found (home doors) - CRATE_NEW_HOME only. Read-only, no outside calls.

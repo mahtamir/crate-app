@@ -1,8 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import axios from 'axios';
-import { Sparkles } from 'lucide-react';
+import { Sparkles, Shuffle } from 'lucide-react';
 import { currentDeviceId } from '../lib/savedPush';
-import { useSavedItems } from '../lib/collections';
 import { TrackCard } from './TrackCard';
 import type { Track } from '../types';
 
@@ -20,40 +19,30 @@ interface SurpriseMeProps {
 
 /**
  * CRATE_NEW_HOME only. One button, no explanation up front - tapping it reveals the track as the
- * exact same card as a real match (TrackCard), per Mahta's note: name, preview, waveform, actions,
- * all of it, not a custom mini-card. A short info bar below explains the claim rule.
- *
- * Saving it is what claims it (POST /api/surprise/claim), watched reactively via useSavedItems
- * rather than hooked into TrackCard's own save button - that keeps TrackCard untouched, and catches
- * a save made any way (the card's bookmark, the full-screen view it opens into, etc).
+ * exact same card as a real match (TrackCard): name, preview, waveform, actions, all of it. Shuffle
+ * gets another one without repeating anything already seen this visit (seenIds, sent to the server
+ * as ?exclude= - see db.surprisePick) - that's the whole bar for "not shit": no immediate repeats,
+ * not a scored recommendation.
  */
 export const SurpriseMe: React.FC<SurpriseMeProps> = ({
   playingTrackId, loadingTrackId, auditionPhase, auditionProgress, onToggleAudition, onOpenFullScreen, onSeekTrack,
 }) => {
   const [state, setState] = useState<'idle' | 'loading' | 'revealed' | 'empty' | 'error'>('idle');
   const [track, setTrack] = useState<Track | null>(null);
-  const savedItems = useSavedItems();
-  const claimedRef = useRef<Set<string>>(new Set());
+  const [seenIds, setSeenIds] = useState<string[]>([]);
 
-  // Fires once, the moment this exact track shows up in Saved - whichever button did it.
-  useEffect(() => {
-    if (!track) return;
-    const isSaved = savedItems.some((i) => i.id === track.id);
-    if (isSaved && !claimedRef.current.has(track.id)) {
-      claimedRef.current.add(track.id);
-      const deviceId = currentDeviceId();
-      if (deviceId) axios.post('/api/surprise/claim', { deviceId, trackId: track.id }).catch(() => {});
-    }
-  }, [savedItems, track]);
-
-  const reveal = async () => {
+  const reveal = async (exclude: string[]) => {
     setState('loading');
     try {
       const deviceId = currentDeviceId();
-      const res = await axios.get('/api/surprise', { params: deviceId ? { deviceId } : {} });
+      const params: Record<string, string> = {};
+      if (deviceId) params.deviceId = deviceId;
+      if (exclude.length) params.exclude = exclude.join(',');
+      const res = await axios.get('/api/surprise', { params });
       const t = res.data?.track as Track | undefined;
       if (!t) { setState('empty'); return; }
       setTrack(t);
+      setSeenIds((ids) => [...ids, t.id]);
       setState('revealed');
     } catch {
       setState('error');
@@ -64,7 +53,7 @@ export const SurpriseMe: React.FC<SurpriseMeProps> = ({
     return (
       <button
         type="button"
-        onClick={reveal}
+        onClick={() => reveal(seenIds)}
         disabled={state === 'loading'}
         className="w-full mx-auto max-w-sm rounded-[4px] border-[1.5px] border-[#1F6131] bg-[#1F6131]/10 hover:bg-[#1F6131]/20 px-4 py-3.5 flex items-center justify-center gap-2.5 transition-colors cursor-pointer disabled:opacity-60"
       >
@@ -82,7 +71,7 @@ export const SurpriseMe: React.FC<SurpriseMeProps> = ({
         <p className="text-[11.5px] text-[#A8A8B8] font-sans">
           {state === 'empty' ? "Nothing new to surprise you with right now — check back soon." : "Couldn't reach Crate — try again 🤷‍♀️"}
         </p>
-        <button type="button" onClick={reveal} className="mt-2 text-[10.5px] font-sans font-bold uppercase text-[#2ebd54]">
+        <button type="button" onClick={() => reveal(seenIds)} className="mt-2 text-[10.5px] font-sans font-bold uppercase text-[#2ebd54]">
           Try again
         </button>
       </div>
@@ -92,7 +81,7 @@ export const SurpriseMe: React.FC<SurpriseMeProps> = ({
   if (!track) return null;
 
   return (
-    <div className="w-full mx-auto max-w-sm flex flex-col gap-1.5">
+    <div className="w-full mx-auto max-w-sm flex flex-col gap-2">
       <TrackCard
         track={track}
         searchQuery={SURPRISE_QUERY}
@@ -104,9 +93,15 @@ export const SurpriseMe: React.FC<SurpriseMeProps> = ({
         onCardTap={() => onOpenFullScreen(track)}
         onSeek={onSeekTrack ? (ratio) => onSeekTrack(track, ratio) : undefined}
       />
-      <p className="px-1 text-[10px] font-sans text-[#6f7f75] leading-snug">
-        Only shown to you right now — save it and it's off the table for other testers for a month.
-      </p>
+      <button
+        type="button"
+        onClick={() => reveal(seenIds)}
+        disabled={state === 'loading'}
+        className="w-full rounded-[4px] border-[1.5px] border-[#47106B] hover:border-[#7424A9] px-3 py-2 flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
+      >
+        <Shuffle className="w-3.5 h-3.5 text-[#A8A8B8]" />
+        <span className="font-sans font-bold uppercase text-[11px] tracking-wide text-[#A8A8B8]">Shuffle</span>
+      </button>
     </div>
   );
 };
