@@ -210,7 +210,7 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
             <span className="text-[10px] font-sans font-black uppercase tracking-[0.18em] text-[#6f7f75]">
               What are you digging for
             </span>
-            <form onSubmit={submitHomeSearch} className="mt-2.5 w-full max-w-sm mx-auto flex items-center gap-2.5 bg-[#1a1a2e]/70 border-[1.5px] border-[#7424A9] rounded-[10px] px-4 py-3.5 shadow-[0_0_0_4px_rgba(116,36,169,0.08)]">
+            <form onSubmit={submitHomeSearch} className="mt-2.5 w-full max-w-sm mx-auto flex items-center gap-2.5 bg-[#1a1a2e]/70 border-[1.5px] border-[#7424A9] rounded-[4px] px-4 py-3.5 shadow-[0_0_0_4px_rgba(116,36,169,0.08)]">
               <Search className="w-5 h-5 text-[#2ebd54] shrink-0" />
               <input
                 type="text"
@@ -223,7 +223,15 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
           </div>
 
           <div className="w-full max-w-sm mx-auto mb-5">
-            <SurpriseMe />
+            <SurpriseMe
+              playingTrackId={playingTrackId}
+              loadingTrackId={loadingTrackId}
+              auditionPhase={auditionPhase}
+              auditionProgress={auditionProgress}
+              onToggleAudition={onToggleAudition}
+              onOpenFullScreen={onOpenFullScreen}
+              onSeekTrack={onSeekTrack}
+            />
           </div>
 
           {artistPagesOn && <ArtistsFoundRow />}

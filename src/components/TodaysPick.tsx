@@ -24,7 +24,7 @@ export const TodaysPick: React.FC<{ onOpen: (track: Track) => void }> = ({ onOpe
     <button
       type="button"
       onClick={() => onOpen(track)}
-      className="w-full flex items-center gap-2.5 px-3.5 py-2 mb-3 rounded-[6px] border-[1.5px] border-[#47106B]/60 bg-[#2a0f45]/40 hover:bg-[#2a0f45]/60 transition-colors cursor-pointer text-left"
+      className="w-full flex items-center gap-2.5 px-3.5 py-2 mb-3 rounded-[4px] border-[1.5px] border-[#47106B]/60 bg-[#2a0f45]/40 hover:bg-[#2a0f45]/60 transition-colors cursor-pointer text-left"
     >
       <div className="w-7 h-7 rounded-full bg-[#1F6131] flex items-center justify-center shrink-0">
         <Play className="w-3 h-3 text-[#2ebd54]" fill="currentColor" />

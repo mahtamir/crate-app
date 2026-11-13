@@ -21,7 +21,7 @@ export const LabelsDoor: React.FC = () => {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="w-full max-w-sm mx-auto mb-6 rounded-[10px] border-[1.5px] border-[#47106B] p-3.5 flex items-center justify-between cursor-pointer hover:border-[#7424A9] transition-colors"
+        className="w-full max-w-sm mx-auto mb-6 rounded-[4px] border-[1.5px] border-[#47106B] p-3.5 flex items-center justify-between cursor-pointer hover:border-[#7424A9] transition-colors"
       >
         <div className="flex items-center gap-2">
           <Tag className="w-4 h-4 text-[#9b39df]" />

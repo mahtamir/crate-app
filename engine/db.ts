@@ -64,12 +64,11 @@ db.exec(`
     note       TEXT,
     fetched_at TEXT NOT NULL
   );
-  -- CRATE_NEW_HOME / Surprise Me: a track saved or copied from a surprise pick sits out of the
-  -- surprise pool for a while, so it stays a one-person find rather than something everyone gets
-  -- handed. One row per claimed track; claimed_at is read back as "claimed in the last N days".
-  CREATE TABLE IF NOT EXISTS surprise_claims (
-    track_id   INTEGER PRIMARY KEY,
-    claimed_at TEXT NOT NULL
+  -- CRATE_NEW_HOME / Artists Crate Found: a hand-picked pool, not an algorithm guessing at
+  -- "recent" - the home door shows up to 10 of these, reshuffled once a day (dailyArtistPicks).
+  CREATE TABLE IF NOT EXISTS curated_artists (
+    artist   TEXT PRIMARY KEY,
+    added_at TEXT NOT NULL
   );
   -- CRATE_NEW_HOME / Mahta's Pick: a single row, whenever she sets one. No schedule - set it
   -- whenever, replace it whenever, or let it expire on its own. getDailyPick() returns null past
@@ -847,45 +846,67 @@ export function labelsBrowse(minArtists: number, limit: number): { label: string
 }
 
 const SURPRISE_FOLLOWER_CEILING = 5000;
-const SURPRISE_CLAIM_DAYS = 30;
 
 /**
- * One random underground track for Surprise Me - CRATE_NEW_HOME only. Excludes anything claimed
- * (saved or copied from a surprise pick) in the last 30 days, so a claimed track stays off the
- * table for everyone else for a while instead of being handed out again right away.
+ * One random underground track for Surprise Me / Shuffle - CRATE_NEW_HOME only. `excludeIds` is
+ * whatever the tester has already seen this session (sent by the client), so hitting Shuffle a few
+ * times in a row never hands back the same track twice - that's the whole "not shit" bar for a
+ * shuffle: no repeats, not a scored recommendation.
  */
-export function surprisePick(): AnalyzedTrack | null {
-  const cutoff = new Date(Date.now() - SURPRISE_CLAIM_DAYS * 86400000).toISOString();
+export function surprisePick(excludeIds: number[] = []): AnalyzedTrack | null {
+  const placeholders = excludeIds.map(() => "?").join(",");
   const row = db.prepare(
     `SELECT * FROM tracks
      WHERE preview_url IS NOT NULL AND preview_url != ''
        AND artist_fans IS NOT NULL AND artist_fans < ?
-       AND id NOT IN (SELECT track_id FROM surprise_claims WHERE claimed_at > ?)
+       ${excludeIds.length ? `AND id NOT IN (${placeholders})` : ""}
      ORDER BY RANDOM() LIMIT 1`
-  ).get(SURPRISE_FOLLOWER_CEILING, cutoff);
+  ).get(SURPRISE_FOLLOWER_CEILING, ...excludeIds);
   return row ? rowToTrack(row) : null;
 }
 
-/** Marks a track claimed right now - called when a surprise pick is saved or copied. */
-export function claimSurprise(trackId: number): void {
-  db.prepare(
-    "INSERT INTO surprise_claims (track_id, claimed_at) VALUES (?, ?) ON CONFLICT(track_id) DO UPDATE SET claimed_at = excluded.claimed_at"
-  ).run(trackId, new Date().toISOString());
+/**
+ * CRATE_NEW_HOME / Artists Crate Found. Adds a name to the hand-picked pool - validated against
+ * artistPage() first (the same lookup the artist page itself uses), so nothing goes in that can't
+ * actually open. Mirrors the bug this replaced: a raw multi-artist credit string ("A, B") read as
+ * one name opened nothing, because the real artist page matches individually credited names.
+ */
+export function addCuratedArtist(name: string): { ok: true } | { ok: false; error: string } {
+  const trimmed = name.trim();
+  if (!trimmed) return { ok: false, error: "Type an artist name." };
+  if (!artistPage({ name: trimmed })) return { ok: false, error: "No playable tracks from this artist are in Crate - check the spelling." };
+  db.prepare("INSERT OR REPLACE INTO curated_artists (artist, added_at) VALUES (?, ?)").run(trimmed, new Date().toISOString());
+  return { ok: true };
+}
+
+export function removeCuratedArtist(name: string): void {
+  db.prepare("DELETE FROM curated_artists WHERE artist = ?").run(name.trim());
+}
+
+export function listCuratedArtists(): { artist: string; addedAt: string }[] {
+  return (db.prepare("SELECT artist, added_at AS addedAt FROM curated_artists ORDER BY added_at DESC").all()) as
+    { artist: string; addedAt: string }[];
+}
+
+/** A small, stable (within one UTC day) string hash - good enough to seed a daily shuffle, not for anything else. */
+function dayHash(s: string): number {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) | 0;
+  return h >>> 0;
 }
 
 /**
- * CRATE_NEW_HOME only. Underground artists (same < 5k follower cutoff as Surprise Me) whose newest
- * track Crate holds was analyzed most recently - "artists Crate found" for the home door. Grouped
- * on the raw artist string, same approximation labelsBrowse makes, for the same reason.
+ * Up to `count` of the hand-picked pool, reshuffled once a day - stable all day, different the
+ * next, never growing past `count` ("don't make it infinite" - Mahta). All of the pool shows when
+ * it has `count` or fewer entries.
  */
-export function artistsRecentlyFound(limit: number): { artist: string; fans: number | null; foundAt: string }[] {
-  const rows = db.prepare(
-    `SELECT artist, MAX(artist_fans) AS fans, MAX(analyzed_at) AS foundAt
-     FROM tracks WHERE preview_url IS NOT NULL AND preview_url != ''
-       AND artist_fans IS NOT NULL AND artist_fans < ?
-     GROUP BY artist ORDER BY foundAt DESC LIMIT ?`
-  ).all(SURPRISE_FOLLOWER_CEILING, limit) as { artist: string; fans: number | null; foundAt: string }[];
-  return rows;
+export function dailyArtistPicks(count: number): string[] {
+  const pool = listCuratedArtists().map((r) => r.artist);
+  if (pool.length <= count) return pool;
+  const today = new Date().toISOString().slice(0, 10);
+  return [...pool]
+    .sort((a, b) => dayHash(today + a) - dayHash(today + b))
+    .slice(0, count);
 }
 
 const DAILY_PICK_HOURS = 24;
