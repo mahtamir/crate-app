@@ -898,15 +898,22 @@ function dayHash(s: string): number {
 /**
  * Up to `count` of the hand-picked pool, reshuffled once a day - stable all day, different the
  * next, never growing past `count` ("don't make it infinite" - Mahta). All of the pool shows when
- * it has `count` or fewer entries.
+ * it has `count` or fewer entries. Each comes with a real cover image - one of that artist's own
+ * tracks in Crate (artistPage's own lookup, so it's the same "does this name actually exist" check
+ * addCuratedArtist already made) - instead of a blank circle with just a letter in it.
  */
-export function dailyArtistPicks(count: number): string[] {
+export function dailyArtistPicks(count: number): { artist: string; coverUrl: string | null }[] {
   const pool = listCuratedArtists().map((r) => r.artist);
-  if (pool.length <= count) return pool;
-  const today = new Date().toISOString().slice(0, 10);
-  return [...pool]
-    .sort((a, b) => dayHash(today + a) - dayHash(today + b))
-    .slice(0, count);
+  const picked = pool.length <= count
+    ? pool
+    : (() => {
+        const today = new Date().toISOString().slice(0, 10);
+        return [...pool].sort((a, b) => dayHash(today + a) - dayHash(today + b)).slice(0, count);
+      })();
+  return picked.map((artist) => ({
+    artist,
+    coverUrl: artistPage({ name: artist })?.tracks.find((t) => t.coverUrl)?.coverUrl ?? null,
+  }));
 }
 
 const DAILY_PICK_HOURS = 24;
