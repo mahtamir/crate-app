@@ -135,6 +135,9 @@ export interface SearchResponse {
   unresolved_query?: string;
   disambiguation?: TitleCandidate[];
   artist_options?: ArtistOption[];
+  /** CRATE_NOTFOUND_FALLBACK only: the exact track wasn't found, so `disambiguation` is the
+   *  artist's catalogue offered instead, not a genuine "which did you mean". */
+  not_found_fallback?: boolean;
   filters_applied?: {
     followers?: string;
     sort?: string;

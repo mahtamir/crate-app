@@ -816,7 +816,13 @@ async function startServer() {
       }
 
       if (outcome.status === "ambiguous") {
-        console.log(`   -> ${outcome.candidates.length} artists share this title, asking which one`);
+        const artistName = outcome.candidates[0]?.catalogArtist;
+        const message = outcome.notFoundFallback
+          ? `Couldn't find that exact track. Here's what ${artistName ?? "this artist"} has:`
+          : "Pick the track you meant:";
+        console.log(outcome.notFoundFallback
+          ? `   -> exact track not found, offering ${artistName}'s catalogue instead (CRATE_NOTFOUND_FALLBACK)`
+          : `   -> ${outcome.candidates.length} artists share this title, asking which one`);
         return res.json({
           results: [],
           tracks: [],
@@ -824,7 +830,8 @@ async function startServer() {
           total_matches: 0,
           disambiguation: outcome.candidates,
           artist_options: outcome.artistOptions ?? [],
-          message: "Pick the track you meant:",
+          message,
+          not_found_fallback: !!outcome.notFoundFallback,
           analysis_attempts: outcome.attempts,
         });
       }

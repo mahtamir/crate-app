@@ -47,7 +47,12 @@ export type AnalysisOutcome =
   | { status: "analyzed"; track: AnalyzedTrack; fromCache: boolean; attempts: AnalysisAttempt[] }
   | { status: "not-found"; attempts: AnalysisAttempt[] }        // no source could identify the track
   | { status: "no-data"; artist: string; title: string; attempts: AnalysisAttempt[] }  // identified, but unmeasured
-  | { status: "ambiguous"; candidates: TitleCandidate[]; artistOptions?: ArtistOption[]; attempts: AnalysisAttempt[] }; // title alone matches several different artists
+  | {
+      status: "ambiguous"; candidates: TitleCandidate[]; artistOptions?: ArtistOption[]; attempts: AnalysisAttempt[];
+      /** True only when this came from CRATE_NOTFOUND_FALLBACK: the exact track was not found, so
+       *  the searched artist's catalogue is offered instead of a flat "couldn't find this one". */
+      notFoundFallback?: boolean;
+    }; // title alone matches several different artists
 
 function errText(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
@@ -98,6 +103,36 @@ async function catalogOutcome(artist: { id: number; name: string }, attempts: An
     })),
     attempts,
   };
+}
+
+/**
+ * CRATE_NOTFOUND_FALLBACK only. Called once everything else has failed to identify the exact track:
+ * tries each artist-guess split (the same splits identifyViaReccoBeats tries) as a Deezer artist
+ * search, and if exactly one artist matches a split, offers that artist's catalogue instead of a
+ * flat "not found" - e.g. "love touch - hame" finds nothing as a whole string, but "hame" alone is
+ * a real artist Deezer knows.
+ */
+async function fallbackArtistFromSplits(query: string, attempts: AnalysisAttempt[]): Promise<AnalysisOutcome | null> {
+  const tried = new Set<string>();
+  for (const guess of artistGuessSplits(query)) {
+    const key = normalize(guess);
+    if (!key || tried.has(key)) continue;
+    tried.add(key);
+    let matches: Awaited<ReturnType<typeof deezer.findArtistOptions>> = [];
+    try {
+      matches = await deezer.findArtistOptions(guess);
+    } catch (e) {
+      attempts.push({ step: "identify:artist-fallback", outcome: "error", detail: errText(e) });
+      continue;
+    }
+    if (matches.length !== 1) continue;
+    const out = await catalogOutcome(matches[0], attempts);
+    if (out && out.status === "ambiguous") {
+      attempts.push({ step: "identify:artist-fallback", outcome: "hit", detail: `"${guess}" -> ${matches[0].name}` });
+      return { ...out, notFoundFallback: true };
+    }
+  }
+  return null;
 }
 
 /** The pick-list for one specific artist - what tapping an artist in the "which did you mean" list asks for. */
@@ -265,6 +300,11 @@ export async function analyzeQuery(query: string): Promise<AnalysisOutcome> {
         artist = deezerTrack.artist.name;
         title = deezerTrack.title;
       } else {
+        // Off by default - only exactly "1" turns it on. Never silently changes what a tester sees.
+        if (process.env.CRATE_NOTFOUND_FALLBACK === "1") {
+          const fallback = await fallbackArtistFromSplits(query, attempts);
+          if (fallback) return fallback;
+        }
         return { status: "not-found", attempts };
       }
     }
