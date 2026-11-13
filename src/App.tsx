@@ -128,7 +128,10 @@ function MainApp({ device }: { device: DeviceInfo }) {
   const [queryAnalysis, setQueryAnalysis] = useState<QueryAnalysis | null>(null);
   const [disambiguation, setDisambiguation] = useState<TitleCandidate[] | null>(null);
   const [artistOptions, setArtistOptions] = useState<ArtistOption[]>([]);
-  useEffect(() => { if (!disambiguation) setArtistOptions([]); }, [disambiguation]);
+  // CRATE_NOTFOUND_FALLBACK: true when `disambiguation` is an artist's catalogue offered because
+  // the exact track wasn't found, not a genuine "which did you mean" - changes the banner wording.
+  const [notFoundFallback, setNotFoundFallback] = useState(false);
+  useEffect(() => { if (!disambiguation) { setArtistOptions([]); setNotFoundFallback(false); } }, [disambiguation]);
 
   // Simplified DJ Horizontal Filters: Followers and Sort
   const [followerFilter, setFollowerFilter] = useState<FollowerFilterOption>('any');
@@ -219,6 +222,7 @@ function MainApp({ device }: { device: DeviceInfo }) {
     queryAnalysis: QueryAnalysis | null;
     disambiguation: TitleCandidate[] | null;
     artistOptions: ArtistOption[];
+    notFoundFallback: boolean;
     searchError: string | null;
     dugTrail: number[];
   }
@@ -230,7 +234,7 @@ function MainApp({ device }: { device: DeviceInfo }) {
 
   const snapshotRef = useRef<SearchSnapshot | null>(null);
   snapshotRef.current = {
-    vibe, tracks, totalFound, pageSize, seedTrack, queryAnalysis, disambiguation, artistOptions, searchError,
+    vibe, tracks, totalFound, pageSize, seedTrack, queryAnalysis, disambiguation, artistOptions, notFoundFallback, searchError,
     dugTrail: [...dugTrail.current],
   };
 
@@ -256,6 +260,7 @@ function MainApp({ device }: { device: DeviceInfo }) {
     setQueryAnalysis(snap.queryAnalysis);
     setDisambiguation(snap.disambiguation);
     setArtistOptions(snap.artistOptions);
+    setNotFoundFallback(snap.notFoundFallback);
     setSearchError(snap.searchError);
   }, []);
 
@@ -269,6 +274,7 @@ function MainApp({ device }: { device: DeviceInfo }) {
     setSeedTrack(null);
     setQueryAnalysis(null);
     setDisambiguation(null);
+    setNotFoundFallback(false);
     setSearchError(null);
   }, []);
 
@@ -395,6 +401,7 @@ function MainApp({ device }: { device: DeviceInfo }) {
       if ((res.data.disambiguation && res.data.disambiguation.length > 0) || options.length > 0) {
         setArtistOptions(options);
         setDisambiguation(res.data.disambiguation || []);
+        setNotFoundFallback(!!res.data.not_found_fallback);
       } else if (res.data.message) {
         setSearchError(res.data.message);
       }
@@ -696,6 +703,7 @@ function MainApp({ device }: { device: DeviceInfo }) {
               searchError={searchError}
               disambiguation={disambiguation}
               artistOptions={artistOptions}
+              notFoundFallback={notFoundFallback}
               onSelectArtist={handleSelectArtist}
               onSelectCandidate={handleSelectCandidate}
               followerFilter={followerFilter}

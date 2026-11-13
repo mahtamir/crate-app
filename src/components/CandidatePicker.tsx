@@ -13,11 +13,15 @@ interface Props {
   candidates: TitleCandidate[];
   /** Artists the search text could mean - shown first, so a song with the same name never hides them. */
   artistOptions?: ArtistOption[];
+  /** CRATE_NOTFOUND_FALLBACK only: the exact track wasn't found, so this list is the searched
+   *  artist's catalogue offered instead - the banner must say so, not "tap one to dig from" as if
+   *  an artist name was all that was searched for. */
+  notFoundFallback?: boolean;
   onSelectArtist?: (artist: ArtistOption) => void;
   onSelect: (candidate: TitleCandidate) => void;
 }
 
-export const CandidatePicker: React.FC<Props> = ({ candidates, artistOptions = [], onSelectArtist, onSelect }) => {
+export const CandidatePicker: React.FC<Props> = ({ candidates, artistOptions = [], notFoundFallback = false, onSelectArtist, onSelect }) => {
   const singleArtist =
     candidates.length > 0 && candidates[0].catalogArtist && candidates.every((c) => c.catalogArtist === candidates[0].catalogArtist)
       ? candidates[0].catalogArtist
@@ -89,7 +93,9 @@ export const CandidatePicker: React.FC<Props> = ({ candidates, artistOptions = [
       <div className="p-3 bg-[#1a1a2e] border-[1.5px] border-[#7424A9]/50 text-white/90 rounded-[4px] text-xs flex items-center gap-2 mb-2 font-sans">
         <AlertCircle className="w-4 h-4 shrink-0 text-[#9b39df]" />
         <p className="leading-snug">
-          {singleArtist ? (
+          {singleArtist && notFoundFallback ? (
+            <>Didn't find that exact track. Here's what <span className="font-bold text-white">{singleArtist}</span> has:</>
+          ) : singleArtist ? (
             <>{candidates.length} tracks by <span className="font-bold text-white">{singleArtist}</span> · tap one to dig from</>
           ) : artistOptions.length > 0 ? (
             'Which did you mean?'

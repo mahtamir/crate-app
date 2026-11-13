@@ -21,6 +21,9 @@ interface DiggingRadarProps {
   searchError: string | null;
   disambiguation: TitleCandidate[] | null;
   artistOptions: ArtistOption[];
+  /** CRATE_NOTFOUND_FALLBACK only: `disambiguation` is a fallback (exact track not found) rather
+   *  than a genuine "which did you mean" - changes the banner CandidatePicker shows. */
+  notFoundFallback?: boolean;
   onSelectArtist: (artist: ArtistOption) => void;
   onSelectCandidate: (candidate: TitleCandidate) => void;
   followerFilter: FollowerFilterOption;
@@ -55,6 +58,7 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
   searchError,
   disambiguation,
   artistOptions,
+  notFoundFallback = false,
   onSelectArtist,
   onSelectCandidate,
   followerFilter,
@@ -179,7 +183,7 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
 
       {/* Several songs share the searched title, or an artist was searched: pick the track instead of guessing */}
       {disambiguation && (disambiguation.length > 0 || artistOptions.length > 0) && (
-        <CandidatePicker candidates={disambiguation} artistOptions={artistOptions} onSelectArtist={onSelectArtist} onSelect={onSelectCandidate} />
+        <CandidatePicker candidates={disambiguation} artistOptions={artistOptions} notFoundFallback={notFoundFallback} onSelectArtist={onSelectArtist} onSelect={onSelectCandidate} />
       )}
 
       {/* Startup Flow: 5 Pre-Curated Genre Entry Points - also shown below a "not found" message so the page never goes empty */}
