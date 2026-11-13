@@ -228,38 +228,12 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
 
           {artistPagesOn && <ArtistsFoundRow />}
           {labelPagesOn && <LabelsDoor />}
-
-          <div className="flex flex-col gap-2 w-full max-w-sm mx-auto">
-            <div className="flex items-center justify-between px-1 mb-0.5">
-              <span className="text-[10px] font-sans font-black uppercase tracking-wider text-[#A8A8B8]">
-                Curated Starting Crates
-              </span>
-            </div>
-            {curatedStartingOptions.map((option, idx) => (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => onSelectVibePreset(`${option.artist} - ${option.track}`)}
-                className="group p-3 rounded-[4px] bg-[#1a1a2e] border-[1.5px] border-[#47106B] hover:border-[#1F6131] hover:bg-[#1F6131]/10 text-left transition-all cursor-pointer flex items-center justify-between shadow-sm active:scale-[0.99]"
-              >
-                <div className="flex flex-col min-w-0 pr-2">
-                  <span className="text-xs font-sans font-black uppercase text-white group-hover:text-[#2ebd54] transition-colors truncate">
-                    {option.title}
-                  </span>
-                  <span className="text-[10.5px] font-sans text-[#A8A8B8] truncate mt-0.5">
-                    {option.artist} — {option.track}
-                  </span>
-                </div>
-                <div className="w-6 h-6 rounded-[2px] bg-[#041208] border border-[#47106B] flex items-center justify-center text-[#A8A8B8] group-hover:text-white group-hover:border-[#1F6131] shrink-0">
-                  <Sparkles className="w-3.5 h-3.5" />
-                </div>
-              </button>
-            ))}
-          </div>
         </div>
       )}
 
-      {/* Startup Flow: 5 Pre-Curated Genre Entry Points - also shown below a "not found" message so the page never goes empty */}
+      {/* Startup Flow: 5 Pre-Curated Genre Entry Points - also shown below a "not found" message so the page never goes empty.
+          CRATE_NEW_HOME deliberately does not use this: genre-named starting points contradict a scene/vibe-based engine
+          (Mahta, 2026-11-13) - the new home leans on Surprise Me and the Labels/Artists doors instead. */}
       {!newHome && tracks.length === 0 && !isSearching && !disambiguation && (
         <div className="flex-1 flex flex-col justify-center py-6 px-1 my-auto">
           {/* Header */}
