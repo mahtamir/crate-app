@@ -1,31 +1,50 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
-import { Sparkles, Disc, Bookmark, Copy, Check } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import { currentDeviceId } from '../lib/savedPush';
-import { trackToSavedItem, toggleSaved, useSavedItems } from '../lib/collections';
-import { copyToClipboard } from '../lib/clipboard';
+import { useSavedItems } from '../lib/collections';
+import { TrackCard } from './TrackCard';
 import type { Track } from '../types';
 
+const SURPRISE_QUERY = 'Surprise Me';
+
+interface SurpriseMeProps {
+  playingTrackId: string | null;
+  loadingTrackId: string | null;
+  auditionPhase: 'intro' | 'drop' | 'outro' | null;
+  auditionProgress: number;
+  onToggleAudition: (track: Track) => void;
+  onOpenFullScreen: (track: Track) => void;
+  onSeekTrack?: (track: Track, ratio: number) => void;
+}
+
 /**
- * CRATE_NEW_HOME only. One button, no explanation up front - tapping it is what reveals the track,
- * same as Mahta asked. Saving or copying the reveal marks it claimed on the server (db.claimSurprise
- * via POST /api/surprise/claim), which keeps it out of the surprise pool for other testers for a
- * while - the exclusivity rule from the design discussion. Just looking at it changes nothing.
+ * CRATE_NEW_HOME only. One button, no explanation up front - tapping it reveals the track as the
+ * exact same card as a real match (TrackCard), per Mahta's note: name, preview, waveform, actions,
+ * all of it, not a custom mini-card. A short info bar below explains the claim rule.
+ *
+ * Saving it is what claims it (POST /api/surprise/claim), watched reactively via useSavedItems
+ * rather than hooked into TrackCard's own save button - that keeps TrackCard untouched, and catches
+ * a save made any way (the card's bookmark, the full-screen view it opens into, etc).
  */
-export const SurpriseMe: React.FC = () => {
+export const SurpriseMe: React.FC<SurpriseMeProps> = ({
+  playingTrackId, loadingTrackId, auditionPhase, auditionProgress, onToggleAudition, onOpenFullScreen, onSeekTrack,
+}) => {
   const [state, setState] = useState<'idle' | 'loading' | 'revealed' | 'empty' | 'error'>('idle');
   const [track, setTrack] = useState<Track | null>(null);
-  const [copied, setCopied] = useState(false);
   const savedItems = useSavedItems();
-  const isSaved = track ? savedItems.some((i) => i.id === track.id) : false;
+  const claimedRef = useRef<Set<string>>(new Set());
 
-  const claim = (trackId: string) => {
-    const deviceId = currentDeviceId();
-    if (!deviceId) return;
-    axios.post('/api/surprise/claim', { deviceId, trackId }).catch(() => {
-      // Best-effort: if this fails the track just might surprise someone else again sooner.
-    });
-  };
+  // Fires once, the moment this exact track shows up in Saved - whichever button did it.
+  useEffect(() => {
+    if (!track) return;
+    const isSaved = savedItems.some((i) => i.id === track.id);
+    if (isSaved && !claimedRef.current.has(track.id)) {
+      claimedRef.current.add(track.id);
+      const deviceId = currentDeviceId();
+      if (deviceId) axios.post('/api/surprise/claim', { deviceId, trackId: track.id }).catch(() => {});
+    }
+  }, [savedItems, track]);
 
   const reveal = async () => {
     setState('loading');
@@ -41,32 +60,13 @@ export const SurpriseMe: React.FC = () => {
     }
   };
 
-  const handleSave = () => {
-    if (!track) return;
-    const item = trackToSavedItem(track, undefined, 'Surprise Me');
-    if (!item) return;
-    const nowSaved = toggleSaved(item);
-    if (nowSaved) claim(track.id);
-  };
-
-  const handleCopy = () => {
-    if (!track) return;
-    void copyToClipboard(`${track.artist} - ${track.title}`).then((ok) => {
-      if (ok) {
-        setCopied(true);
-        claim(track.id);
-        window.setTimeout(() => setCopied(false), 1500);
-      }
-    });
-  };
-
   if (state === 'idle' || state === 'loading') {
     return (
       <button
         type="button"
         onClick={reveal}
         disabled={state === 'loading'}
-        className="w-full mx-auto max-w-sm rounded-[10px] border-[1.5px] border-[#1F6131] bg-[#1F6131]/10 hover:bg-[#1F6131]/20 px-4 py-3.5 flex items-center justify-center gap-2.5 transition-colors cursor-pointer disabled:opacity-60"
+        className="w-full mx-auto max-w-sm rounded-[4px] border-[1.5px] border-[#1F6131] bg-[#1F6131]/10 hover:bg-[#1F6131]/20 px-4 py-3.5 flex items-center justify-center gap-2.5 transition-colors cursor-pointer disabled:opacity-60"
       >
         <Sparkles className={`w-[18px] h-[18px] text-[#2ebd54] ${state === 'loading' ? 'animate-pulse' : ''}`} />
         <span className="font-sans font-black uppercase text-[13.5px] tracking-wide text-white">
@@ -78,7 +78,7 @@ export const SurpriseMe: React.FC = () => {
 
   if (state === 'empty' || state === 'error') {
     return (
-      <div className="w-full mx-auto max-w-sm rounded-[10px] border-[1.5px] border-[#47106B]/60 px-4 py-3.5 text-center">
+      <div className="w-full mx-auto max-w-sm rounded-[4px] border-[1.5px] border-[#47106B]/60 px-4 py-3.5 text-center">
         <p className="text-[11.5px] text-[#A8A8B8] font-sans">
           {state === 'empty' ? "Nothing new to surprise you with right now — check back soon." : "Couldn't reach Crate — try again 🤷‍♀️"}
         </p>
@@ -92,36 +92,21 @@ export const SurpriseMe: React.FC = () => {
   if (!track) return null;
 
   return (
-    <div className="w-full mx-auto max-w-sm rounded-[10px] border-[1.5px] border-[#1F6131] bg-[#1F6131]/10 p-3.5 flex items-center gap-3">
-      <div className="w-12 h-12 rounded-[6px] overflow-hidden bg-[#1a1a2e] border-[1.5px] border-[#47106B] shrink-0 flex items-center justify-center">
-        {track.coverArt ? (
-          <img src={track.coverArt} alt="" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
-        ) : (
-          <Disc className="w-5 h-5 text-[#A8A8B8]" />
-        )}
-      </div>
-      <div className="flex-1 min-w-0">
-        <p className="text-[13px] font-sans font-bold text-white truncate">{track.title}</p>
-        <p className="text-[11px] font-sans text-[#A8A8B8] truncate mt-0.5">{track.artist}</p>
-      </div>
-      <button
-        type="button"
-        onClick={handleCopy}
-        className="w-8 h-8 rounded-[4px] border-[1.5px] border-[#47106B]/60 flex items-center justify-center text-[#A8A8B8] hover:text-[#2ebd54] hover:border-[#1F6131] shrink-0 cursor-pointer"
-        aria-label="Copy track"
-      >
-        {copied ? <Check className="w-3.5 h-3.5 text-[#2ebd54]" /> : <Copy className="w-3.5 h-3.5" />}
-      </button>
-      <button
-        type="button"
-        onClick={handleSave}
-        className={`w-8 h-8 rounded-[4px] border-[1.5px] flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
-          isSaved ? 'border-[#2ebd54] bg-[#2ebd54]/20 text-[#2ebd54]' : 'border-[#47106B]/60 text-[#A8A8B8] hover:text-[#2ebd54] hover:border-[#1F6131]'
-        }`}
-        aria-label={isSaved ? 'Saved' : 'Save track'}
-      >
-        <Bookmark className="w-3.5 h-3.5" fill={isSaved ? 'currentColor' : 'none'} />
-      </button>
+    <div className="w-full mx-auto max-w-sm flex flex-col gap-1.5">
+      <TrackCard
+        track={track}
+        searchQuery={SURPRISE_QUERY}
+        isPlaying={playingTrackId === track.id}
+        isLoading={loadingTrackId === track.id}
+        auditionPhase={playingTrackId === track.id ? auditionPhase : null}
+        auditionProgress={auditionProgress}
+        onTapAudition={() => onToggleAudition(track)}
+        onCardTap={() => onOpenFullScreen(track)}
+        onSeek={onSeekTrack ? (ratio) => onSeekTrack(track, ratio) : undefined}
+      />
+      <p className="px-1 text-[10px] font-sans text-[#6f7f75] leading-snug">
+        Only shown to you right now — save it and it's off the table for other testers for a month.
+      </p>
     </div>
   );
 };

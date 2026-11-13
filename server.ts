@@ -219,7 +219,28 @@ async function startServer() {
 
   app.get("/api/home-artists", (req, res) => {
     if (process.env.CRATE_NEW_HOME !== "1") return res.status(404).json({ error: "Not available." });
-    res.json({ artists: db.artistsRecentlyFound(20) });
+    res.json({ artists: db.dailyArtistPicks(10) });
+  });
+
+  // Admin: the hand-picked artist pool. Always open (same reasoning as the daily-pick admin routes)
+  // so Mahta can build the pool before turning CRATE_NEW_HOME on for testers.
+  app.get("/api/admin/curated-artists", (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    res.json({ artists: db.listCuratedArtists() });
+  });
+
+  app.post("/api/admin/curated-artists", (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    const name = typeof req.body?.artist === "string" ? req.body.artist.trim().slice(0, 120) : "";
+    const result = db.addCuratedArtist(name);
+    res.status(result.ok ? 200 : 400).json(result);
+  });
+
+  app.post("/api/admin/curated-artists/remove", (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    const name = typeof req.body?.artist === "string" ? req.body.artist.trim() : "";
+    db.removeCuratedArtist(name);
+    res.json({ ok: true });
   });
 
   // Mahta's Pick. The public read is CRATE_NEW_HOME only; the admin routes stay open so she can set
