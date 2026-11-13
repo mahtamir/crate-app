@@ -28,7 +28,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     icon: 'EyeOff',
     tag: 'Improved',
     title: 'Rates? Dead.',
-    body: 'Those /10 numbers were bullshitting you, so I killed them. Guess what replaced them? Nothing — you don’t need a number when the whole list is already synced on tempo, key and energy. Just trust it, babe.',
+    body: 'Couldn’t fully trust them, so they’re gone. The list’s curated by mood and scene now — not genre.',
   },
   {
     id: '2026-11-12-label-elevate',
