@@ -64,6 +64,13 @@ db.exec(`
     note       TEXT,
     fetched_at TEXT NOT NULL
   );
+  -- CRATE_NEW_HOME / Surprise Me: a track saved or copied from a surprise pick sits out of the
+  -- surprise pool for a while, so it stays a one-person find rather than something everyone gets
+  -- handed. One row per claimed track; claimed_at is read back as "claimed in the last N days".
+  CREATE TABLE IF NOT EXISTS surprise_claims (
+    track_id   INTEGER PRIMARY KEY,
+    claimed_at TEXT NOT NULL
+  );
 `);
 // Migration for databases created before album_title existed - CREATE TABLE IF NOT EXISTS above
 // is a no-op on an already-existing table, so an older table needs the column added by hand.
@@ -810,6 +817,33 @@ export function samplePlayableInBand(lo: number, hi: number, limit: number): Ana
      ORDER BY RANDOM() LIMIT ?`
   ).all(lo, hi, limit);
   return (rows as any[]).map(rowToTrack);
+}
+
+const SURPRISE_FOLLOWER_CEILING = 5000;
+const SURPRISE_CLAIM_DAYS = 30;
+
+/**
+ * One random underground track for Surprise Me - CRATE_NEW_HOME only. Excludes anything claimed
+ * (saved or copied from a surprise pick) in the last 30 days, so a claimed track stays off the
+ * table for everyone else for a while instead of being handed out again right away.
+ */
+export function surprisePick(): AnalyzedTrack | null {
+  const cutoff = new Date(Date.now() - SURPRISE_CLAIM_DAYS * 86400000).toISOString();
+  const row = db.prepare(
+    `SELECT * FROM tracks
+     WHERE preview_url IS NOT NULL AND preview_url != ''
+       AND artist_fans IS NOT NULL AND artist_fans < ?
+       AND id NOT IN (SELECT track_id FROM surprise_claims WHERE claimed_at > ?)
+     ORDER BY RANDOM() LIMIT 1`
+  ).get(SURPRISE_FOLLOWER_CEILING, cutoff);
+  return row ? rowToTrack(row) : null;
+}
+
+/** Marks a track claimed right now - called when a surprise pick is saved or copied. */
+export function claimSurprise(trackId: number): void {
+  db.prepare(
+    "INSERT INTO surprise_claims (track_id, claimed_at) VALUES (?, ?) ON CONFLICT(track_id) DO UPDATE SET claimed_at = excluded.claimed_at"
+  ).run(trackId, new Date().toISOString());
 }
 
 export function libraryShape(): { tracks: number; artists: number; inCoreTempoBand: number } {
