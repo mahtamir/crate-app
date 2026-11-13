@@ -7,6 +7,7 @@ import axios from 'axios';
 let hideScores = false;
 let labelPages = false;
 let artistPages = false;
+let newHome = false;
 const listeners = new Set<() => void>();
 
 function subscribe(fn: () => void): () => void {
@@ -32,6 +33,12 @@ export function setArtistPages(value: boolean): void {
   listeners.forEach((fn) => fn());
 }
 
+export function setNewHome(value: boolean): void {
+  if (newHome === value) return;
+  newHome = value;
+  listeners.forEach((fn) => fn());
+}
+
 /** True when artist names are tappable and open the artist page (the server was started with CRATE_ARTIST_PAGES=1). */
 export function useArtistPages(): boolean {
   return useSyncExternalStore(subscribe, () => artistPages, () => false);
@@ -47,6 +54,11 @@ export function useHideScores(): boolean {
   return useSyncExternalStore(subscribe, () => hideScores, () => false);
 }
 
+/** True when the redesigned home screen (center search, Surprise Me, doors) is on - the server was started with CRATE_NEW_HOME=1. */
+export function useNewHome(): boolean {
+  return useSyncExternalStore(subscribe, () => newHome, () => false);
+}
+
 /** Read once at start. Any failure leaves the scores showing. */
 export async function loadUiFlags(): Promise<void> {
   try {
@@ -54,6 +66,7 @@ export async function loadUiFlags(): Promise<void> {
     setHideScores(res.data?.hideScores === true);
     setLabelPages(res.data?.labelPages === true);
     setArtistPages(res.data?.artistPages === true);
+    setNewHome(res.data?.newHome === true);
   } catch {
     // Keep the default: show everything.
   }

@@ -1,13 +1,17 @@
 import React, { useMemo, useEffect, useState } from 'react';
-import { Disc, AlertCircle, Sparkles } from 'lucide-react';
+import { Disc, AlertCircle, Sparkles, Search } from 'lucide-react';
 import { Track, QueryAnalysis, SeedTrackData, TitleCandidate, ArtistOption } from '../types';
 import { TrackCard } from './TrackCard';
 import { CandidatePicker } from './CandidatePicker';
 import { SeedTrackHeader } from './SeedTrackHeader';
+import { SurpriseMe } from './SurpriseMe';
+import { TodaysPick } from './TodaysPick';
+import { ArtistsFoundRow } from './ArtistsFoundRow';
+import { LabelsDoor } from './LabelsDoor';
 import { FollowerFilterOption, SortOption } from './CompactFilterBar';
 import { seedTrackToTrack } from '../lib/trackDisplay';
 import { artistSize, SIZE_RANGE } from '../lib/artistSize';
-import { useHideScores } from '../lib/uiFlags';
+import { useHideScores, useNewHome, useLabelPages, useArtistPages } from '../lib/uiFlags';
 import { TONE_DOT, pitchGap } from '../lib/mix';
 
 interface DiggingRadarProps {
@@ -168,6 +172,16 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
   };
 
   const hideScores = useHideScores();
+  const newHome = useNewHome();
+  // The doors only work if their destination is also on - no point pointing at a page that 404s.
+  const labelPagesOn = useLabelPages();
+  const artistPagesOn = useArtistPages();
+  const [homeSearch, setHomeSearch] = useState('');
+  const submitHomeSearch = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    const q = homeSearch.trim();
+    if (q) onSelectVibePreset(q);
+  };
   const isSeedPlaying = playingTrackId === 'seed-track-reference';
   const isSeedLoading = loadingTrackId === 'seed-track-reference';
 
@@ -186,8 +200,41 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
         <CandidatePicker candidates={disambiguation} artistOptions={artistOptions} notFoundFallback={notFoundFallback} onSelectArtist={onSelectArtist} onSelect={onSelectCandidate} />
       )}
 
-      {/* Startup Flow: 5 Pre-Curated Genre Entry Points - also shown below a "not found" message so the page never goes empty */}
-      {tracks.length === 0 && !isSearching && !disambiguation && (
+      {/* CRATE_NEW_HOME: center search + Surprise Me, above the same starting crates as today */}
+      {newHome && tracks.length === 0 && !isSearching && !disambiguation && (
+        <div className="flex-1 flex flex-col py-2.5 px-1">
+          <div className="w-full max-w-sm mx-auto px-2.5">
+            <TodaysPick onOpen={onOpenFullScreen} />
+          </div>
+          <div className="text-center mb-4 px-3 mt-2.5">
+            <span className="text-[10px] font-sans font-black uppercase tracking-[0.18em] text-[#6f7f75]">
+              What are you digging for
+            </span>
+            <form onSubmit={submitHomeSearch} className="mt-2.5 w-full max-w-sm mx-auto flex items-center gap-2.5 bg-[#1a1a2e]/70 border-[1.5px] border-[#7424A9] rounded-[10px] px-4 py-3.5 shadow-[0_0_0_4px_rgba(116,36,169,0.08)]">
+              <Search className="w-5 h-5 text-[#2ebd54] shrink-0" />
+              <input
+                type="text"
+                value={homeSearch}
+                onChange={(e) => setHomeSearch(e.target.value)}
+                placeholder="Artist and track title…"
+                className="flex-1 min-w-0 bg-transparent outline-none text-[15px] font-sans text-white placeholder:text-[#6f7f75]"
+              />
+            </form>
+          </div>
+
+          <div className="w-full max-w-sm mx-auto mb-5">
+            <SurpriseMe />
+          </div>
+
+          {artistPagesOn && <ArtistsFoundRow />}
+          {labelPagesOn && <LabelsDoor />}
+        </div>
+      )}
+
+      {/* Startup Flow: 5 Pre-Curated Genre Entry Points - also shown below a "not found" message so the page never goes empty.
+          CRATE_NEW_HOME deliberately does not use this: genre-named starting points contradict a scene/vibe-based engine
+          (Mahta, 2026-11-13) - the new home leans on Surprise Me and the Labels/Artists doors instead. */}
+      {!newHome && tracks.length === 0 && !isSearching && !disambiguation && (
         <div className="flex-1 flex flex-col justify-center py-6 px-1 my-auto">
           {/* Header */}
           <div className="text-center mb-5">

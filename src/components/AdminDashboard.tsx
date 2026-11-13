@@ -3,6 +3,7 @@ import axios from 'axios';
 import { LabPanel } from './LabPanel';
 import { GrowthPanel } from './GrowthPanel';
 import { OutreachPanel } from './OutreachPanel';
+import { PickPanel } from './PickPanel';
 import { Loader2, Lock, Copy, Check, Share2, Trash2, Image as ImageIcon, Mic } from 'lucide-react';
 import { copyToClipboard } from '../lib/clipboard';
 import { buildInviteUrl } from '../lib/access';
@@ -585,7 +586,7 @@ export const AdminDashboard: React.FC = () => {
   const [isCreating, setIsCreating] = useState(false);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [copyFailedCode, setCopyFailedCode] = useState<string | null>(null);
-  const [tab, setTab] = useState<'testers' | 'feedback' | 'library' | 'lab' | 'growth' | 'outreach'>('testers');
+  const [tab, setTab] = useState<'testers' | 'feedback' | 'library' | 'lab' | 'growth' | 'outreach' | 'pick'>('testers');
   // Total = everything since the start; week = the last 7 days. Drives the tiles and each tester's counts.
   const [range, setRange] = useState<Range>('total');
 
@@ -757,12 +758,22 @@ export const AdminDashboard: React.FC = () => {
           >
             Outreach
           </button>
+          <button
+            onClick={() => setTab('pick')}
+            className={`px-3.5 h-8 rounded-[4px] text-[11px] font-extrabold uppercase tracking-wider border-[1.5px] ${
+              tab === 'pick' ? 'bg-[#7424A9]/20 border-[#7424A9] text-white' : 'border-transparent text-[#A8A8B8] hover:text-white'
+            }`}
+          >
+            Pick
+          </button>
         </div>
 
         {tab === 'growth' ? (
           <GrowthPanel adminKey={key} />
         ) : tab === 'outreach' ? (
           <OutreachPanel adminKey={key} />
+        ) : tab === 'pick' ? (
+          <PickPanel adminKey={key} />
         ) : tab === 'lab' ? (
           <LabPanel adminKey={key} />
         ) : tab === 'library' ? (
