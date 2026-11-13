@@ -5,10 +5,13 @@ import { TrackCard } from './TrackCard';
 import { CandidatePicker } from './CandidatePicker';
 import { SeedTrackHeader } from './SeedTrackHeader';
 import { SurpriseMe } from './SurpriseMe';
+import { TodaysPick } from './TodaysPick';
+import { ArtistsFoundRow } from './ArtistsFoundRow';
+import { LabelsDoor } from './LabelsDoor';
 import { FollowerFilterOption, SortOption } from './CompactFilterBar';
 import { seedTrackToTrack } from '../lib/trackDisplay';
 import { artistSize, SIZE_RANGE } from '../lib/artistSize';
-import { useHideScores, useNewHome } from '../lib/uiFlags';
+import { useHideScores, useNewHome, useLabelPages, useArtistPages } from '../lib/uiFlags';
 import { TONE_DOT, pitchGap } from '../lib/mix';
 
 interface DiggingRadarProps {
@@ -170,6 +173,9 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
 
   const hideScores = useHideScores();
   const newHome = useNewHome();
+  // The doors only work if their destination is also on - no point pointing at a page that 404s.
+  const labelPagesOn = useLabelPages();
+  const artistPagesOn = useArtistPages();
   const [homeSearch, setHomeSearch] = useState('');
   const submitHomeSearch = (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -196,8 +202,11 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
 
       {/* CRATE_NEW_HOME: center search + Surprise Me, above the same starting crates as today */}
       {newHome && tracks.length === 0 && !isSearching && !disambiguation && (
-        <div className="flex-1 flex flex-col py-5 px-1">
-          <div className="text-center mb-4 px-3">
+        <div className="flex-1 flex flex-col py-2.5 px-1">
+          <div className="w-full max-w-sm mx-auto px-2.5">
+            <TodaysPick onOpen={onOpenFullScreen} />
+          </div>
+          <div className="text-center mb-4 px-3 mt-2.5">
             <span className="text-[10px] font-sans font-black uppercase tracking-[0.18em] text-[#6f7f75]">
               What are you digging for
             </span>
@@ -216,6 +225,9 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
           <div className="w-full max-w-sm mx-auto mb-5">
             <SurpriseMe />
           </div>
+
+          {artistPagesOn && <ArtistsFoundRow />}
+          {labelPagesOn && <LabelsDoor />}
 
           <div className="flex flex-col gap-2 w-full max-w-sm mx-auto">
             <div className="flex items-center justify-between px-1 mb-0.5">

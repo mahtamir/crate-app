@@ -71,6 +71,15 @@ db.exec(`
     track_id   INTEGER PRIMARY KEY,
     claimed_at TEXT NOT NULL
   );
+  -- CRATE_NEW_HOME / Mahta's Pick: a single row, whenever she sets one. No schedule - set it
+  -- whenever, replace it whenever, or let it expire on its own. getDailyPick() returns null past
+  -- 24h so a slot nobody touched in a while just quietly stops showing instead of going stale.
+  CREATE TABLE IF NOT EXISTS daily_pick (
+    id       INTEGER PRIMARY KEY CHECK (id = 1),
+    track_id INTEGER NOT NULL,
+    note     TEXT,
+    set_at   TEXT NOT NULL
+  );
 `);
 // Migration for databases created before album_title existed - CREATE TABLE IF NOT EXISTS above
 // is a no-op on an already-existing table, so an older table needs the column added by hand.
@@ -819,6 +828,24 @@ export function samplePlayableInBand(lo: number, hi: number, limit: number): Ana
   return (rows as any[]).map(rowToTrack);
 }
 
+/**
+ * CRATE_NEW_HOME only. Labels to browse from home, deepest first - counted by distinct ARTIST
+ * STRING, not the full credit-split labelArtists() does (too slow to run per label for a list of
+ * hundreds). That's an approximation, not the precise count the label page shows, but it is the
+ * same "many artists, not one self-release" test AUDIT-RESULTS.md used to judge which labels are
+ * real entry points, so the ordering is right even if an exact count would differ by one or two.
+ */
+export function labelsBrowse(minArtists: number, limit: number): { label: string; tracks: number; artists: number }[] {
+  const rows = db.prepare(
+    `SELECT TRIM(label) AS label, COUNT(*) AS tracks, COUNT(DISTINCT artist) AS artists
+     FROM tracks WHERE label IS NOT NULL AND TRIM(label) != '' AND preview_url IS NOT NULL AND preview_url != ''
+     GROUP BY TRIM(label) HAVING artists >= ? ORDER BY artists DESC, tracks DESC LIMIT ?`
+  ).all(minArtists, limit) as { label: string; tracks: number; artists: number }[];
+  const best = new Map<string, { label: string; tracks: number; artists: number }>();
+  for (const r of rows) { const k = normalize(r.label); if (k && !best.has(k)) best.set(k, r); }
+  return [...best.values()];
+}
+
 const SURPRISE_FOLLOWER_CEILING = 5000;
 const SURPRISE_CLAIM_DAYS = 30;
 
@@ -844,6 +871,49 @@ export function claimSurprise(trackId: number): void {
   db.prepare(
     "INSERT INTO surprise_claims (track_id, claimed_at) VALUES (?, ?) ON CONFLICT(track_id) DO UPDATE SET claimed_at = excluded.claimed_at"
   ).run(trackId, new Date().toISOString());
+}
+
+/**
+ * CRATE_NEW_HOME only. Underground artists (same < 5k follower cutoff as Surprise Me) whose newest
+ * track Crate holds was analyzed most recently - "artists Crate found" for the home door. Grouped
+ * on the raw artist string, same approximation labelsBrowse makes, for the same reason.
+ */
+export function artistsRecentlyFound(limit: number): { artist: string; fans: number | null; foundAt: string }[] {
+  const rows = db.prepare(
+    `SELECT artist, MAX(artist_fans) AS fans, MAX(analyzed_at) AS foundAt
+     FROM tracks WHERE preview_url IS NOT NULL AND preview_url != ''
+       AND artist_fans IS NOT NULL AND artist_fans < ?
+     GROUP BY artist ORDER BY foundAt DESC LIMIT ?`
+  ).all(SURPRISE_FOLLOWER_CEILING, limit) as { artist: string; fans: number | null; foundAt: string }[];
+  return rows;
+}
+
+const DAILY_PICK_HOURS = 24;
+
+/** CRATE_NEW_HOME only. Mahta's pick, if she's set one and it's under 24h old; null otherwise - no
+ *  schedule, just a window. Set from the admin dashboard, never by a tester. */
+export function getDailyPick(): { track: AnalyzedTrack; note: string | null; setAt: string } | null {
+  const row = db.prepare("SELECT * FROM daily_pick WHERE id = 1").get() as
+    | { track_id: number; note: string | null; set_at: string }
+    | undefined;
+  if (!row) return null;
+  const ageMs = Date.now() - new Date(row.set_at).getTime();
+  if (ageMs > DAILY_PICK_HOURS * 3600000) return null;
+  const track = findByDbId(row.track_id);
+  if (!track) return null;
+  return { track, note: row.note, setAt: row.set_at };
+}
+
+/** Admin only. Replaces whatever pick exists; overwrites the 24h clock too. */
+export function setDailyPick(trackId: number, note: string | null): void {
+  db.prepare(
+    "INSERT INTO daily_pick (id, track_id, note, set_at) VALUES (1, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET track_id = excluded.track_id, note = excluded.note, set_at = excluded.set_at"
+  ).run(trackId, note, new Date().toISOString());
+}
+
+/** Admin only. Clears it early instead of waiting out the 24h. */
+export function clearDailyPick(): void {
+  db.prepare("DELETE FROM daily_pick WHERE id = 1").run();
 }
 
 export function libraryShape(): { tracks: number; artists: number; inCoreTempoBand: number } {

@@ -211,6 +211,51 @@ async function startServer() {
     res.json({ ok: true });
   });
 
+  // Browse Labels / Artists Crate Found (home doors) - CRATE_NEW_HOME only. Read-only, no outside calls.
+  app.get("/api/labels", (req, res) => {
+    if (process.env.CRATE_NEW_HOME !== "1") return res.status(404).json({ error: "Not available." });
+    res.json({ labels: db.labelsBrowse(3, 60) });
+  });
+
+  app.get("/api/home-artists", (req, res) => {
+    if (process.env.CRATE_NEW_HOME !== "1") return res.status(404).json({ error: "Not available." });
+    res.json({ artists: db.artistsRecentlyFound(20) });
+  });
+
+  // Mahta's Pick. The public read is CRATE_NEW_HOME only; the admin routes stay open so she can set
+  // and check it from the dashboard before deciding to flip the switch on for testers.
+  app.get("/api/daily-pick", (req, res) => {
+    if (process.env.CRATE_NEW_HOME !== "1") return res.status(404).json({ error: "Not available." });
+    const pick = db.getDailyPick();
+    res.json({ pick: pick ? { track: plainApiTrack(pick.track), note: pick.note, setAt: pick.setAt } : null });
+  });
+
+  app.get("/api/admin/daily-pick", (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    const pick = db.getDailyPick();
+    res.json({ pick: pick ? { track: plainApiTrack(pick.track), note: pick.note, setAt: pick.setAt } : null });
+  });
+
+  // Resolves a typed "artist - title" through the same pipeline a search uses, then sets it as
+  // today's pick - never used as a seed, just stored and shown. Overwrites whatever pick exists
+  // and resets its 24h clock.
+  app.post("/api/admin/daily-pick", async (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    const query = typeof req.body?.query === "string" ? req.body.query.trim().slice(0, 200) : "";
+    const note = typeof req.body?.note === "string" ? req.body.note.trim().slice(0, 140) || null : null;
+    if (!query) return res.status(400).json({ error: "Type an artist and track title." });
+    const outcome = await analyzeQuery(query);
+    if (outcome.status !== "analyzed") return res.status(404).json({ error: "Couldn't find that track - try the exact artist and title." });
+    db.setDailyPick(outcome.track.id, note);
+    res.json({ ok: true, track: plainApiTrack(outcome.track) });
+  });
+
+  app.post("/api/admin/daily-pick/clear", (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    db.clearDailyPick();
+    res.json({ ok: true });
+  });
+
   // Audio streaming proxy
   app.get("/api/audio-proxy", async (req, res) => {
     try {

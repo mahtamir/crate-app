@@ -1,0 +1,72 @@
+import React, { useEffect, useState } from 'react';
+import axios from 'axios';
+import { Tag, X, ChevronRight } from 'lucide-react';
+import { openLabelPage } from '../lib/browse';
+
+/** CRATE_NEW_HOME only. A door into a simple "browse every label" list, deepest (most distinct
+ *  artists) first - the same quality test AUDIT-RESULTS.md used to pick which labels are real entry
+ *  points, not self-releases. Tapping one opens the label page that already exists (openLabelPage). */
+export const LabelsDoor: React.FC = () => {
+  const [open, setOpen] = useState(false);
+  const [labels, setLabels] = useState<{ label: string; tracks: number; artists: number }[] | null>(null);
+
+  useEffect(() => {
+    if (open && labels === null) {
+      axios.get('/api/labels').then((res) => setLabels(res.data?.labels ?? [])).catch(() => setLabels([]));
+    }
+  }, [open, labels]);
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="w-full max-w-sm mx-auto mb-6 rounded-[10px] border-[1.5px] border-[#47106B] p-3.5 flex items-center justify-between cursor-pointer hover:border-[#7424A9] transition-colors"
+      >
+        <div className="flex items-center gap-2">
+          <Tag className="w-4 h-4 text-[#9b39df]" />
+          <span className="text-[13.5px] font-sans font-bold text-white">Browse Labels</span>
+        </div>
+        <ChevronRight className="w-4 h-4 text-[#A8A8B8]" />
+      </button>
+
+      {open && (
+        <div className="fixed inset-0 z-[55] flex justify-center bg-black/70" onClick={() => setOpen(false)}>
+          <div
+            className="w-full max-w-[390px] flex flex-col bg-[#041208] border-x-[1.5px] border-[#47106B] mt-auto"
+            onClick={(e) => e.stopPropagation()}
+            style={{ maxHeight: '80dvh', borderTopLeftRadius: 8, borderTopRightRadius: 8 }}
+          >
+            <div className="flex items-center justify-between px-4 py-3.5 border-b-[1.5px] border-[#47106B]/40 shrink-0">
+              <span className="text-[13px] font-black uppercase">Labels</span>
+              <button type="button" onClick={() => setOpen(false)} className="w-7 h-7 flex items-center justify-center text-[#A8A8B8] hover:text-white" aria-label="Close">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto px-4 py-3">
+              {labels === null ? (
+                <p className="text-[12px] text-[#A8A8B8] py-6 text-center font-sans">Loading…</p>
+              ) : labels.length === 0 ? (
+                <p className="text-[12px] text-[#A8A8B8] py-6 text-center font-sans">No labels deep enough to browse yet.</p>
+              ) : (
+                <div className="flex flex-col gap-1.5 pb-4">
+                  {labels.map((l) => (
+                    <button
+                      key={l.label}
+                      type="button"
+                      onClick={() => { openLabelPage(l.label); setOpen(false); }}
+                      className="p-2.5 rounded-[4px] bg-[#1a1a2e] border-[1.5px] border-[#47106B] hover:border-[#1F6131] hover:bg-[#1F6131]/10 text-left transition-colors cursor-pointer flex items-center justify-between"
+                    >
+                      <span className="text-[12.5px] font-sans font-bold text-white truncate">{l.label}</span>
+                      <span className="text-[10px] font-mono text-[#A8A8B8] shrink-0 ml-2">{l.artists} artists</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+};
