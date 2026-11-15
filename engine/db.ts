@@ -468,6 +468,9 @@ export interface ArtistPage {
   tracks: AnalyzedTrack[];
   /** How many playable tracks credit them here in all (may be more than `tracks`). */
   totalTracks: number;
+  /** MusicBrainz tags on this artist (npm run tags), most specific scene info Crate holds on them.
+   *  Empty when never asked or MusicBrainz had nothing - about half of artists, see artist_tags. */
+  tags: string[];
 }
 export const ARTIST_TRACK_CAP = 300;
 
@@ -510,12 +513,14 @@ export function artistPage(by: { name?: string; trackId?: number; artistId?: num
     if (da !== dbb) return da === null ? 1 : dbb === null ? -1 : da < dbb ? 1 : -1;
     return a.title.localeCompare(b.title);
   });
+  const tagStr = artistTagMap().get(key);
   return {
     name: [...names.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0],
     fans,
     labels: [...labels.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([name, tracks]) => ({ name, tracks })),
     tracks: tracks.slice(0, ARTIST_TRACK_CAP),
     totalTracks: tracks.length,
+    tags: tagStr ? tagStr.split("|").map((t) => t.trim()).filter(Boolean) : [],
   };
 }
 

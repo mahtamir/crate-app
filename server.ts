@@ -183,7 +183,17 @@ async function startServer() {
     const page = db.artistPage({ name: name || undefined, trackId, artistId });
     if (!page) return res.status(404).json({ error: "No playable tracks from this artist are in Crate." });
     if (deviceId && access.findDevice(deviceId)) access.logEvent(deviceId, "artist_open", page.name.slice(0, 100));
-    res.json({ name: page.name, size: artistSize(page.fans), labels: page.labels.map((l) => l.name), totalTracks: page.totalTracks, tracks: page.tracks.map(plainApiTrack) });
+    res.json({
+      name: page.name,
+      size: artistSize(page.fans),
+      // The raw follower count. Match cards deliberately never show this (STATE.md); the artist
+      // page is a different context and Mahta asked for the real number here (2026-11-15).
+      fans: page.fans,
+      tags: page.tags,
+      labels: page.labels.map((l) => l.name),
+      totalTracks: page.totalTracks,
+      tracks: page.tracks.map(plainApiTrack),
+    });
   });
 
   // Surprise Me / Shuffle - CRATE_NEW_HOME only (then 404, as if the route did not exist). One
