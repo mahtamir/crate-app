@@ -1,21 +1,24 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
-import { X, Loader2, ChevronRight } from 'lucide-react';
+import { X, Loader2, ChevronRight, Disc } from 'lucide-react';
 import { SIZE_TEXT, type ArtistSize } from '../lib/artistSize';
 
 /**
- * A label's page: a short bio when we have one, then the artists who have playable tracks on the label in Crate's library, A to Z,
- * each with a size title (hidden gem, rising, established) when their fan count is known. Tapping an artist opens their page (or
- * runs a search for them when the artist pages are off). It only shows what Crate holds - not the label's whole catalogue.
+ * A label's page: a picture (one of its own covers - there's no separate label logo on file), a
+ * short bio when we have one, place/since and genre/BPM facts laid out clearly, then the artists
+ * who have playable tracks on the label in Crate's library, A to Z, each as an elevated card with
+ * their own cover and a size title (hidden gem, rising, established) when their fan count is known.
+ * Tapping an artist opens their page (or runs a search for them when the artist pages are off). It
+ * only shows what Crate holds - not the label's whole catalogue.
  */
 
-interface LabelArtist { name: string; size: ArtistSize | null }
+interface LabelArtist { name: string; size: ArtistSize | null; cover: string | null }
 interface LabelBio { where: string | null; since: number; about: string; checked: string }
 interface LabelInfo { place: string | null; since: number | null; tags: string[] }
 interface LabelFacts { genres: string[]; bpmLow: number | null; bpmHigh: number | null; fromYear: number | null; toYear: number | null }
-interface LabelData { label: string; bio: LabelBio | null; info?: LabelInfo | null; facts: LabelFacts; artists: LabelArtist[]; totalArtists: number; totalTracks: number }
+interface LabelData { label: string; bio: LabelBio | null; info?: LabelInfo | null; facts: LabelFacts; cover: string | null; artists: LabelArtist[]; totalArtists: number; totalTracks: number }
 
-/** One line about the label's music, from the library itself: "Dance, Electro · mostly 122–127 BPM · 2019–2024". Empty when nothing is known. */
+/** "Dance, Electro · mostly 122–127 BPM · 2019–2024", from the library itself. Empty when nothing is known. */
 function factsLine(f: LabelFacts | undefined): string {
   if (!f) return '';
   const parts: string[] = [];
@@ -61,6 +64,9 @@ export const LabelSheet: React.FC<{
 
   const artists = data ? [...data.artists].sort((a, b) => a.name.localeCompare(b.name)) : [];
   const bio = data?.bio ?? null;
+  // "Place" is whatever MusicBrainz or the label's own facts hand over - a city, a country, or
+  // both together as one string. There's no separate, structured country field to split it from.
+  const place = bio?.where ?? data?.info?.place ?? null;
 
   return (
     <div
@@ -71,35 +77,23 @@ export const LabelSheet: React.FC<{
     >
       <div className="flex-1 overflow-y-auto">
         <div className="flex items-start justify-between gap-3 px-4 pt-3 pb-3">
-          <div className="min-w-0">
-            <div className="text-[10px] font-sans font-black uppercase tracking-widest text-[#A8A8B8]">Record label</div>
-            <h2 className="mt-1 text-[20px] leading-tight font-mono font-bold uppercase tracking-wide text-[#c99ee8] break-words">{label}</h2>
-            {bio && (
-              <div className="mt-2">
-                <p className="text-[11px] font-sans font-bold uppercase tracking-wider text-[#A8A8B8]">
-                  {bio.where ? `${bio.where} · ` : ''}since {bio.since}
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="w-14 h-14 rounded-[6px] overflow-hidden bg-[#1a1a2e] border-[1.5px] border-[#47106B] shrink-0 flex items-center justify-center">
+              {data?.cover ? (
+                <img src={data.cover} alt="" className="w-full h-full object-cover" referrerPolicy="no-referrer" loading="lazy" />
+              ) : (
+                <Disc className="w-6 h-6 text-[#A8A8B8]" />
+              )}
+            </div>
+            <div className="min-w-0">
+              <div className="text-[10px] font-sans font-black uppercase tracking-widest text-[#A8A8B8]">Record label</div>
+              <h2 className="mt-0.5 text-[18px] leading-tight font-mono font-bold uppercase tracking-wide text-[#c99ee8] break-words">{label}</h2>
+              {data && (
+                <p className="mt-1 text-[11.5px] font-sans text-[#A8A8B8]">
+                  {data.totalArtists} {data.totalArtists === 1 ? 'artist' : 'artists'} · {data.totalTracks} {data.totalTracks === 1 ? 'track' : 'tracks'} in Crate
                 </p>
-                <p className="mt-1 text-[13px] leading-snug font-sans text-white/90">{bio.about}</p>
-                <p className="mt-1 text-[10px] font-sans text-[#A8A8B8]/70">Checked {checkedText(bio.checked)}</p>
-              </div>
-            )}
-            {!bio && data?.info && (data.info.place || data.info.since) && (
-              <div className="mt-2">
-                <p className="text-[11px] font-sans font-bold uppercase tracking-wider text-[#A8A8B8]">
-                  {[data.info.place, data.info.since ? `since ${data.info.since}` : null].filter(Boolean).join(' · ')}
-                </p>
-                {data.info.tags.length > 0 && <p className="mt-1 text-[13px] leading-snug font-sans text-white/90">{data.info.tags.join(', ')}</p>}
-                <p className="mt-1 text-[10px] font-sans text-[#A8A8B8]/70">From MusicBrainz</p>
-              </div>
-            )}
-            {data && factsLine(data.facts) && (
-              <p className="mt-2 text-[12px] leading-snug font-sans text-white/80" title="From the music Crate holds on this label">{factsLine(data.facts)}</p>
-            )}
-            {data && (
-              <p className="mt-1 text-[11.5px] font-sans text-[#A8A8B8]">
-                {data.totalArtists} {data.totalArtists === 1 ? 'artist' : 'artists'} in Crate
-              </p>
-            )}
+              )}
+            </div>
           </div>
           <button
             type="button" onClick={onClose} aria-label="Close this label"
@@ -109,30 +103,55 @@ export const LabelSheet: React.FC<{
           </button>
         </div>
 
-        <div className="px-4 pb-6 border-t-[1.5px] border-[#47106B]/30 pt-1">
+        <div className="px-4 pb-6 border-t-[1.5px] border-[#47106B]/30 pt-3">
           {!data && !error && <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 text-[#A8A8B8] animate-spin" /></div>}
           {error && <div className="py-10 text-center text-[13px] text-[#C96470]">{error}</div>}
+
+          {data && (bio || place || factsLine(data.facts)) && (
+            <div className="flex flex-col gap-2 mb-4">
+              {place && (
+                <p className="text-[11px] font-sans font-bold uppercase tracking-wider text-[#A8A8B8]">
+                  {[place, bio?.since ?? data?.info?.since ? `since ${bio?.since ?? data?.info?.since}` : null].filter(Boolean).join(' · ')}
+                </p>
+              )}
+              {bio && <p className="text-[13px] leading-snug font-sans text-white/90">{bio.about}</p>}
+              {!bio && data?.info?.tags && data.info.tags.length > 0 && <p className="text-[13px] leading-snug font-sans text-white/90">{data.info.tags.join(', ')}</p>}
+              {factsLine(data.facts) && (
+                <p className="text-[12px] leading-snug font-sans text-white/80" title="From the music Crate holds on this label">{factsLine(data.facts)}</p>
+              )}
+              {bio && <p className="text-[10px] font-sans text-[#A8A8B8]/70">Checked {checkedText(bio.checked)}</p>}
+              {!bio && data?.info && (data.info.place || data.info.since) && <p className="text-[10px] font-sans text-[#A8A8B8]/70">From MusicBrainz</p>}
+            </div>
+          )}
+
           {data && data.artists.length === 0 && (
             <div className="py-10 text-center text-[13px] text-[#A8A8B8]">No playable tracks from this label are in Crate yet.</div>
           )}
           {data && data.artists.length > 0 && (
             <>
-              <ul className="flex flex-col">
+              <div className="text-[10px] font-sans font-bold uppercase tracking-wider text-[#A8A8B8] mb-2">Artists</div>
+              <div className="flex flex-col gap-2">
                 {artists.map((a) => (
-                  <li key={a.name.toLowerCase()} className="border-b border-[#47106B]/30 last:border-b-0">
-                    <button
-                      type="button" onClick={() => onPickArtist({ name: a.name })}
-                      className="w-full min-h-[52px] flex items-center gap-3 py-2.5 text-left cursor-pointer hover:bg-[#1a1a2e]/40 transition-colors"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="text-[14px] font-bold text-white truncate font-sans">{a.name}</div>
-                        {a.size && <div className="text-[11px] text-[#A8A8B8] font-sans">{SIZE_TEXT[a.size]}</div>}
-                      </div>
-                      <ChevronRight className="w-4 h-4 shrink-0 text-[#A8A8B8]" />
-                    </button>
-                  </li>
+                  <button
+                    key={a.name.toLowerCase()}
+                    type="button" onClick={() => onPickArtist({ name: a.name })}
+                    className="group w-full flex items-center gap-3 p-2.5 rounded-[4px] bg-[#1a1a2e] border-[1.5px] border-[#47106B] hover:border-[#1F6131] hover:bg-[#1F6131]/10 text-left cursor-pointer transition-colors"
+                  >
+                    <div className="w-11 h-11 rounded-full overflow-hidden bg-[#041208] border-[1.5px] border-[#47106B] shrink-0 flex items-center justify-center">
+                      {a.cover ? (
+                        <img src={a.cover} alt="" className="w-full h-full object-cover" referrerPolicy="no-referrer" loading="lazy" />
+                      ) : (
+                        <Disc className="w-4 h-4 text-[#A8A8B8]" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[14px] font-bold text-white group-hover:text-[#2ebd54] truncate font-sans transition-colors">{a.name}</div>
+                      {a.size && <div className="text-[11px] text-[#A8A8B8] font-sans">{SIZE_TEXT[a.size]}</div>}
+                    </div>
+                    <ChevronRight className="w-4 h-4 shrink-0 text-[#A8A8B8]" />
+                  </button>
                 ))}
-              </ul>
+              </div>
               <p className="mt-4 text-[11px] text-[#A8A8B8]/80 leading-snug">
                 Only what's in Crate's library.
                 {data.totalArtists > data.artists.length ? ` Showing the first ${data.artists.length} of ${data.totalArtists}.` : ''}

@@ -161,7 +161,8 @@ async function startServer() {
       facts: page.facts,
       totalArtists: page.totalArtists,
       totalTracks: page.totalTracks,
-      artists: page.artists.map((a) => ({ name: a.name, size: artistSize(a.fans) })),
+      cover: page.cover,
+      artists: page.artists.map((a) => ({ name: a.name, size: artistSize(a.fans), cover: a.cover })),
     });
   });
 

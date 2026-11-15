@@ -1,14 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
-import { X, Loader2, Play, Pause, Disc, VolumeX } from 'lucide-react';
+import { X, Loader2, Disc } from 'lucide-react';
 import type { Track } from '../types';
 import { LabelLink } from './LabelLink';
+import { TrackCard } from './TrackCard';
 import { SIZE_TEXT, type ArtistSize } from '../lib/artistSize';
 
 /**
- * An artist's page: their playable tracks in Crate's library (not their whole catalogue) with BPM, key and label, the labels
- * they appear on, and their fan count where known. Tap the cover to play or pause a clip; tap the title to open the track
- * full-screen (where "Search for matches" lives). See engine/db.ts artistPage and the /api/artist route.
+ * An artist's page: a profile picture (one of their own covers - there's no separate artist photo
+ * on file), their playable tracks in Crate's library (not their whole catalogue) as the same
+ * TrackCard a real match uses, the labels they appear on, and their fan count where known. See
+ * engine/db.ts artistPage and the /api/artist route.
  */
 
 interface ArtistData {
@@ -31,8 +33,14 @@ export const ArtistSheet: React.FC<{
   playingTrackId: string | null;
   loadingTrackId: string | null;
   isPaused: boolean;
+  auditionPhase: 'intro' | 'drop' | 'outro' | null;
+  auditionProgress: number;
   onTogglePlay: (track: Track) => void;
-}> = ({ name, artistId, trackId, deviceId, active, onClose, onOpenTrack, playingTrackId, loadingTrackId, isPaused, onTogglePlay }) => {
+  onSeekTrack?: (track: Track, ratio: number) => void;
+}> = ({
+  name, artistId, trackId, deviceId, active, onClose, onOpenTrack,
+  playingTrackId, loadingTrackId, isPaused, auditionPhase, auditionProgress, onTogglePlay, onSeekTrack,
+}) => {
   const [data, setData] = useState<ArtistData | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -54,6 +62,9 @@ export const ArtistSheet: React.FC<{
 
   // The server sends the tracks newest release first.
   const tracks = data ? data.tracks : [];
+  // Not a separate artist photo - there isn't one on file - just the first cover among their own
+  // tracks here, same trick the home-screen avatars and the label picture below both use.
+  const profileCover = tracks.find((t) => t.coverArt)?.coverArt ?? null;
 
   return (
     <div
@@ -63,14 +74,23 @@ export const ArtistSheet: React.FC<{
       aria-label={`${name}'s tracks`}
     >
       <div className="flex items-start justify-between gap-3 px-4 pt-3 pb-3 shrink-0 border-b-[1.5px] border-[#47106B]/30">
-        <div className="min-w-0">
-          <div className="text-[10px] font-sans font-black uppercase tracking-widest text-[#A8A8B8]">Artist</div>
-          <h2 className="mt-1 text-[22px] leading-tight font-sans font-black tracking-tight text-white break-words">{data?.name ?? name}</h2>
-          {data && (
-            <p className="mt-1 text-[11.5px] font-sans text-[#A8A8B8] tabular-nums">
-              {data.size ? `${SIZE_TEXT[data.size]} · ` : ''}{data.totalTracks} {data.totalTracks === 1 ? 'track' : 'tracks'} in Crate
-            </p>
-          )}
+        <div className="flex items-start gap-3 min-w-0">
+          <div className="w-14 h-14 rounded-full overflow-hidden bg-[#1a1a2e] border-[1.5px] border-[#47106B] shrink-0 flex items-center justify-center">
+            {profileCover ? (
+              <img src={profileCover} alt="" className="w-full h-full object-cover" referrerPolicy="no-referrer" loading="lazy" />
+            ) : (
+              <Disc className="w-6 h-6 text-[#A8A8B8]" />
+            )}
+          </div>
+          <div className="min-w-0">
+            <div className="text-[10px] font-sans font-black uppercase tracking-widest text-[#A8A8B8]">Artist</div>
+            <h2 className="mt-0.5 text-[20px] leading-tight font-sans font-black tracking-tight text-white break-words">{data?.name ?? name}</h2>
+            {data && (
+              <p className="mt-1 text-[11.5px] font-sans text-[#A8A8B8] tabular-nums">
+                {data.size ? `${SIZE_TEXT[data.size]} · ` : ''}{data.totalTracks} {data.totalTracks === 1 ? 'track' : 'tracks'} in Crate
+              </p>
+            )}
+          </div>
         </div>
         <button
           type="button" onClick={onClose} aria-label="Close this artist"
@@ -98,35 +118,22 @@ export const ArtistSheet: React.FC<{
                 </div>
               </div>
             )}
-            <ul className="flex flex-col pt-2">
-              {tracks.map((t) => {
-                const hasPreview = !!t.previewUrl;
-                const isPlaying = playingTrackId === t.id && !isPaused;
-                const isLoading = loadingTrackId === t.id;
-                return (
-                  <li key={t.id} className="flex items-center gap-3 py-2.5 border-b border-[#47106B]/30 last:border-b-0">
-                    <button
-                      type="button" onClick={() => onTogglePlay(t)} disabled={!hasPreview}
-                      aria-label={`${isPlaying ? 'Pause' : 'Play'} ${t.title}`}
-                      className="relative w-12 h-12 shrink-0 rounded-[3px] overflow-hidden border-[1.5px] border-[#47106B] bg-[#1a1a2e] flex items-center justify-center text-white cursor-pointer disabled:cursor-default"
-                    >
-                      {t.coverArt ? <img src={t.coverArt} alt="" className="absolute inset-0 w-full h-full object-cover opacity-70" referrerPolicy="no-referrer" loading="lazy" /> : <Disc className="w-5 h-5 text-[#A8A8B8]" />}
-                      <span className="relative bg-black/60 rounded-full p-1.5">
-                        {!hasPreview ? <VolumeX className="w-4 h-4" /> : isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : isPlaying ? <Pause className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current" />}
-                      </span>
-                    </button>
-                    <button type="button" onClick={() => onOpenTrack(t)} className="min-w-0 flex-1 text-left cursor-pointer" title="Open this track">
-                      <div className="text-[13.5px] font-bold text-white truncate font-sans">{t.title}</div>
-                      <div className="text-[11px] text-[#A8A8B8] font-sans tabular-nums truncate">
-                        <span className="text-white font-bold">{t.bpm}</span> BPM
-                        {t.key ? <> · <span className="text-white font-bold">{t.key}</span> key</> : null}
-                      </div>
-                      {t.label && t.label.trim() && <div className="text-[10px] font-mono uppercase tracking-wide text-[#c99ee8] truncate">{t.label.trim()}</div>}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+            <div className="flex flex-col gap-2 pt-3">
+              {tracks.map((t) => (
+                <TrackCard
+                  key={t.id}
+                  track={t}
+                  searchQuery={`${data.name}'s page`}
+                  isPlaying={playingTrackId === t.id && !isPaused}
+                  isLoading={loadingTrackId === t.id}
+                  auditionPhase={playingTrackId === t.id ? auditionPhase : null}
+                  auditionProgress={auditionProgress}
+                  onTapAudition={() => onTogglePlay(t)}
+                  onCardTap={() => onOpenTrack(t)}
+                  onSeek={onSeekTrack ? (ratio) => onSeekTrack(t, ratio) : undefined}
+                />
+              ))}
+            </div>
             <p className="mt-4 text-[11px] text-[#A8A8B8]/80 leading-snug">
               Only what's in Crate's library.
               {data.totalTracks > data.tracks.length ? ` Showing the first ${data.tracks.length} of ${data.totalTracks}.` : ''}

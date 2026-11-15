@@ -439,6 +439,17 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
                 {track.savedFromQuery}
               </span>
             </div>
+          ) : !isActiveSeed && saveItem ? (
+            // Opened from somewhere with no match to agree or disagree with (an artist page, a
+            // label page, Surprise Me) - no score to compare means no flag either, but losing the
+            // ability to save here entirely was a real bug: this is the only thing between finding
+            // a track and never being able to keep it.
+            <div className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] px-3.5 py-2.5 flex items-center justify-between gap-3">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#A8A8B8] font-sans">
+                No active search to compare
+              </span>
+              <BookmarkButton item={saveItem} size="md" />
+            </div>
           ) : (
             <div className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] p-2.5 flex items-center">
               <span className="text-[10px] font-bold uppercase tracking-wider text-[#A8A8B8] font-sans">
