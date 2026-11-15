@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ExternalLink, Disc, Volume2, Search, X, Play, Pause, Loader2, VolumeX, Tag } from 'lucide-react';
+import { Disc, Volume2, Search, X, Play, Pause, Loader2, VolumeX, ChevronRight } from 'lucide-react';
 import { Track, SeedTrackData } from '../types';
 import { audioEngine } from '../lib/audioEngine';
 import type { TrackSections, BandPeaks } from '../lib/audioAnalyzer';
@@ -8,7 +8,7 @@ import { useSegmentZoom } from '../lib/useSegmentZoom';
 import { Score } from './ScoreBadges';
 import { BookmarkButton } from './BookmarkButton';
 import { MatchVote } from './MatchVote';
-import { useHideScores } from '../lib/uiFlags';
+import { useHideScores, useLabelPages } from '../lib/uiFlags';
 import { CopyTrackButton } from './CopyTrackButton';
 import { LabelLink } from './LabelLink';
 import { ArtistLink } from './ArtistLink';
@@ -94,6 +94,8 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
   const dragStartY = useRef<number | null>(null);
   // Must sit with the other hooks, above the early return below. True when the server hides match scores.
   const hideScores = useHideScores();
+  // True when label names open the label page: then the label badge shows an arrow.
+  const labelPagesOn = useLabelPages();
   const DISMISS_THRESHOLD = 110;
 
   useEffect(() => {
@@ -257,6 +259,8 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
           {/* Dragging the sheet down is natural with a thumb and awkward with a mouse, so the way out
               is also a plain button. Shown everywhere: on a phone it sits beside the drag handle
               rather than replacing it. */}
+          {/* "Not a match for this search": only a match has it, and it sits right beside the close button. */}
+          {isMatch && saveItem && <MatchVote item={saveItem} query={searchQuery} artist={track.artist} title={track.title} size="md" part="flag" />}
           <button
             type="button"
             onClick={onClose}
@@ -317,12 +321,13 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
           </p>
           {track.label && track.label.trim() && (
             <div className="mt-2 flex items-center justify-center gap-2 flex-wrap">
+              {/* "Label: name". With the label pages on the whole badge is a button to that label's page, and the arrow says so. */}
               <LabelLink
                 label={track.label} variant="chip"
-                className="inline-flex items-center gap-1.5 min-h-[36px] max-w-full rounded-[4px] border-[1.5px] border-[#47106B]/70 bg-[#2a0f45]/40 px-2.5 py-1.5 text-[11px] font-mono uppercase tracking-wide text-[#c99ee8] text-left"
+                className="inline-flex items-center gap-1.5 min-h-[32px] max-w-full rounded-[4px] border-[1.5px] border-[#47106B]/70 bg-[#2a0f45]/40 px-2.5 py-1 text-[11px] font-mono uppercase tracking-wide text-[#c99ee8] text-left"
               >
-                <Tag className="w-3.5 h-3.5 shrink-0 text-[#9b39df]" />
-                <span className="min-w-0 break-words">{track.label.trim()}</span>
+                <span className="min-w-0 break-words"><span className="text-[#A8A8B8]">Label:</span> {track.label.trim()}</span>
+                {labelPagesOn && <ChevronRight className="w-3.5 h-3.5 shrink-0 text-[#9b39df]" />}
               </LabelLink>
               {track.catalog_number && <span className="text-[11px] font-mono uppercase tracking-wide text-[#A8A8B8]/70">{track.catalog_number}</span>}
             </div>
@@ -335,25 +340,24 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
         </div>
         </div>
 
-        {/* Copy, Spotify and Save, the same row for every track (a match also gets the "not a match" flag next to Save).
-            Outside the drag-to-dismiss zone above, so a press on a button is never taken for a drag. */}
-        <div className="w-full mt-3 flex flex-wrap items-center justify-center gap-2" title={isMatch ? track.match_reasoning : undefined}>
-          <CopyTrackButton artist={artist.name} title={track.title} trackId={track.id} query={searchQuery} variant="details" />
+        {/* The same slim row for every track: the word Spotify, a Copy icon, a Save icon. (A match's "not a match" flag is up
+            beside the close button.) Outside the drag-to-dismiss zone above, so a press on a button is never taken for a drag. */}
+        <div className="w-full mt-3 flex items-center justify-center gap-2" title={isMatch ? track.match_reasoning : undefined}>
           <a
             href={visitUrl}
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => logTrackEvent('spotify_exit', track.id)}
-            className="h-11 rounded-[4px] border-[1.5px] border-[#47106B] px-3.5 text-[#A8A8B8] flex items-center justify-center gap-1.5 hover:text-[#2ebd54] hover:border-[#1F6131] transition-colors"
+            className="h-9 rounded-[4px] border-[1.5px] border-[#47106B]/70 px-3.5 text-[11px] font-sans font-bold uppercase tracking-wider text-[#A8A8B8] flex items-center justify-center hover:text-[#2ebd54] hover:border-[#1F6131] transition-colors"
             title={visitLabel}
             aria-label={visitLabel}
           >
-            <ExternalLink className="w-4 h-4" />
-            <span className="text-xs font-sans font-bold uppercase tracking-wider">Spotify</span>
+            Spotify
           </a>
+          <CopyTrackButton artist={artist.name} title={track.title} trackId={track.id} query={searchQuery} variant="icon" />
           {isMatch && saveItem
-            ? <MatchVote item={saveItem} query={searchQuery} artist={track.artist} title={track.title} size="md" />
-            : <BookmarkButton item={saveItem} size="md" />}
+            ? <MatchVote item={saveItem} query={searchQuery} artist={track.artist} title={track.title} size="icon" part="save" />
+            : <BookmarkButton item={saveItem} size="icon" />}
         </div>
 
         {/* Play/pause and the waveform, right under the title so they are on screen without scrolling. Tap anywhere on the

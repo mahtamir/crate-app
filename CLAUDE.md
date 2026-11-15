@@ -53,6 +53,18 @@ and does not work; reading the whole path before speaking about it is what works
 **Work on `main`.** It holds the whole app. The branch `claude/amazing-cerf-hwd13y` is a mirror of
 the same commit, kept as a record; do not develop on it.
 
+## Ask before any check that costs a lot of tokens (Mahta, 2026-11-15)
+
+Browser checks (anything with screenshots or a headless browser), running the whole set of test scripts, and any command that prints a
+lot are **not run until Mahta says yes.** Say it in this form, in plain words, then wait:
+
+> "I need to run **<what>** to check **<what it protects>**. Importance: **high / medium / low** (<one line why>). Cost: roughly **<N>%**
+> of one edit round (a guess - I cannot see your balance). Run it?"
+
+Run freely without asking: the typecheck (`npx tsc --noEmit`), a build, reading code, and one-line commands. When a check is not worth its cost,
+say so and recommend skipping it. Offer the cheapest check that still covers the change (one phone width, one page, one script), not the full set.
+Reading code is the biggest cost of a round and cannot be skipped (see "Read before you speak about code"); the checks are the part she controls.
+
 ## Never quote a number from the local database copy
 
 `data/crate.sqlite` in a dev checkout is a **stale copy**, usually days old and orders of

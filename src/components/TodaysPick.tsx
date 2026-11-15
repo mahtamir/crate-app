@@ -37,10 +37,7 @@ export const TodaysPick: React.FC<TodaysPickProps> = ({
 
   return (
     <div data-home="pick" className="w-full flex flex-col gap-2">
-      <div className="px-0.5">
-        <span className="text-[10px] font-sans font-black uppercase tracking-[0.18em] text-[#c99ee8]">Mahta's pick</span>
-        {note && <p className="mt-1 text-[13px] leading-snug font-sans text-white/90 break-words">{note}</p>}
-      </div>
+      <span className="px-0.5 text-[10px] font-sans font-black uppercase tracking-[0.18em] text-lemon">Mahta's pick</span>
       <TrackCard
         track={track}
         searchQuery={PICK_QUERY}
@@ -52,6 +49,13 @@ export const TodaysPick: React.FC<TodaysPickProps> = ({
         onCardTap={() => onOpenFullScreen(track)}
         onSeek={onSeekTrack ? (ratio) => onSeekTrack(track, ratio) : undefined}
       />
+      {/* Her note, under the card, in the warm lemon yellow: a faint tint and a thin line, the only colour on the block besides the label above. */}
+      {note && (
+        <div data-home="pick-note" className="rounded-[4px] border-[1.5px] border-lemon/30 border-l-[3px] border-l-lemon/80 bg-lemon/[0.07] px-3 py-2">
+          <p className="text-[9.5px] font-sans font-black uppercase tracking-[0.18em] text-lemon">Note</p>
+          <p className="mt-0.5 text-[13px] leading-snug font-sans text-white/90 break-words">{note}</p>
+        </div>
+      )}
     </div>
   );
 };

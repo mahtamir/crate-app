@@ -1,5 +1,11 @@
 @import "tailwindcss";
 
+/* Warm retro lemon yellow: the one accent colour added to the green and purple. Used sparingly (a tenth of the design or less):
+   small labels, borders and tints, never big fills. Use it as text-lemon, border-lemon/35, bg-lemon/10 and so on. */
+@theme {
+  --color-lemon: #E6C84A;
+}
+
 @layer base {
   :root {
     font-family: 'Space Grotesk', 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
