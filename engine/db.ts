@@ -197,6 +197,18 @@ export function findByDbId(id: number): AnalyzedTrack | null {
   return r ? rowToTrack(r) : null;
 }
 
+/** The record label of each of these tracks, by database id; ids with no label are left out. Read-only. */
+export function labelsByTrackIds(ids: number[]): Map<number, string> {
+  const out = new Map<number, string>();
+  const unique = [...new Set(ids.filter((n) => Number.isInteger(n) && n > 0))];
+  for (let i = 0; i < unique.length; i += 400) {
+    const chunk = unique.slice(i, i + 400);
+    const rows = db.prepare(`SELECT id, TRIM(label) AS label FROM tracks WHERE id IN (${chunk.map(() => "?").join(",")}) AND label IS NOT NULL AND TRIM(label) != ''`).all(...chunk) as { id: number; label: string }[];
+    for (const r of rows) out.set(r.id, r.label);
+  }
+  return out;
+}
+
 export function findByDeezerId(deezerId: number): AnalyzedTrack | null {
   const r = db.prepare("SELECT * FROM tracks WHERE deezer_id = ?").get(deezerId);
   return r ? rowToTrack(r) : null;

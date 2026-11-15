@@ -30,13 +30,13 @@ export const ArtistsFoundRow: React.FC = () => {
   if (artists.length === 0) return null;
 
   return (
-    <div className="w-full max-w-sm mx-auto mb-5">
-      <div className="flex items-center justify-between px-1 mb-2">
+    <div data-home="artists" className="w-full">
+      <div className="flex items-center justify-between mb-2">
         <span className="text-[10px] font-sans font-black uppercase tracking-wider text-[#A8A8B8]">
           Artists worth digging into
         </span>
       </div>
-      <div className="flex gap-3 overflow-x-auto pb-1 -mx-1 px-1">
+      <div className="flex gap-3 overflow-x-auto pb-1 -ml-1 -mr-1 pr-1">
         {artists.map(({ artist: name, coverUrl }) => (
           <button
             key={name}

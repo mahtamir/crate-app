@@ -471,7 +471,7 @@ async function startServer() {
   app.get("/api/saved", (req, res) => {
     const deviceId = savedDevice(req, res);
     if (!deviceId) return;
-    res.json({ items: saved.listSaved(deviceId), dislikes: saved.listDislikes(deviceId) });
+    res.json({ items: saved.fillLabels(saved.listSaved(deviceId), db.labelsByTrackIds), dislikes: saved.listDislikes(deviceId) });
   });
 
   // Upload-and-union: used the first time a browser syncs, and to recover from changes that never arrived.
@@ -480,7 +480,8 @@ async function startServer() {
     if (!deviceId) return;
     const items = Array.isArray(req.body?.items) ? req.body.items : [];
     const dislikes = Array.isArray(req.body?.dislikes) ? req.body.dislikes : [];
-    res.json(saved.mergeFromClient(deviceId, items, dislikes));
+    const merged = saved.mergeFromClient(deviceId, items, dislikes);
+    res.json({ ...merged, items: saved.fillLabels(merged.items, db.labelsByTrackIds) });
   });
 
   app.post("/api/saved/add", (req, res) => {
