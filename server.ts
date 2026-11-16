@@ -253,7 +253,7 @@ async function startServer() {
   app.get("/api/daily-pick", (req, res) => {
     if (process.env.CRATE_NEW_HOME !== "1") return res.status(404).json({ error: "Not available." });
     const pick = db.getDailyPick();
-    // `likes` is the small count under the heart (engine/pickLikes.ts): the day's base number plus other devices' saves of this pick. The viewer's own save is added by the app.
+    // `likes` is the small count under the heart (engine/pickLikes.ts). The viewer's own save is added by the app.
     const viewer = typeof req.query.deviceId === "string" && req.query.deviceId ? req.query.deviceId.slice(0, 100) : null;
     res.json({ pick: pick ? { track: plainApiTrack(pick.track), note: pick.note, setAt: pick.setAt, likes: likeCount(pick.setAt, `db-${pick.track.id}`, viewer, saved.countSavedSince) } : null });
   });
