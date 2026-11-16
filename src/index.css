@@ -27,6 +27,17 @@
   }
 }
 
+/* A small notification-style entrance (Mahta's pick on home): a short drop and fade. */
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: none; }
+}
+.toast-in { animation: toast-in 0.28s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .toast-in { animation: none; } }
+
+/* The app scrolls inside its own box; the page behind it must not move or bounce (it made the bottom player look loose on a phone). */
+html, body { overscroll-behavior-y: none; }
+
 @keyframes spin-slow {
   from {
     transform: rotate(0deg);

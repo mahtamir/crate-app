@@ -634,7 +634,7 @@ function MainApp({ device }: { device: DeviceInfo }) {
   }, [currentTrack, playingTrackId, auditionPhase, isPaused, addToast]);
 
   return (
-    <div className="flex justify-center min-h-screen bg-[#020904] text-white antialiased font-sans">
+    <div className="flex justify-center h-[100dvh] overflow-hidden bg-[#020904] text-white antialiased font-sans">
       {/* 390px Mobile Viewport Container */}
       {/* 390px is the phone. On a laptop that left Crate as a narrow strip down the middle of an
             empty screen - himan digs on a laptop and asked for a desktop version, and this is most of

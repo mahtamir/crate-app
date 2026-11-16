@@ -2,6 +2,7 @@ import React from 'react';
 import { Bookmark, Disc } from 'lucide-react';
 import { useSavedItems, toggleSaved, savedItemToTrack, SavedTrackItem } from '../lib/collections';
 import { displayArtist } from '../lib/trackDisplay';
+import { ArtistLink } from './ArtistLink';
 import type { Track } from '../types';
 
 interface SavedViewProps {
@@ -68,8 +69,9 @@ const SavedRow: React.FC<{ item: SavedTrackItem; onOpen: () => void }> = ({ item
 
     <div className="flex-1 min-w-0">
       <p className="text-[12.5px] font-bold text-white truncate font-sans leading-tight">{item.title}</p>
-      <p className="text-[11px] text-[#A8A8B8] truncate font-sans mt-0.5">
-        {artist.name}
+      {/* The artist's name opens their page, like everywhere else. The paragraph must not clip: the link has a bigger tap area than its words. */}
+      <p className="text-[11px] text-[#A8A8B8] font-sans mt-0.5">
+        <ArtistLink name={artist.name} trackId={item.id} />
       </p>
       {item.savedFromQuery && (
         <p className="text-[9.5px] text-[#c99ee8]/80 font-sans mt-0.5 leading-snug line-clamp-2">

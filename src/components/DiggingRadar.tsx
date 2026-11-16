@@ -186,7 +186,7 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
   const isSeedLoading = loadingTrackId === 'seed-track-reference';
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-[#041208] overflow-y-auto px-3.5 py-2.5 select-none">
+    <div className="flex-1 flex flex-col h-full bg-[#041208] overflow-y-auto overscroll-contain px-3.5 py-2.5 select-none">
       {/* Search error notification */}
       {searchError && !disambiguation && (
         <div className="p-3 bg-[#2A0F14] border-[1.5px] border-[#7A2E38] text-white/90 rounded-[4px] text-xs flex items-center gap-2 mb-3 font-sans">
@@ -204,7 +204,7 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
           wide as the column so their edges line up (and with the track cards on the results screen, which use the same side padding). */}
       {newHome && tracks.length === 0 && !isSearching && !disambiguation && (
         <div className="flex-1 flex flex-col py-2.5">
-          <div className="w-full max-w-sm mx-auto flex flex-col gap-6 pb-6">
+          <div className="w-full max-w-sm mx-auto flex flex-col gap-6 pb-24">
             {/* Mahta's pick: a banner that is only there while she has one set, so it sits above the search */}
             <TodaysPick
               playingTrackId={playingTrackId}
@@ -214,6 +214,7 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
               onOpenFullScreen={onOpenFullScreen}
             />
 
+            {/* The search, with Surprise Me under it (full width, as before). What Surprise Me reveals opens under its button. */}
             <div data-home="search" className="w-full flex flex-col gap-2">
               <form onSubmit={submitHomeSearch} className="w-full flex items-center gap-2.5 bg-[#1a1a2e]/70 border-[1.5px] border-[#7424A9] rounded-[4px] px-4 py-3.5">
                 <Search className="w-5 h-5 text-[#2ebd54] shrink-0" />
@@ -222,10 +223,10 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
                   value={homeSearch}
                   onChange={(e) => setHomeSearch(e.target.value)}
                   placeholder="Artist and track title…"
-                  className="flex-1 min-w-0 bg-transparent outline-none text-[15px] font-sans text-white placeholder:text-[#6f7f75]"
+                  // 16px so a phone does not zoom the page when this is tapped (anything smaller makes iOS zoom in)
+                  className="flex-1 min-w-0 bg-transparent outline-none text-[16px] font-sans text-white placeholder:text-[#6f7f75]"
                 />
               </form>
-              {/* Not in the wireframe: kept, as a small button under the search, until Mahta says whether it stays. */}
               <div data-home="surprise" className="w-full">
                 <SurpriseMe
                   playingTrackId={playingTrackId}
@@ -238,7 +239,6 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
                 />
               </div>
             </div>
-
 
             {artistPagesOn && <ArtistsFoundRow />}
             {labelPagesOn && <LabelsDoor />}

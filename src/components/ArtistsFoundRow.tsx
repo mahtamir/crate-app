@@ -33,7 +33,7 @@ export const ArtistsFoundRow: React.FC = () => {
     <div data-home="artists" className="w-full">
       <div className="flex items-center justify-between mb-2">
         <span className="text-[10px] font-sans font-black uppercase tracking-wider text-[#A8A8B8]">
-          Artists worth digging into
+          Artists in Rotation
         </span>
       </div>
       <div className="flex gap-3 overflow-x-auto pb-1 -ml-1 -mr-1 pr-1">
