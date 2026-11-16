@@ -54,7 +54,7 @@ const PAUSE_MS = Number(process.env.CRATE_GROW_PAUSE_MS || 3000);
  * A name typed into seeds.txt by hand is exempt from the genre blocklist but NOT from this: a scene
  * artist that blew up past this number is still too big for what Crate is for. Unset (0) disables it.
  */
-const MAX_FANS = Number(process.env.CRATE_GROW_MAX_FANS || 100_000);
+const MAX_FANS = Number(process.env.CRATE_GROW_MAX_FANS || 50_000);
 /**
  * Preview batches to clear. Each is 8 tracks, and Deezer's quota stops the run long before this
  * ceiling is reached - it is here only so a run cannot loop forever. Set high on purpose: the
