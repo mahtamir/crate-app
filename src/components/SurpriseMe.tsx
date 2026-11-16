@@ -55,10 +55,10 @@ export const SurpriseMe: React.FC<SurpriseMeProps> = ({
         type="button"
         onClick={() => reveal(seenIds)}
         disabled={state === 'loading'}
-        className="w-full mx-auto max-w-sm rounded-[4px] border-[1.5px] border-[#1F6131] bg-[#1F6131]/10 hover:bg-[#1F6131]/20 px-4 py-3.5 flex items-center justify-center gap-2.5 transition-colors cursor-pointer disabled:opacity-60"
+        className="w-full rounded-[4px] border-[1.5px] border-[#1F6131] bg-[#1F6131]/10 hover:bg-[#1F6131]/20 px-4 h-11 flex items-center justify-center gap-2.5 transition-colors cursor-pointer disabled:opacity-60"
       >
         <Sparkles className={`w-[18px] h-[18px] text-[#2ebd54] ${state === 'loading' ? 'animate-pulse' : ''}`} />
-        <span className="font-sans font-black uppercase text-[13.5px] tracking-wide text-white">
+        <span className="font-sans font-black uppercase text-[12px] tracking-wider text-white">
           {state === 'loading' ? 'Digging…' : 'Surprise Me'}
         </span>
       </button>
@@ -67,7 +67,7 @@ export const SurpriseMe: React.FC<SurpriseMeProps> = ({
 
   if (state === 'empty' || state === 'error') {
     return (
-      <div className="w-full mx-auto max-w-sm rounded-[4px] border-[1.5px] border-[#47106B]/60 px-4 py-3.5 text-center">
+      <div className="w-full rounded-[4px] border-[1.5px] border-[#47106B]/60 px-4 py-3.5 text-center">
         <p className="text-[11.5px] text-[#A8A8B8] font-sans">
           {state === 'empty' ? "Nothing new to surprise you with right now — check back soon." : "Couldn't reach Crate — try again 🤷‍♀️"}
         </p>
@@ -81,7 +81,7 @@ export const SurpriseMe: React.FC<SurpriseMeProps> = ({
   if (!track) return null;
 
   return (
-    <div className="w-full mx-auto max-w-sm flex flex-col gap-2">
+    <div className="w-full flex flex-col gap-2">
       <TrackCard
         track={track}
         searchQuery={SURPRISE_QUERY}

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ExternalLink, Disc, Volume2, Search, X, Play, Pause, Loader2, VolumeX } from 'lucide-react';
+import { Disc, Volume2, Search, X, Play, Pause, Loader2, VolumeX, ChevronRight } from 'lucide-react';
 import { Track, SeedTrackData } from '../types';
 import { audioEngine } from '../lib/audioEngine';
 import type { TrackSections, BandPeaks } from '../lib/audioAnalyzer';
@@ -8,7 +8,7 @@ import { useSegmentZoom } from '../lib/useSegmentZoom';
 import { Score } from './ScoreBadges';
 import { BookmarkButton } from './BookmarkButton';
 import { MatchVote } from './MatchVote';
-import { useHideScores } from '../lib/uiFlags';
+import { useHideScores, useLabelPages } from '../lib/uiFlags';
 import { CopyTrackButton } from './CopyTrackButton';
 import { LabelLink } from './LabelLink';
 import { ArtistLink } from './ArtistLink';
@@ -94,6 +94,8 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
   const dragStartY = useRef<number | null>(null);
   // Must sit with the other hooks, above the early return below. True when the server hides match scores.
   const hideScores = useHideScores();
+  // True when label names open the label page: then the label badge shows an arrow.
+  const labelPagesOn = useLabelPages();
   const DISMISS_THRESHOLD = 110;
 
   useEffect(() => {
@@ -183,6 +185,8 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
   // The seed/reference track IS the active search - offering to "search for matches" on it would
   // just re-run the exact same search and look like nothing happened.
   const isActiveSeed = track.id === 'seed-track-reference';
+  // A match for a search (it carries a score): only these get the "not a match" flag beside Save.
+  const isMatch = typeof track.match_score === 'number' && !isActiveSeed;
   // A single's own "album" title is usually just the track title itself - if they don't match,
   // this is a genuine album/EP release worth naming.
   const albumInfo = track.album_title
@@ -255,6 +259,8 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
           {/* Dragging the sheet down is natural with a thumb and awkward with a mouse, so the way out
               is also a plain button. Shown everywhere: on a phone it sits beside the drag handle
               rather than replacing it. */}
+          {/* "Not a match for this search": only a match has it, and it sits right beside the close button. */}
+          {isMatch && saveItem && <MatchVote item={saveItem} query={searchQuery} artist={track.artist} title={track.title} size="md" part="flag" />}
           <button
             type="button"
             onClick={onClose}
@@ -264,23 +270,6 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
           >
             <X className="w-4 h-4" />
           </button>
-          {/* The searched track has no match score to sit under, so its save stays up here. Every
-              match votes inside the score box instead, where the question "is this a match" belongs. */}
-          {isActiveSeed && <BookmarkButton item={saveItem} size="md" />}
-          {/* The one place a Spotify link survives: a quiet way out to the full song, not a button
-              competing with Copy. Still a 44px target so it's tappable on a phone. */}
-          <a
-            href={visitUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => logTrackEvent('spotify_exit', track.id)}
-            className="h-11 shrink-0 rounded-[4px] border-[1.5px] border-[#47106B] px-3 text-[#A8A8B8] flex items-center justify-center gap-1.5 hover:text-[#2ebd54] hover:border-[#1F6131] transition-colors"
-            title={visitLabel}
-            aria-label={visitLabel}
-          >
-            <ExternalLink className="w-4 h-4" />
-            <span className="text-[10px] font-sans font-bold uppercase tracking-wider">Spotify</span>
-          </a>
         </div>
       </div>
 
@@ -320,28 +309,55 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
           )}
         </div>
 
-        {/* Track Title, Artist, Label & Confident Genre Tags */}
+        {/* The same on every track's page, wherever it was opened from: the song, then its artist right under it (the whole
+            name, on as many lines as it needs), then the record label as a badge. Both are plain blocks as wide as the page,
+            so a long name wraps instead of being cut. */}
         <div className="text-center w-full mt-3 px-1">
-          <h2 className="text-lg font-black text-white tracking-tight truncate font-sans uppercase">
+          <h2 className="text-lg font-black text-white tracking-tight font-sans uppercase leading-snug break-words">
             {track.title}
           </h2>
-          <div className="flex items-center justify-center gap-2 mt-1 min-w-0">
-            <CopyTrackButton artist={artist.name} title={track.title} trackId={track.id} query={searchQuery} variant="icon" />
-            <p className="text-[13px] text-[#A8A8B8] font-medium font-sans min-w-0">
-              <ArtistLink name={artist.name} trackId={isActiveSeed ? saveId : track.id} />
-            </p>
-          </div>
-          {(track.label || track.catalog_number) && (
-            <p className="text-[11.5px] mt-1 font-mono uppercase tracking-wide text-[#c99ee8] min-w-0">
-              {track.label && <LabelLink label={track.label} />}{track.catalog_number ? <span className="text-[#A8A8B8]/70">{track.label ? ' • ' : ''}{track.catalog_number}</span> : null}
-            </p>
+          <p className="mt-0.5 text-[14px] text-[#A8A8B8] font-medium font-sans leading-snug break-words">
+            <ArtistLink name={artist.name} trackId={isActiveSeed ? saveId : track.id} wrap />
+          </p>
+          {track.label && track.label.trim() && (
+            <div className="mt-2 flex items-center justify-center gap-2 flex-wrap">
+              {/* "Label: name". With the label pages on the whole badge is a button to that label's page, and the arrow says so. */}
+              <LabelLink
+                label={track.label} variant="chip"
+                className="inline-flex items-center gap-1.5 min-h-[32px] max-w-full rounded-[4px] border-[1.5px] border-[#47106B]/70 bg-[#2a0f45]/40 px-2.5 py-1 text-[11px] font-mono uppercase tracking-wide text-[#c99ee8] text-left"
+              >
+                <span className="min-w-0 break-words"><span className="text-[#A8A8B8]">Label:</span> {track.label.trim()}</span>
+                {labelPagesOn && <ChevronRight className="w-3.5 h-3.5 shrink-0 text-[#9b39df]" />}
+              </LabelLink>
+              {track.catalog_number && <span className="text-[11px] font-mono uppercase tracking-wide text-[#A8A8B8]/70">{track.catalog_number}</span>}
+            </div>
           )}
           {confidentGenreTags && (
-            <p className="text-[11px] text-[#A8A8B8] font-mono mt-1 tracking-tight">
+            <p className="text-[11px] text-[#A8A8B8] font-mono mt-1.5 tracking-tight">
               {confidentGenreTags.join(', ')}
             </p>
           )}
         </div>
+        </div>
+
+        {/* The same slim row for every track: the word Spotify, a Copy icon, a Save icon. (A match's "not a match" flag is up
+            beside the close button.) Outside the drag-to-dismiss zone above, so a press on a button is never taken for a drag. */}
+        <div className="w-full mt-3 flex items-center justify-center gap-2" title={isMatch ? track.match_reasoning : undefined}>
+          <a
+            href={visitUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => logTrackEvent('spotify_exit', track.id)}
+            className="h-9 rounded-[4px] border-[1.5px] border-[#47106B]/70 px-3.5 text-[11px] font-sans font-bold uppercase tracking-wider text-[#A8A8B8] flex items-center justify-center hover:text-[#2ebd54] hover:border-[#1F6131] transition-colors"
+            title={visitLabel}
+            aria-label={visitLabel}
+          >
+            Spotify
+          </a>
+          <CopyTrackButton artist={artist.name} title={track.title} trackId={track.id} query={searchQuery} variant="icon" />
+          {isMatch && saveItem
+            ? <MatchVote item={saveItem} query={searchQuery} artist={track.artist} title={track.title} size="icon" part="save" />
+            : <BookmarkButton item={saveItem} size="icon" />}
         </div>
 
         {/* Play/pause and the waveform, right under the title so they are on screen without scrolling. Tap anywhere on the
@@ -379,7 +395,7 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
                 <div className="flex items-center justify-between gap-2 text-[10px] font-mono text-[#A8A8B8] mb-1 px-0.5">
                   <span>{activeSection ? fmt(activeSection.start) : '0:00'}</span>
                   <span className="text-[#1F6131] font-bold truncate">
-                    {activeSection ? `${auditionPhase!.toUpperCase()} ZOOMED` : analysisFailed ? 'AUDIO NOT ANALYZED' : hasPreview ? 'TAP ANYWHERE TO PLAY' : 'PREVIEW WAVEFORM'}
+                    {activeSection ? `${auditionPhase!.toUpperCase()} ZOOMED` : analysisFailed ? 'AUDIO NOT ANALYZED' : hasPreview ? '' : 'PREVIEW WAVEFORM'}
                   </span>
                   <span>{activeSection ? fmt(activeSection.start + activeSection.duration) : analysis ? fmt(analysis.duration) : ''}</span>
                 </div>
@@ -398,66 +414,22 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
           </div>
         </div>
 
-        {/* Context: match score, or why this track is being viewed at all */}
-        <div className="w-full mt-3">
-          {typeof track.match_score === 'number' && hideScores ? (
-            // Score hidden: just the save and flag buttons (the score itself stays on the track, unshown).
-            !isActiveSeed && saveItem ? (
-              <div className="flex items-center justify-between gap-3 bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] px-3.5 py-2.5 w-full" title={track.match_reasoning}>
-                <span className="text-[11px] font-sans font-bold uppercase tracking-wider text-[#A8A8B8]">
-                  Your call
-                </span>
-                <div className="flex items-center gap-2.5">
-                  <MatchVote item={saveItem} query={searchQuery} artist={track.artist} title={track.title} size="md" />
-                </div>
-              </div>
-            ) : null
-          ) : typeof track.match_score === 'number' ? (
-            <div className="flex items-stretch gap-2">
-              {/* Crate says it is a match; this asks whether you agree. Framed like the score beside
-                  it on purpose - two verdicts on the same track, side by side. */}
-              {!isActiveSeed && saveItem && (
-                <div className="flex items-center gap-2 bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[3px] px-2.5 py-1.5 shrink-0">
-                  <span className="text-[10px] font-sans font-bold uppercase tracking-wider text-[#A8A8B8]">
-                    You
-                  </span>
-                  <MatchVote item={saveItem} query={searchQuery} artist={track.artist} title={track.title} />
-                </div>
-              )}
-              <div className="flex-1 min-w-0 flex">
-                <div className="w-full">
-                  <Score size="md" label="Match" value={track.match_score} title={track.match_reasoning} />
-                </div>
-              </div>
-            </div>
-          ) : track.savedFromQuery ? (
-            <div className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] p-2.5 flex flex-col justify-center gap-0.5 min-w-0">
-              <span className="text-[9px] font-bold uppercase tracking-wider text-[#A8A8B8] font-sans">
-                Saved via search
-              </span>
-              <span className="text-[11.5px] text-[#c99ee8] truncate font-sans" title={track.savedFromQuery}>
-                {track.savedFromQuery}
-              </span>
-            </div>
-          ) : !isActiveSeed && saveItem ? (
-            // Opened from somewhere with no match to agree or disagree with (an artist page, a
-            // label page, Surprise Me) - no score to compare means no flag either, but losing the
-            // ability to save here entirely was a real bug: this is the only thing between finding
-            // a track and never being able to keep it.
-            <div className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] px-3.5 py-2.5 flex items-center justify-between gap-3">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#A8A8B8] font-sans">
-                No active search to compare
-              </span>
-              <BookmarkButton item={saveItem} size="md" />
-            </div>
-          ) : (
-            <div className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] p-2.5 flex items-center">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#A8A8B8] font-sans">
-                No active search to compare
-              </span>
-            </div>
-          )}
-        </div>
+        {/* Context: the match score (when scores are shown), or the search a saved track came from. Nothing at all when there is
+            neither - there is no "no active search" box. Save and the flag are in the row of buttons above, not here. */}
+        {typeof track.match_score === 'number' && !hideScores ? (
+          <div className="w-full mt-3" title={track.match_reasoning}>
+            <Score size="md" label="Match" value={track.match_score} title={track.match_reasoning} />
+          </div>
+        ) : typeof track.match_score !== 'number' && track.savedFromQuery ? (
+          <div className="w-full mt-3 bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] p-2.5 flex flex-col justify-center gap-0.5 min-w-0">
+            <span className="text-[9px] font-bold uppercase tracking-wider text-[#A8A8B8] font-sans">
+              Saved via search
+            </span>
+            <span className="text-[11.5px] text-[#c99ee8] truncate font-sans" title={track.savedFromQuery}>
+              {track.savedFromQuery}
+            </span>
+          </div>
+        ) : null}
 
         {/* With a searched track to compare with: how this one mixes with it. Otherwise the plain four numbers matching runs on. */}
         {against && !isActiveSeed ? (

@@ -15,6 +15,7 @@ import * as deezer from "./engine/deezer";
 import * as access from "./engine/access";
 import * as feedback from "./engine/feedback";
 import * as saved from "./engine/saved";
+import { likeCount } from "./engine/pickLikes";
 import * as taste from "./engine/taste";
 import { artistSize, filterByFollowers, parseTier } from "./engine/filter";
 import { labelBio } from "./engine/labelBios";
@@ -252,7 +253,9 @@ async function startServer() {
   app.get("/api/daily-pick", (req, res) => {
     if (process.env.CRATE_NEW_HOME !== "1") return res.status(404).json({ error: "Not available." });
     const pick = db.getDailyPick();
-    res.json({ pick: pick ? { track: plainApiTrack(pick.track), note: pick.note, setAt: pick.setAt } : null });
+    // `likes` is the small count under the heart (engine/pickLikes.ts): the day's base number plus other devices' saves of this pick. The viewer's own save is added by the app.
+    const viewer = typeof req.query.deviceId === "string" && req.query.deviceId ? req.query.deviceId.slice(0, 100) : null;
+    res.json({ pick: pick ? { track: plainApiTrack(pick.track), note: pick.note, setAt: pick.setAt, likes: likeCount(pick.setAt, `db-${pick.track.id}`, viewer, saved.countSavedSince) } : null });
   });
 
   app.get("/api/admin/daily-pick", (req, res) => {
@@ -482,7 +485,7 @@ async function startServer() {
   app.get("/api/saved", (req, res) => {
     const deviceId = savedDevice(req, res);
     if (!deviceId) return;
-    res.json({ items: saved.listSaved(deviceId), dislikes: saved.listDislikes(deviceId) });
+    res.json({ items: saved.fillLabels(saved.listSaved(deviceId), db.labelsByTrackIds), dislikes: saved.listDislikes(deviceId) });
   });
 
   // Upload-and-union: used the first time a browser syncs, and to recover from changes that never arrived.
@@ -491,7 +494,8 @@ async function startServer() {
     if (!deviceId) return;
     const items = Array.isArray(req.body?.items) ? req.body.items : [];
     const dislikes = Array.isArray(req.body?.dislikes) ? req.body.dislikes : [];
-    res.json(saved.mergeFromClient(deviceId, items, dislikes));
+    const merged = saved.mergeFromClient(deviceId, items, dislikes);
+    res.json({ ...merged, items: saved.fillLabels(merged.items, db.labelsByTrackIds) });
   });
 
   app.post("/api/saved/add", (req, res) => {

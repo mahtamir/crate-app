@@ -12,7 +12,9 @@ interface MatchVoteProps {
   query: string;
   artist: string;
   title: string;
-  size?: 'sm' | 'md';
+  size?: 'sm' | 'md' | 'icon';
+  /** Which of the two buttons to draw: both together (the default, as on a card), or only Save, or only the flag. The two still share their state. */
+  part?: 'both' | 'save' | 'flag';
 }
 
 /** What was off, in the tester's words. One tap, and optional: the mark counts the moment the flag is tapped. */
@@ -26,7 +28,7 @@ const REASONS = ['Tempo', 'Vibe', 'Genre / scene', 'Other'] as const;
  * match for this search, so tapping one never undoes the other. Each is its own event in the log, so
  * "saved but not a match" is a real, separate answer (a good track, the wrong match).
  */
-export const MatchVote: React.FC<MatchVoteProps> = ({ item, query, artist, title, size = 'sm' }) => {
+export const MatchVote: React.FC<MatchVoteProps> = ({ item, query, artist, title, size = 'sm', part = 'both' }) => {
   const liked = useIsSaved(item?.id);
   const key = voteKey(query, item?.id ?? '');
   const disliked = useIsDisliked(key);
@@ -104,14 +106,14 @@ export const MatchVote: React.FC<MatchVoteProps> = ({ item, query, artist, title
     window.setTimeout(() => setPanel(null), 450);
   };
 
-  const box = size === 'sm' ? 'w-7 h-7' : 'w-11 h-11 min-w-[44px] min-h-[44px]';
-  const icon = size === 'sm' ? 'w-3.5 h-3.5' : 'w-5 h-5';
+  const box = size === 'sm' ? 'w-7 h-7' : size === 'icon' ? 'w-9 h-9' : 'w-11 h-11 min-w-[44px] min-h-[44px]';
+  const icon = size === 'sm' ? 'w-3.5 h-3.5' : size === 'icon' ? 'w-4 h-4' : 'w-5 h-5';
   const btn = 'flex items-center justify-center rounded-[4px] border-[1.5px] transition-colors cursor-pointer shrink-0';
   const idle = 'bg-[#041208] border-[#47106B]/60 text-[#A8A8B8] hover:text-white hover:border-[#7424A9]';
 
   return (
     <>
-      <button
+      {part !== 'flag' && <button
         type="button"
         onClick={onSave}
         className={cn(btn, box, liked ? 'bg-[#1F6131]/20 border-[#1F6131] text-[#2ebd54]' : idle)}
@@ -120,8 +122,8 @@ export const MatchVote: React.FC<MatchVoteProps> = ({ item, query, artist, title
         aria-pressed={liked}
       >
         <Bookmark className={cn(icon, liked && 'fill-current')} />
-      </button>
-      <button
+      </button>}
+      {part !== 'save' && <button
         ref={flagRef}
         type="button"
         onClick={onFlag}
@@ -131,7 +133,7 @@ export const MatchVote: React.FC<MatchVoteProps> = ({ item, query, artist, title
         aria-pressed={disliked}
       >
         <Flag className={cn(icon, disliked && 'fill-current')} />
-      </button>
+      </button>}
 
       {panel && (
         <>

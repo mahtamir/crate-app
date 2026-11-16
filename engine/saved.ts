@@ -43,7 +43,7 @@ export interface SavedItem {
   [field: string]: unknown;
 }
 
-const STRING_FIELDS = ["key", "key_name", "album_title", "coverArt", "previewUrl", "spotify_url", "full_track_url", "full_track_link", "savedFromQuery"];
+const STRING_FIELDS = ["key", "key_name", "album_title", "label", "coverArt", "previewUrl", "spotify_url", "full_track_url", "full_track_link", "savedFromQuery"];
 const NUMBER_FIELDS = ["energy", "danceability", "valence", "loudness"];
 
 /** Keeps only the fields a saved snapshot is known to have; null when it isn't a track at all. */
@@ -65,6 +65,23 @@ export function cleanItem(raw: unknown): SavedItem | null {
   item.previewUrl = str(r.previewUrl, 900);
   for (const f of NUMBER_FIELDS) if (typeof r[f] === "number" && Number.isFinite(r[f])) item[f] = r[f];
   return JSON.stringify(item).length <= MAX_ITEM_JSON ? item : null;
+}
+
+/**
+ * Saved snapshots made before the label was kept on them (and any saved without one) get it from the library, by the track's own id
+ * ("db-123"), so every saved track opens with the same label badge as everywhere else. Nothing is stored: the label is added to the
+ * list on its way out. `labelsOf` is the library lookup (engine/db.ts labelsByTrackIds), passed in so this file stays free of it.
+ */
+export function fillLabels<T extends { id: string; label?: unknown }>(items: T[], labelsOf: (ids: number[]) => Map<number, string>): T[] {
+  const idOf = (i: T) => (/^db-\d+$/.test(i.id) ? Number(i.id.slice(3)) : null);
+  const need = items.filter((i) => !i.label && idOf(i) !== null).map((i) => idOf(i) as number);
+  if (need.length === 0) return items;
+  const found = labelsOf(need);
+  return items.map((i) => {
+    const n = idOf(i);
+    const l = !i.label && n !== null ? found.get(n) : undefined;
+    return l ? { ...i, label: l } : i;
+  });
 }
 
 export function listSaved(deviceId: string): SavedItem[] {
@@ -95,6 +112,12 @@ export function addSaved(deviceId: string, raw: unknown): "ok" | "invalid" | "fu
      ON CONFLICT(device_id, item_id) DO NOTHING`
   ).run(deviceId, item.id, JSON.stringify(item), item.savedAt);
   return "ok";
+}
+
+/** How many devices have this track saved, counting only saves made at or after `sinceIso` and leaving out one device (the viewer). */
+export function countSavedSince(itemId: string, sinceIso: string, excludeDeviceId: string | null): number {
+  const r = db.prepare("SELECT COUNT(*) AS n FROM saved_tracks WHERE item_id = ? AND saved_at >= ? AND device_id != ?").get(itemId, sinceIso, excludeDeviceId ?? "") as { n: number };
+  return r.n;
 }
 
 export function removeSaved(deviceId: string, itemId: string): void {

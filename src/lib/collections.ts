@@ -18,6 +18,8 @@ export interface SavedTrackItem {
   valence?: number;
   loudness?: number;
   album_title?: string;
+  /** The record label, when it was known at the time. Without it a track opened from Saved would show no label badge. */
+  label?: string;
   coverArt: string | null;
   previewUrl: string | null;
   spotify_url?: string;
@@ -196,7 +198,7 @@ export function useSavedCount(): number {
  * explicit idOverride - the seed's real database id - to save it anyway).
  */
 export function trackToSavedItem(
-  track: Pick<Track, 'id' | 'artist' | 'title' | 'bpm' | 'key' | 'key_name' | 'energy' | 'danceability' | 'valence' | 'loudness' | 'album_title' | 'coverArt' | 'previewUrl' | 'spotify_url' | 'full_track_url' | 'full_track_link'>,
+  track: Pick<Track, 'id' | 'artist' | 'title' | 'bpm' | 'key' | 'key_name' | 'energy' | 'danceability' | 'valence' | 'loudness' | 'album_title' | 'label' | 'coverArt' | 'previewUrl' | 'spotify_url' | 'full_track_url' | 'full_track_link'>,
   idOverride?: string,
   savedFromQuery?: string,
 ): SavedTrackItem | null {
@@ -214,6 +216,7 @@ export function trackToSavedItem(
     valence: track.valence,
     loudness: track.loudness,
     album_title: track.album_title,
+    label: track.label?.trim() || undefined,
     coverArt: track.coverArt,
     previewUrl: track.previewUrl,
     spotify_url: track.spotify_url,
@@ -231,7 +234,7 @@ export function savedItemToTrack(item: SavedTrackItem): Track {
     track_id: item.id,
     artist: item.artist,
     title: item.title,
-    label: '',
+    label: item.label ?? '',
     bpm: item.bpm,
     key: item.key,
     key_name: item.key_name,

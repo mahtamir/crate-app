@@ -200,42 +200,49 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
         <CandidatePicker candidates={disambiguation} artistOptions={artistOptions} notFoundFallback={notFoundFallback} onSelectArtist={onSelectArtist} onSelect={onSelectCandidate} />
       )}
 
-      {/* CRATE_NEW_HOME: center search + Surprise Me, above the same starting crates as today */}
+      {/* CRATE_NEW_HOME, the home wireframe: the search, Mahta's pick, Artists in Rotation, Label Hunting - all in ONE column, every block exactly as
+          wide as the column so their edges line up (and with the track cards on the results screen, which use the same side padding). */}
       {newHome && tracks.length === 0 && !isSearching && !disambiguation && (
-        <div className="flex-1 flex flex-col py-2.5 px-1">
-          <div className="w-full max-w-sm mx-auto px-2.5">
-            <TodaysPick onOpen={onOpenFullScreen} />
-          </div>
-          <div className="text-center mb-4 px-3 mt-2.5">
-            <span className="text-[10px] font-sans font-black uppercase tracking-[0.18em] text-[#6f7f75]">
-              What are you digging for
-            </span>
-            <form onSubmit={submitHomeSearch} className="mt-2.5 w-full max-w-sm mx-auto flex items-center gap-2.5 bg-[#1a1a2e]/70 border-[1.5px] border-[#7424A9] rounded-[4px] px-4 py-3.5 shadow-[0_0_0_4px_rgba(116,36,169,0.08)]">
-              <Search className="w-5 h-5 text-[#2ebd54] shrink-0" />
-              <input
-                type="text"
-                value={homeSearch}
-                onChange={(e) => setHomeSearch(e.target.value)}
-                placeholder="Artist and track title…"
-                className="flex-1 min-w-0 bg-transparent outline-none text-[15px] font-sans text-white placeholder:text-[#6f7f75]"
-              />
-            </form>
-          </div>
-
-          <div className="w-full max-w-sm mx-auto mb-5">
-            <SurpriseMe
+        <div className="flex-1 flex flex-col py-2.5">
+          <div className="w-full max-w-sm mx-auto flex flex-col gap-6 pb-6">
+            {/* Mahta's pick: a banner that is only there while she has one set, so it sits above the search */}
+            <TodaysPick
               playingTrackId={playingTrackId}
               loadingTrackId={loadingTrackId}
-              auditionPhase={auditionPhase}
               auditionProgress={auditionProgress}
               onToggleAudition={onToggleAudition}
               onOpenFullScreen={onOpenFullScreen}
-              onSeekTrack={onSeekTrack}
             />
-          </div>
 
-          {artistPagesOn && <ArtistsFoundRow />}
-          {labelPagesOn && <LabelsDoor />}
+            <div data-home="search" className="w-full flex flex-col gap-2">
+              <form onSubmit={submitHomeSearch} className="w-full flex items-center gap-2.5 bg-[#1a1a2e]/70 border-[1.5px] border-[#7424A9] rounded-[4px] px-4 py-3.5">
+                <Search className="w-5 h-5 text-[#2ebd54] shrink-0" />
+                <input
+                  type="text"
+                  value={homeSearch}
+                  onChange={(e) => setHomeSearch(e.target.value)}
+                  placeholder="Artist and track title…"
+                  className="flex-1 min-w-0 bg-transparent outline-none text-[15px] font-sans text-white placeholder:text-[#6f7f75]"
+                />
+              </form>
+              {/* Not in the wireframe: kept, as a small button under the search, until Mahta says whether it stays. */}
+              <div data-home="surprise" className="w-full">
+                <SurpriseMe
+                  playingTrackId={playingTrackId}
+                  loadingTrackId={loadingTrackId}
+                  auditionPhase={auditionPhase}
+                  auditionProgress={auditionProgress}
+                  onToggleAudition={onToggleAudition}
+                  onOpenFullScreen={onOpenFullScreen}
+                  onSeekTrack={onSeekTrack}
+                />
+              </div>
+            </div>
+
+
+            {artistPagesOn && <ArtistsFoundRow />}
+            {labelPagesOn && <LabelsDoor />}
+          </div>
         </div>
       )}
 
