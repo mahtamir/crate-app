@@ -114,6 +114,12 @@ export function addSaved(deviceId: string, raw: unknown): "ok" | "invalid" | "fu
   return "ok";
 }
 
+/** How many devices have this track saved, counting only saves made at or after `sinceIso` and leaving out one device (the viewer). */
+export function countSavedSince(itemId: string, sinceIso: string, excludeDeviceId: string | null): number {
+  const r = db.prepare("SELECT COUNT(*) AS n FROM saved_tracks WHERE item_id = ? AND saved_at >= ? AND device_id != ?").get(itemId, sinceIso, excludeDeviceId ?? "") as { n: number };
+  return r.n;
+}
+
 export function removeSaved(deviceId: string, itemId: string): void {
   db.prepare("DELETE FROM saved_tracks WHERE device_id = ? AND item_id = ?").run(deviceId, itemId.slice(0, 100));
 }

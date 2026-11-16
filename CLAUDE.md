@@ -65,6 +65,11 @@ Run freely without asking: the typecheck (`npx tsc --noEmit`), a build, reading 
 say so and recommend skipping it. Offer the cheapest check that still covers the change (one phone width, one page, one script), not the full set.
 Reading code is the biggest cost of a round and cannot be skipped (see "Read before you speak about code"); the checks are the part she controls.
 
+**A preview of every screen change is NOT one of those checks - attach it every time, without being asked** (Mahta, 2026-11-16, after having to
+remind twice). Whenever a change alters how something looks or where it sits, finish the change, take a screenshot at one phone width, look
+at it yourself, and send it in the same reply: what it looks like now, next to what it looked like before when there is a "before". Ask first
+only for the big things (the whole test set, several widths, long browser runs).
+
 ## Never quote a number from the local database copy
 
 `data/crate.sqlite` in a dev checkout is a **stale copy**, usually days old and orders of

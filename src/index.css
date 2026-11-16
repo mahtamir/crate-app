@@ -4,6 +4,8 @@
    small labels, borders and tints, never big fills. Use it as text-lemon, border-lemon/35, bg-lemon/10 and so on. */
 @theme {
   --color-lemon: #E6C84A;
+  /* Mahta's pink, taken from her cat (cati-1.svg): the colour of the pick's cat, its name and its heart. */
+  --color-crate-pink: #F992DD;
 }
 
 @layer base {
