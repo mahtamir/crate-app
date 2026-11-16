@@ -4,9 +4,10 @@ import { cn } from '../lib/utils';
 import { keyRelation, pitchGap, TONE_DOT, TONE_TEXT } from '../lib/mix';
 
 /**
- * How a matched track sits next to the track you searched, in the full-screen view: the tempo gap (what the pitch fader has to
- * move), how the keys relate on the Camelot wheel, and where its energy, danceability and mood fall against yours. Replaces the
- * plain four-number grid when there is a searched track to compare with. Display only; ranking is untouched.
+ * The sound panel on every track's own page: tempo, key, and bars for energy, danceability and mood. The same panel wherever the track was
+ * opened from. When the track is a match for the searched track (`against`), it also says how the two mix: the tempo gap (what the pitch fader
+ * has to move), how the keys relate on the Camelot wheel, and a white tick on each bar for where your track sits. With no searched track
+ * (`against` null) all of that is left out and nothing about "yours" is shown. Display only; ranking is untouched.
  */
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
@@ -29,18 +30,20 @@ const Bar: React.FC<{ label: string; value: number | undefined; yours: number | 
   );
 };
 
-export const MixPanel: React.FC<{ track: Track; against: SeedTrackData }> = ({ track, against }) => {
-  const gap = pitchGap(against.bpm, track.bpm, track.tempo_relation);
-  const rel = keyRelation(against.key, track.key);
+export const MixPanel: React.FC<{ track: Track; against?: SeedTrackData | null }> = ({ track, against = null }) => {
+  const gap = against ? pitchGap(against.bpm, track.bpm, track.tempo_relation) : null;
+  const rel = against ? keyRelation(against.key, track.key) : null;
   const timeNote = track.tempo_relation === 'half' ? '½ time' : track.tempo_relation === 'double' ? '2× time' : null;
   return (
     <div className="w-full mt-3 mb-2.5 rounded-[4px] border-[1.5px] border-[#47106B] bg-[#1a1a2e] p-3">
-      <div className="flex items-baseline justify-between gap-3">
-        <span className="text-[9px] font-bold uppercase tracking-wider text-[#A8A8B8] font-sans">With your track</span>
-        <span className="min-w-0 truncate text-[10.5px] text-[#A8A8B8] font-sans" title={`${against.artist} - ${against.title}`}>{against.title}</span>
-      </div>
+      {against && (
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="text-[9px] font-bold uppercase tracking-wider text-[#A8A8B8] font-sans">With your track</span>
+          <span className="min-w-0 truncate text-[10.5px] text-[#A8A8B8] font-sans" title={`${against.artist} - ${against.title}`}>{against.title}</span>
+        </div>
+      )}
 
-      <div className="mt-2.5 grid grid-cols-2 gap-3">
+      <div className={cn('grid grid-cols-2 gap-3', against && 'mt-2.5')}>
         <div className="min-w-0">
           <div className="text-[9px] font-bold uppercase tracking-wider text-[#A8A8B8] font-sans">Tempo</div>
           <div className="flex items-baseline gap-1.5">
@@ -74,11 +77,11 @@ export const MixPanel: React.FC<{ track: Track; against: SeedTrackData }> = ({ t
       </div>
 
       <div className="mt-3 flex flex-col gap-2.5">
-        <Bar label="Energy" value={track.energy} yours={against.energy} />
-        <Bar label="Danceability" value={track.danceability} yours={against.danceability} />
-        <Bar label="Mood" value={track.valence} yours={against.valence} />
+        <Bar label="Energy" value={track.energy} yours={against?.energy} />
+        <Bar label="Danceability" value={track.danceability} yours={against?.danceability} />
+        <Bar label="Mood" value={track.valence} yours={against?.valence} />
       </div>
-      <p className="mt-2.5 text-[10px] text-[#A8A8B8]/80 font-sans">The white tick is where your track sits. Mood runs from dark to bright.</p>
+      <p className="mt-2.5 text-[10px] text-[#A8A8B8]/80 font-sans">{against ? 'The white tick is where your track sits. ' : ''}Mood runs from dark to bright.</p>
     </div>
   );
 };

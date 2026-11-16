@@ -46,22 +46,6 @@ interface FullScreenPlayerProps {
   against?: SeedTrackData | null;
 }
 
-function formatPercent(v: number | undefined): string {
-  return typeof v === 'number' ? `${Math.round(v * 100)}%` : '—';
-}
-
-/** One cell of the BPM/Key/Energy/Danceability grid - same shape and weight for all four, on purpose. */
-const StatTile: React.FC<{ label: string; value: string | number; unit?: string; sub?: string }> = ({ label, value, unit, sub }) => (
-  <div className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] p-2.5 flex flex-col justify-between min-w-0">
-    <span className="text-[9px] font-bold uppercase tracking-wider text-[#A8A8B8] font-sans">{label}</span>
-    <div className="mt-1 flex items-baseline gap-1.5 min-w-0">
-      <span className="text-lg font-black tracking-tight text-white tabular-nums font-sans truncate">{value}</span>
-      {unit && <span className="text-[11px] text-[#A8A8B8] font-sans shrink-0">{unit}</span>}
-      {sub && <span className="text-[11px] text-[#A8A8B8] font-mono ml-auto shrink-0">{sub}</span>}
-    </div>
-  </div>
-);
-
 export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
   track,
   isOpen,
@@ -431,26 +415,12 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
           </div>
         ) : null}
 
-        {/* With a searched track to compare with: how this one mixes with it. Otherwise the plain four numbers matching runs on. */}
-        {against && !isActiveSeed ? (
-          <MixPanel track={track} against={against} />
-        ) : (
-          <div className="grid grid-cols-2 gap-2.5 w-full mt-2.5 mb-2.5">
-            <StatTile label="Tempo" value={track.bpm} unit="BPM" />
-            <StatTile label="Key" value={track.key_name ?? '—'} sub={track.key} />
-            <StatTile label="Energy" value={formatPercent(track.energy)} />
-            <StatTile label="Danceability" value={formatPercent(track.danceability)} />
-          </div>
-        )}
+        {/* The same sound panel for every track. With a searched track to compare with (this one is a match for it) it also says how the two mix. */}
+        <MixPanel track={track} against={against && !isActiveSeed ? against : null} />
 
-        {/* Secondary metadata: quieter than the grid above on purpose - useful context, not the headline */}
-        {(track.valence !== undefined || track.loudness !== undefined || albumInfo) && (
+        {/* Secondary metadata: quieter than the panel above on purpose - useful context, not the headline */}
+        {(track.loudness !== undefined || albumInfo) && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 w-full mt-2 mb-2.5 px-0.5">
-            {track.valence !== undefined && !(against && !isActiveSeed) && (
-              <span className="text-[10px] font-sans text-[#A8A8B8]">
-                Valence <strong className="text-white font-bold">{formatPercent(track.valence)}</strong>
-              </span>
-            )}
             {track.loudness !== undefined && (
               <span className="text-[10px] font-sans text-[#A8A8B8]">
                 Loudness <strong className="text-white font-bold">{track.loudness.toFixed(1)} dB</strong>
