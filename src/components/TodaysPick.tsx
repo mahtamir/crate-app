@@ -20,8 +20,8 @@ interface TodaysPickProps {
 
 /**
  * CRATE_NEW_HOME only. Mahta's own pick, a slim banner that appears at the top of home now and then (it shows only while she has one set, for
- * 24 hours): a header with her peeking cat and "Mahta's pick", a thin line, then the cover (its play button plays right here), the heart with
- * its small count, and "Artist - Title" with her note in full. The heart is the one save. A tap anywhere else opens the track's own page,
+ * 24 hours): a header with her peeking cat and "Mahta's pick", a thin line, then the cover (its play button plays right here), "Artist - Title" with her note
+ * (a short comment, two lines at most), and the heart with its small count at the right end. The heart is the one save. A tap anywhere else opens the track's own page,
  * where everything else about it is. Not a seed, just an offer. Reads /api/daily-pick, which already returns null once it is past 24h, so
  * this renders nothing and needs no expiry logic of its own.
  *
@@ -67,7 +67,7 @@ export const TodaysPick: React.FC<TodaysPickProps> = ({
         <span className="text-[10px] font-sans font-black uppercase tracking-[0.18em] text-[#A8A8B8]">Mahta's pick</span>
       </div>
 
-      {/* Body: cover with play, the heart with its small count, then the song and her note */}
+      {/* Body: cover with play, the song and her note, then the heart with its small count at the right end */}
       <div className="flex items-center gap-2.5 px-3 py-3">
         <div
           onClick={(e) => { e.stopPropagation(); if (hasPreview) onToggleAudition(track); }}
@@ -85,10 +85,18 @@ export const TodaysPick: React.FC<TodaysPickProps> = ({
           </div>
         </div>
 
+
+        <div className="flex-1 min-w-0">
+          <h4 className="text-[14px] font-bold text-white tracking-tight leading-tight font-sans break-words">
+            {artist.name} <span className="text-[#A8A8B8] font-medium">–</span> {track.title}
+          </h4>
+          {note && <p className="mt-1 text-[12px] leading-snug font-sans italic text-white/65 break-words line-clamp-2">{note}</p>}
+        </div>
+
         <button
           type="button"
           onClick={(e) => { e.stopPropagation(); if (item) toggleSaved(item); }}
-          className="shrink-0 w-8 py-2 -my-2 flex flex-col items-center gap-0.5 text-crate-pink cursor-pointer hover:opacity-80 transition-opacity"
+          className="shrink-0 w-8 py-2 -my-2 -mr-1 flex flex-col items-center gap-0.5 text-crate-pink cursor-pointer hover:opacity-80 transition-opacity"
           title={saved ? 'Saved' : 'Save track'}
           aria-label={saved ? 'Remove from Saved' : 'Save track'}
           aria-pressed={saved}
@@ -96,13 +104,6 @@ export const TodaysPick: React.FC<TodaysPickProps> = ({
           {saved ? <KitHeartFilled className="w-[22px] h-[22px]" /> : <KitHeart className="w-[22px] h-[22px]" />}
           <span data-home="pick-likes" className="text-[10px] leading-none font-sans font-semibold tabular-nums text-[#A8A8B8]/80">{count}</span>
         </button>
-
-        <div className="flex-1 min-w-0">
-          <h4 className="text-[14px] font-bold text-white tracking-tight leading-tight font-sans break-words">
-            {artist.name} <span className="text-[#A8A8B8] font-medium">–</span> {track.title}
-          </h4>
-          {note && <p className="mt-1 text-[12.5px] leading-snug font-sans text-white/80 break-words">{note}</p>}
-        </div>
       </div>
 
       {/* A thin line fills along the bottom edge while it plays */}
