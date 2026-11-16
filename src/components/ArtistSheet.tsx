@@ -30,11 +30,9 @@ interface ArtistData {
   tracks: Track[];
 }
 
-const SIZE_BADGE: Record<ArtistSize, { bg: string; border: string; text: string }> = {
-  hidden_gem: { bg: 'bg-[#2ebd54]/15', border: 'border-[#1F6131]', text: 'text-[#2ebd54]' },
-  rising: { bg: 'bg-[#9b39df]/15', border: 'border-[#7424A9]', text: 'text-[#c99ee8]' },
-  established: { bg: 'bg-[#A8A8B8]/15', border: 'border-[#47106B]', text: 'text-[#A8A8B8]' },
-};
+// One color for every tier - green is Crate's own accent (same as a selected filter chip), not a
+// traffic-light scale across hidden gem / rising / established.
+const SIZE_BADGE = { bg: 'bg-[#2ebd54]/15', border: 'border-[#1F6131]', text: 'text-[#2ebd54]' };
 
 type TrackSort = 'recent' | 'az';
 const SORT_LABEL: Record<TrackSort, string> = { recent: 'Newest', az: 'A–Z' };
@@ -61,11 +59,12 @@ export const ArtistSheet: React.FC<{
   const [showAllLabels, setShowAllLabels] = useState(false);
   const [trackSearch, setTrackSearch] = useState('');
   const [sort, setSort] = useState<TrackSort>('recent');
+  const [sortOpen, setSortOpen] = useState(false);
   const { dragY, isDragging, handlers: dragHandlers, style: dragStyle } = useDragToDismiss(active, onClose);
 
   useEffect(() => {
     let cancelled = false;
-    setData(null); setError(null); setShowAllLabels(false); setTrackSearch(''); setSort('recent');
+    setData(null); setError(null); setShowAllLabels(false); setTrackSearch(''); setSort('recent'); setSortOpen(false);
     axios.get('/api/artist', { params: { name, artistId, trackId, deviceId } })
       .then((r) => { if (!cancelled) setData(r.data); })
       .catch((e) => { if (!cancelled) setError(e?.response?.status === 404 ? 'No playable tracks from this artist are in Crate yet.' : "Couldn't load this artist. Check your connection and try again."); });
@@ -130,8 +129,8 @@ export const ArtistSheet: React.FC<{
             {/* Size tier as a pill badge, follower count as plain text beside it - a number stays a number */}
             <div className="flex flex-wrap items-center gap-2.5 pt-3">
               {data.size && (
-                <span className={`inline-flex items-center rounded-full border-[1.5px] px-3 py-1 ${SIZE_BADGE[data.size].bg} ${SIZE_BADGE[data.size].border}`}>
-                  <span className={`text-[12px] font-sans font-black uppercase tracking-wide ${SIZE_BADGE[data.size].text}`}>
+                <span className={`inline-flex items-center rounded-full border-[1.5px] px-3 py-1 ${SIZE_BADGE.bg} ${SIZE_BADGE.border}`}>
+                  <span className={`text-[12px] font-sans font-black uppercase tracking-wide ${SIZE_BADGE.text}`}>
                     {SIZE_TEXT[data.size]}
                   </span>
                 </span>
@@ -178,19 +177,43 @@ export const ArtistSheet: React.FC<{
                 <span className="text-[16px] font-sans font-black text-white">Tracks</span>
                 <span className="text-[13px] font-sans text-[#A8A8B8] tabular-nums">{data.totalTracks}</span>
               </div>
+              {/* Same control as the match list's Order button: an icon that opens chips below it, green once something other than the default is picked. */}
               <button
                 type="button"
-                onClick={() => setSort((s) => (s === 'recent' ? 'az' : 'recent'))}
-                aria-label={`Sorted by ${SORT_LABEL[sort]}. Tap to change.`}
-                className="flex items-center gap-1.5 rounded-[4px] border-[1.5px] border-[#47106B] px-2.5 py-1.5 text-[11px] font-sans font-bold text-[#A8A8B8] hover:text-white hover:border-[#7424A9] transition-colors cursor-pointer"
+                onClick={() => setSortOpen((o) => !o)}
+                aria-expanded={sortOpen}
+                aria-controls="artist-track-order"
+                aria-label={`Order: ${SORT_LABEL[sort]}`}
+                title={`Order: ${SORT_LABEL[sort]}`}
+                className={cn(
+                  'w-8 h-8 shrink-0 rounded-[4px] border-[1.5px] flex items-center justify-center transition-colors cursor-pointer',
+                  sortOpen ? 'border-[#7424A9] bg-[#7424A9]/20' : sort !== 'recent' ? 'border-[#1F6131] bg-[#1F6131]/15' : 'border-[#47106B] bg-[#1a1a2e]'
+                )}
               >
-                <ArrowUpDown className="w-3.5 h-3.5" />
-                {SORT_LABEL[sort]}
+                <ArrowUpDown className="w-3.5 h-3.5 text-[#A8A8B8]" />
               </button>
             </div>
 
+            {sortOpen && (
+              <div id="artist-track-order" className="mb-2" role="group" aria-label="Order the tracks">
+                <div className="flex flex-wrap gap-1.5">
+                  {(['recent', 'az'] as TrackSort[]).map((s) => (
+                    <button
+                      key={s} type="button" onClick={() => { setSort(s); setSortOpen(false); }} aria-pressed={sort === s}
+                      className={cn(
+                        'h-7 px-2 rounded-full border-[1.5px] text-[10.5px] font-sans font-bold whitespace-nowrap transition-colors cursor-pointer',
+                        sort === s ? 'border-[#2ebd54] bg-[#1F6131]/35 text-white' : 'border-[#47106B]/80 bg-[#041208] text-[#d8d8e4] hover:border-[#7424A9]'
+                      )}
+                    >
+                      {SORT_LABEL[s]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {data.totalTracks > TRACK_SEARCH_THRESHOLD && (
-              <div className="flex items-center gap-2.5 mb-3 bg-[#1a1a2e]/70 border-[1.5px] border-[#47106B] rounded-[4px] px-3 py-2">
+              <div className="flex items-center gap-2.5 mt-3 mb-3 bg-[#1a1a2e]/70 border-[1.5px] border-[#47106B] rounded-[4px] px-3 py-2">
                 <Search className="w-4 h-4 text-[#A8A8B8] shrink-0" />
                 <input
                   type="text"
