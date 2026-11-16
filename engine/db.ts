@@ -389,6 +389,8 @@ export interface LabelArtist {
   latest: string | null;
   /** Playable tracks on this label that credit them. */
   tracks: number;
+  /** A cover from one of their tracks on this label, for the artist row's avatar. null when none has one on file. */
+  cover: string | null;
 }
 /** What the library itself says about a label's music. Computed, never written by hand, for every label. */
 export interface LabelFacts {
@@ -401,7 +403,14 @@ export interface LabelFacts {
   fromYear: number | null;
   toYear: number | null;
 }
-export interface LabelPage { artists: LabelArtist[]; totalArtists: number; totalTracks: number; facts: LabelFacts }
+export interface LabelPage {
+  artists: LabelArtist[];
+  totalArtists: number;
+  totalTracks: number;
+  facts: LabelFacts;
+  /** A cover from one of the label's own tracks, for the label page's header image. null when none has one on file. */
+  cover: string | null;
+}
 /** An artist list longer than this is cut (the totals still say the truth). The biggest label in the live library is ~470 tracks. */
 export const LABEL_ARTIST_CAP = 600;
 
@@ -415,24 +424,27 @@ const validDate = (d: string | null | undefined): string | null => (d && /^\d{4}
 export function labelArtists(label: string): LabelPage {
   const empty: LabelFacts = { genres: [], bpmLow: null, bpmHigh: null, fromYear: null, toYear: null };
   const name = label.trim();
-  if (!name) return { artists: [], totalArtists: 0, totalTracks: 0, facts: empty };
+  if (!name) return { artists: [], totalArtists: 0, totalTracks: 0, facts: empty, cover: null };
   const rows = db.prepare(
-    `SELECT artist, deezer_artist_id AS aid, artist_fans AS fans, release_date AS rd, bpm, genres
+    `SELECT artist, deezer_artist_id AS aid, artist_fans AS fans, release_date AS rd, bpm, genres, cover_url AS cover
      FROM tracks WHERE TRIM(label) = ? AND preview_url IS NOT NULL AND preview_url != ''`
-  ).all(name) as { artist: string; aid: number | null; fans: number | null; rd: string | null; bpm: number; genres: string | null }[];
+  ).all(name) as { artist: string; aid: number | null; fans: number | null; rd: string | null; bpm: number; genres: string | null; cover: string | null }[];
   const owners = profileOwners(rows.map((r) => r.aid).filter((x): x is number => x !== null));
-  const groups = new Map<string, { names: Map<string, number>; fans: number | null; latest: string | null; tracks: number }>();
+  const groups = new Map<string, { names: Map<string, number>; fans: number | null; latest: string | null; tracks: number; cover: string | null }>();
   const genreCount = new Map<string, number>();
   let tagged = 0;
+  let labelCover: string | null = null;
   const bpms: number[] = []; let fromYear: number | null = null, toYear: number | null = null;
   for (const r of rows) {
+    if (!labelCover && r.cover) labelCover = r.cover;
     const d = validDate(r.rd);
     for (const c of credits(r.artist)) {
       let g = groups.get(c.key);
-      if (!g) { g = { names: new Map(), fans: null, latest: null, tracks: 0 }; groups.set(c.key, g); }
+      if (!g) { g = { names: new Map(), fans: null, latest: null, tracks: 0, cover: null }; groups.set(c.key, g); }
       g.names.set(c.name, (g.names.get(c.name) ?? 0) + 1);
       if (typeof r.fans === "number" && r.aid !== null && owners.get(r.aid)?.has(c.key) && (g.fans === null || r.fans > g.fans)) g.fans = r.fans;
       if (d && (g.latest === null || d > g.latest)) g.latest = d;
+      if (!g.cover && r.cover) g.cover = r.cover;
       g.tracks++;
     }
     if (typeof r.bpm === "number" && r.bpm > 0) bpms.push(r.bpm);
@@ -443,7 +455,7 @@ export function labelArtists(label: string): LabelPage {
   }
   const all: LabelArtist[] = [...groups.values()].map((g) => ({
     name: [...g.names.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0],
-    fans: g.fans, latest: g.latest, tracks: g.tracks,
+    fans: g.fans, latest: g.latest, tracks: g.tracks, cover: g.cover,
   }));
   all.sort((a, b) => (a.latest === b.latest ? 0 : a.latest === null ? 1 : b.latest === null ? -1 : a.latest < b.latest ? 1 : -1) || a.name.localeCompare(b.name));
   const sorted = [...bpms].sort((x, y) => x - y);
@@ -454,7 +466,7 @@ export function labelArtists(label: string): LabelPage {
     bpmHigh: sorted.length === 0 ? null : Math.round(sorted.length >= 8 ? at(0.75) : sorted[sorted.length - 1]),
     fromYear, toYear,
   };
-  return { artists: all.slice(0, LABEL_ARTIST_CAP), totalArtists: all.length, totalTracks: rows.length, facts };
+  return { artists: all.slice(0, LABEL_ARTIST_CAP), totalArtists: all.length, totalTracks: rows.length, facts, cover: labelCover };
 }
 
 export interface ArtistPage {
@@ -468,6 +480,9 @@ export interface ArtistPage {
   tracks: AnalyzedTrack[];
   /** How many playable tracks credit them here in all (may be more than `tracks`). */
   totalTracks: number;
+  /** MusicBrainz tags on this artist (npm run tags), most specific scene info Crate holds on them.
+   *  Empty when never asked or MusicBrainz had nothing - about half of artists, see artist_tags. */
+  tags: string[];
 }
 export const ARTIST_TRACK_CAP = 300;
 
@@ -510,12 +525,14 @@ export function artistPage(by: { name?: string; trackId?: number; artistId?: num
     if (da !== dbb) return da === null ? 1 : dbb === null ? -1 : da < dbb ? 1 : -1;
     return a.title.localeCompare(b.title);
   });
+  const tagStr = artistTagMap().get(key);
   return {
     name: [...names.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0],
     fans,
     labels: [...labels.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([name, tracks]) => ({ name, tracks })),
     tracks: tracks.slice(0, ARTIST_TRACK_CAP),
     totalTracks: tracks.length,
+    tags: tagStr ? tagStr.split("|").map((t) => t.trim()).filter(Boolean) : [],
   };
 }
 
