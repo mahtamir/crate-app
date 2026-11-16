@@ -151,7 +151,7 @@ export const PickPanel: React.FC<{ adminKey: string }> = ({ adminKey }) => {
           </form>
 
           <div className="border-t-[1.5px] border-[#47106B]/40 pt-5 flex flex-col gap-2.5">
-            <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#A8A8B8]">Artists worth digging into (home door)</div>
+            <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#A8A8B8]">Artists in Rotation (home)</div>
             <p className="text-[12px] text-[#A8A8B8] leading-snug">
               Hand-pick the pool. Home shows up to 10 of these, reshuffled once a day - add as many as you want, it never
               shows more than 10 at once.

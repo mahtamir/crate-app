@@ -26,7 +26,7 @@ export const LabelsDoor: React.FC = () => {
       >
         <div className="flex items-center gap-2">
           <Tag className="w-4 h-4 text-[#9b39df]" />
-          <span className="text-[13.5px] font-sans font-bold text-white">Browse Labels</span>
+          <span className="text-[13.5px] font-sans font-bold text-white">Label Hunting</span>
         </div>
         <ChevronRight className="w-4 h-4 text-[#A8A8B8]" />
       </button>
