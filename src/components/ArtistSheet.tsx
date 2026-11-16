@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
-import { X, Loader2, Search, Play, Pause, Disc, VolumeX } from 'lucide-react';
+import { X, Loader2, Search, Play, Pause, Disc, VolumeX, ArrowUpDown } from 'lucide-react';
 import type { Track } from '../types';
 import { LabelLink } from './LabelLink';
 import { SIZE_TEXT, type ArtistSize } from '../lib/artistSize';
@@ -36,14 +36,8 @@ const SIZE_BADGE: Record<ArtistSize, { bg: string; border: string; text: string 
   established: { bg: 'bg-[#A8A8B8]/15', border: 'border-[#47106B]', text: 'text-[#A8A8B8]' },
 };
 
-/** A small, boxed number - same visual language as FullScreenPlayer's own StatTile, kept local so
- *  neither file has to import private pieces of the other. */
-const Stat: React.FC<{ label: string; value: string }> = ({ label, value }) => (
-  <div className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] px-3 py-2 flex flex-col min-w-[96px]">
-    <span className="text-[9px] font-bold uppercase tracking-wider text-[#A8A8B8] font-sans">{label}</span>
-    <span className="mt-0.5 text-[15px] font-black tracking-tight text-white font-sans truncate">{value}</span>
-  </div>
-);
+type TrackSort = 'recent' | 'az';
+const SORT_LABEL: Record<TrackSort, string> = { recent: 'Newest', az: 'A–Z' };
 
 export const ArtistSheet: React.FC<{
   name: string;
@@ -66,11 +60,12 @@ export const ArtistSheet: React.FC<{
   const [error, setError] = useState<string | null>(null);
   const [showAllLabels, setShowAllLabels] = useState(false);
   const [trackSearch, setTrackSearch] = useState('');
+  const [sort, setSort] = useState<TrackSort>('recent');
   const { dragY, isDragging, handlers: dragHandlers, style: dragStyle } = useDragToDismiss(active, onClose);
 
   useEffect(() => {
     let cancelled = false;
-    setData(null); setError(null); setShowAllLabels(false); setTrackSearch('');
+    setData(null); setError(null); setShowAllLabels(false); setTrackSearch(''); setSort('recent');
     axios.get('/api/artist', { params: { name, artistId, trackId, deviceId } })
       .then((r) => { if (!cancelled) setData(r.data); })
       .catch((e) => { if (!cancelled) setError(e?.response?.status === 404 ? 'No playable tracks from this artist are in Crate yet.' : "Couldn't load this artist. Check your connection and try again."); });
@@ -84,13 +79,13 @@ export const ArtistSheet: React.FC<{
     return () => window.removeEventListener('keydown', onKey);
   }, [active, onClose]);
 
-  // The server sends the tracks newest release first.
+  // The server sends the tracks newest release first; "A-Z" re-sorts that same filtered list by title.
   const allTracks = data ? data.tracks : [];
   const tracks = useMemo(() => {
     const q = trackSearch.trim().toLowerCase();
-    if (!q) return allTracks;
-    return allTracks.filter((t) => t.title.toLowerCase().includes(q));
-  }, [allTracks, trackSearch]);
+    const filtered = q ? allTracks.filter((t) => t.title.toLowerCase().includes(q)) : allTracks;
+    return sort === 'az' ? [...filtered].sort((a, b) => a.title.localeCompare(b.title)) : filtered;
+  }, [allTracks, trackSearch, sort]);
 
   const labels = data?.labels ?? [];
   const visibleLabels = showAllLabels ? labels : labels.slice(0, LABEL_PREVIEW_COUNT);
@@ -132,15 +127,17 @@ export const ArtistSheet: React.FC<{
         {error && <div className="py-10 text-center text-[13px] text-[#A8A8B8]">{error}</div>}
         {data && (
           <>
-            {/* Minimal separate stats - a number stays a number, the size tier is its own badge, nothing merged into a sentence */}
-            <div className="flex flex-wrap items-stretch gap-2 pt-3">
-              {typeof data.fans === 'number' && <Stat label="Followers on Deezer" value={data.fans.toLocaleString()} />}
+            {/* Size tier as a pill badge, follower count as plain text beside it - a number stays a number */}
+            <div className="flex flex-wrap items-center gap-2.5 pt-3">
               {data.size && (
-                <div className={`flex items-center rounded-[4px] border-[1.5px] px-3 py-2 ${SIZE_BADGE[data.size].bg} ${SIZE_BADGE[data.size].border}`}>
-                  <span className={`text-[13px] font-sans font-black uppercase tracking-wide ${SIZE_BADGE[data.size].text}`}>
+                <span className={`inline-flex items-center rounded-full border-[1.5px] px-3 py-1 ${SIZE_BADGE[data.size].bg} ${SIZE_BADGE[data.size].border}`}>
+                  <span className={`text-[12px] font-sans font-black uppercase tracking-wide ${SIZE_BADGE[data.size].text}`}>
                     {SIZE_TEXT[data.size]}
                   </span>
-                </div>
+                </span>
+              )}
+              {typeof data.fans === 'number' && (
+                <span className="text-[13px] font-sans text-[#A8A8B8]">{data.fans.toLocaleString()} followers on Deezer</span>
               )}
             </div>
 
@@ -156,8 +153,8 @@ export const ArtistSheet: React.FC<{
 
             {labels.length > 0 && (
               <div className="pt-3">
-                <div className="text-[10px] font-sans font-bold uppercase tracking-wider text-[#A8A8B8] mb-1.5">Labels</div>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="text-[10px] font-sans font-bold uppercase tracking-wider text-[#A8A8B8] mb-1.5">Cooperating labels</div>
+                <div className="flex flex-wrap items-center gap-1.5">
                   {visibleLabels.map((l) => (
                     <LabelLink
                       key={l} label={l} variant="chip"
@@ -166,18 +163,34 @@ export const ArtistSheet: React.FC<{
                   ))}
                   {!showAllLabels && hiddenLabelCount > 0 && (
                     <button
-                      type="button" onClick={() => setShowAllLabels(true)}
-                      className="inline-flex items-center rounded-[4px] border-[1.5px] border-dashed border-[#47106B] px-2 py-1.5 text-[10.5px] font-mono uppercase tracking-wide text-[#A8A8B8] hover:text-white hover:border-[#7424A9] transition-colors cursor-pointer"
+                      type="button" onClick={() => setShowAllLabels(true)} aria-label={`Show ${hiddenLabelCount} more labels`}
+                      className="inline-flex items-center px-1.5 text-[16px] leading-none text-[#A8A8B8] hover:text-white transition-colors cursor-pointer"
                     >
-                      +{hiddenLabelCount} more
+                      &hellip;
                     </button>
                   )}
                 </div>
               </div>
             )}
 
+            <div className="flex items-center justify-between mt-4 mb-1">
+              <div className="flex items-baseline gap-2">
+                <span className="text-[16px] font-sans font-black text-white">Tracks</span>
+                <span className="text-[13px] font-sans text-[#A8A8B8] tabular-nums">{data.totalTracks}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSort((s) => (s === 'recent' ? 'az' : 'recent'))}
+                aria-label={`Sorted by ${SORT_LABEL[sort]}. Tap to change.`}
+                className="flex items-center gap-1.5 rounded-[4px] border-[1.5px] border-[#47106B] px-2.5 py-1.5 text-[11px] font-sans font-bold text-[#A8A8B8] hover:text-white hover:border-[#7424A9] transition-colors cursor-pointer"
+              >
+                <ArrowUpDown className="w-3.5 h-3.5" />
+                {SORT_LABEL[sort]}
+              </button>
+            </div>
+
             {data.totalTracks > TRACK_SEARCH_THRESHOLD && (
-              <div className="flex items-center gap-2.5 mt-4 bg-[#1a1a2e]/70 border-[1.5px] border-[#47106B] rounded-[4px] px-3 py-2">
+              <div className="flex items-center gap-2.5 mb-3 bg-[#1a1a2e]/70 border-[1.5px] border-[#47106B] rounded-[4px] px-3 py-2">
                 <Search className="w-4 h-4 text-[#A8A8B8] shrink-0" />
                 <input
                   type="text"
@@ -188,13 +201,6 @@ export const ArtistSheet: React.FC<{
                 />
               </div>
             )}
-
-            <div className="flex items-center justify-between mt-4 mb-1">
-              <span className="text-[10px] font-sans font-black uppercase tracking-widest text-white">Tracks</span>
-              <span className="text-[10.5px] font-sans text-[#A8A8B8] tabular-nums">
-                {data.totalTracks} {data.totalTracks === 1 ? 'track' : 'tracks'} in Crate
-              </span>
-            </div>
 
             <ul className="flex flex-col">
               {tracks.map((t) => {
