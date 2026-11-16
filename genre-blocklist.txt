@@ -1,0 +1,34 @@
+# CRATE GENRE BLOCKLIST
+#
+# Used only when growth expands into an artist's "related artists" on Deezer (engine/discover.ts
+# growFromArtist) - never against a name you typed into seeds.txt yourself. A related artist is
+# skipped before their catalogue is ever fetched if ANY of their MusicBrainz tags matches a line
+# here (case-insensitive, whole tag only - "pop" matches the tag "pop" but not "synthpop" or
+# "electropop", so a related genre doesn't get thrown out for sharing four letters with a bad one).
+#
+# An artist MusicBrainz has no tags for is always kept - about half of artists have none, and
+# "we don't know" must never be read as "mainstream". This can only narrow growth, never widen it.
+#
+# One tag per line. # starts a note, blank lines ignored. Edit data/genre-blocklist.txt on the
+# server for a change that shouldn't wait for a deploy - same rule as data/seeds.txt.
+#
+# =============================================================================================
+
+pop
+dance-pop
+k-pop
+teen pop
+bubblegum pop
+boy band
+girl group
+adult contemporary
+commercial dance
+edm
+big room
+mainstream
+chart
+chart pop
+top 40
+eurodance
+europop
+schlager
