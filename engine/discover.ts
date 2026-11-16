@@ -1,6 +1,8 @@
 // Grows the library around a searched track: the artist and their Deezer "related artists",
 // with each artist's catalog (and measured features) taken from ReccoBeats.
 // Only tracks with measured features are stored.
+import fs from "fs";
+import path from "path";
 import * as db from "./db";
 import * as deezer from "./deezer";
 import type { DeezerArtist, DeezerTrack } from "./deezer";
@@ -10,10 +12,51 @@ import { mapLimit } from "./http";
 import { featuresFromReccoBeats } from "./adapters";
 import { artistsOverlap, normalizeTitle } from "./normalize";
 import { keepNeighbours } from "./neighbours";
+import { artistTags } from "./musicbrainz";
 import type { AnalyzedTrack, TrackIdentity } from "./types";
 
 const RELATED_ARTISTS = 10;
 const REEXPAND_AFTER_DAYS = 7;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// The list of MusicBrainz tags that keep a related artist out of growth entirely - commercial pop
+// and chart dance, not any underground electronic or rock scene. Only checked against a related
+// artist pulled in through Deezer's "similar artists" (growFromArtist below); a name typed into
+// seeds.txt by hand is never filtered, because typing it there already was the vetting. Mirrors
+// seeds.txt: a tracked default, with an optional server-local data/genre-blocklist.txt override
+// that a deploy never touches.
+function genreBlocklistPath(): string {
+  if (process.env.CRATE_GENRE_BLOCKLIST_PATH) return process.env.CRATE_GENRE_BLOCKLIST_PATH;
+  const serverLocal = path.resolve(process.cwd(), "data", "genre-blocklist.txt");
+  return fs.existsSync(serverLocal) ? serverLocal : path.resolve(process.cwd(), "genre-blocklist.txt");
+}
+let blocklistCache: Set<string> | null = null;
+function genreBlocklist(): Set<string> {
+  if (blocklistCache) return blocklistCache;
+  const file = genreBlocklistPath();
+  const lines = fs.existsSync(file) ? fs.readFileSync(file, "utf8").split("\n") : [];
+  blocklistCache = new Set(
+    lines.map((l) => l.trim().toLowerCase()).filter((l) => l.length > 0 && !l.startsWith("#"))
+  );
+  return blocklistCache;
+}
+/**
+ * True when a related artist's MusicBrainz tags say they're off-brand for Crate - commercial pop
+ * or chart dance, not the underground scene growth is meant to widen. No tags on file (about half
+ * of artists) always passes: "MusicBrainz doesn't know" must never be read as "mainstream". One
+ * paced request, same courtesy as every other MusicBrainz call (musicbrainz.ts: at most 1/second).
+ */
+async function passesGenreFilter(name: string): Promise<boolean> {
+  const blocked = genreBlocklist();
+  if (blocked.size === 0) return true;
+  try {
+    const tags = await artistTags(name);
+    if (!tags || tags.tags.length === 0) return true;
+    return !tags.tags.some((t) => blocked.has(t.toLowerCase()));
+  } catch {
+    return true; // a lookup failure never blocks growth - the Deezer fan cap is the real brake
+  }
+}
 
 // Deezer's quota is shared with live searches, and a search that cannot reach Deezer cannot identify
 // a track at all - so this job must always come second. Small bites behind each search, two at a
@@ -287,8 +330,17 @@ export async function backfillLabels(
 /** Options for one growth. Unset, growth is exactly what it was. */
 export interface GrowOptions {
   /** Do not grow an artist over this many Deezer fans (the searched or listed artist included), and do not
-   *  fetch any neighbour over it. Their links are still saved for ranking. Unset = no limit. */
+   *  fetch any neighbour over it. Their links are still saved for ranking. Unset = no limit.
+   *  Used by scripts/add.ts, where an operator is asking for ONE named artist and may want even that
+   *  one capped. */
   maxFans?: number;
+  /** Do not fetch any Deezer "related artist" over this many fans - their link is still saved for
+   *  ranking. Unlike maxFans, never applied to the artist growth was asked for by name: naming an
+   *  artist directly (seeds.txt, or a tester's search) is its own vetting, the same reason the genre
+   *  blocklist exempts them (growFromArtist). This is what the nightly job uses, so a scene artist
+   *  who grew past the limit still gets finished, while nothing mainstream rides in beside them.
+   *  Unset = no limit. */
+  neighbourMaxFans?: number;
 }
 
 export interface GrowthReport {
@@ -303,6 +355,8 @@ export interface GrowthReport {
   /** Left for a later pass by the per-artist cap. */
   deferred: number;
   withoutData: number;
+  /** Related artists skipped before their catalogue was even fetched, for sitting on the genre blocklist. */
+  genreRejected: number;
   errors: string[];
 }
 
@@ -340,7 +394,7 @@ async function catalogFor(artist: DeezerArtist): Promise<ArtistCatalog | null> {
 function emptyReport(): GrowthReport {
   return {
     artistsScanned: 0, artistsConfirmed: 0, tracksSeen: 0, alreadyStored: 0, added: 0, addedPlayable: 0, deferred: 0,
-    withoutData: 0, errors: [],
+    withoutData: 0, genreRejected: 0, errors: [],
   };
 }
 
@@ -408,7 +462,22 @@ async function growFromArtist(seedArtist: DeezerArtist, opts: GrowOptions = {}):
   }
   // The link was fetched to grow the library and then dropped. Kept now, for ranking: it costs nothing.
   if (related.length > 0) db.saveRelated(seedArtist.id, related.map((a) => a.id));
-  const artists = [seedArtist, ...keepNeighbours(related, opts.maxFans)];
+  // Whichever cap is tighter wins - add.ts can pass maxFans alone, the nightly job passes
+  // neighbourMaxFans alone, and either way a neighbour only has to clear the stricter of the two.
+  const neighbourCap = [opts.maxFans, opts.neighbourMaxFans].filter((n): n is number => n !== undefined);
+  const byFans = keepNeighbours(related, neighbourCap.length > 0 ? Math.min(...neighbourCap) : undefined);
+  // Genre check comes after the (free, local) fan check, so nothing already rejected spends a
+  // MusicBrainz request. Sequential and paced - MusicBrainz asks for at most one request a second.
+  const neighbours: DeezerArtist[] = [];
+  for (const a of byFans) {
+    if (await passesGenreFilter(a.name)) {
+      neighbours.push(a);
+    } else {
+      report.genreRejected++;
+    }
+    await sleep(1100);
+  }
+  const artists = [seedArtist, ...neighbours];
   report.artistsScanned = artists.length;
 
   const catalogs = (await mapLimit(artists, 6, async (a) => {

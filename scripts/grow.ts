@@ -6,7 +6,11 @@
 // scenes nobody searched for.
 //
 // Run it by hand to watch it work:    npm run grow
-// Or leave it to cron overnight:      0 4 * * *  cd ~/Crate && npm run grow >> ~/grow.log 2>&1
+// Or leave it to cron, twice a day, outside when testers are actually awake (2026-11-16: testers
+// are active roughly midnight-4am, so this runs at 5am and again at noon):
+//     17 5,12 * * *  cd ~/Crate && npm run grow >> ~/grow.log 2>&1
+// Whatever the real crontab says is the real schedule - check it with `crontab -l` on the server
+// rather than trusting this comment, which is exactly the kind of thing that goes stale.
 //
 // `npm run previews` is the same job with the growing switched off, for when the library already
 // holds more tracks than it can play. A track stored without a preview clip is invisible to
@@ -14,8 +18,9 @@
 // clearing it is worth far more than adding to it.
 //
 // It is deliberately slow and small. Deezer's quota is shared with live searches, so a run that
-// gobbles it would break the app for a tester mid-dig - which is why this belongs at 4am, pauses
-// between artists, stops the moment Deezer complains, and never does more than MAX_SEEDS a night.
+// gobbles it would break the app for a tester mid-dig - which is why this belongs outside the hours
+// testers are actually on, pauses between artists, stops the moment Deezer complains, and never
+// does more than MAX_SEEDS a night.
 import fs from "fs";
 import path from "path";
 import "dotenv/config";
@@ -44,6 +49,13 @@ const MAX_SEEDS = Number(process.env.CRATE_GROW_MAX_SEEDS || 5);
 /** Breathing room between artists, so this never looks like a hammering to Deezer. */
 const PAUSE_MS = Number(process.env.CRATE_GROW_PAUSE_MS || 3000);
 /**
+ * A related artist (or the seed itself) over this many Deezer fans is never pulled in - this is what
+ * keeps growth from wandering into mainstream pop just because Deezer's "similar artists" said so.
+ * A name typed into seeds.txt by hand is exempt from the genre blocklist but NOT from this: a scene
+ * artist that blew up past this number is still too big for what Crate is for. Unset (0) disables it.
+ */
+const MAX_FANS = Number(process.env.CRATE_GROW_MAX_FANS || 50_000);
+/**
  * Preview batches to clear. Each is 8 tracks, and Deezer's quota stops the run long before this
  * ceiling is reached - it is here only so a run cannot loop forever. Set high on purpose: the
  * backlog is tens of thousands of tracks, and a run that gives up early just leaves them locked.
@@ -57,9 +69,10 @@ const RELATED_PAUSE_MS = Number(process.env.CRATE_GROW_RELATED_PAUSE_MS || 250);
 const BACKFILL_PAUSE_MS = Number(process.env.CRATE_GROW_BACKFILL_PAUSE_MS || 1000);
 
 /**
- * Only one run at a time. Cron fires this every 30 minutes and a run takes about 11 minutes, so
- * normally they never meet - but a slow night would have two processes asking Deezer about the same
- * eight tracks, spending twice the quota for one result. The lock is a file holding the process id;
+ * Only one run at a time. Cron fires this twice a day and a run can take 10-20 minutes depending on
+ * backlog size, so normally they never meet - but a slow run still running when the next one fires
+ * would have two processes asking Deezer about the same tracks, spending twice the quota for one
+ * result. The lock is a file holding the process id;
  * a stale one (the process is gone, or it is older than the longest sane run) is taken over, so a
  * crashed run cannot block every run after it.
  */
@@ -142,7 +155,9 @@ async function main(): Promise<void> {
     }
 
     try {
-      const r = await growLibraryAroundArtistName(name);
+      // neighbourMaxFans, not maxFans: a name on this list was typed by hand, which is its own
+      // vetting - only the Deezer "related artists" pulled in around it are capped and genre-checked.
+      const r = await growLibraryAroundArtistName(name, { neighbourMaxFans: MAX_FANS || undefined });
       if (r.skipped) {
         skipped++;
         log(`- ${name}: ${r.skipped}`);
@@ -151,6 +166,7 @@ async function main(): Promise<void> {
         addedTotal += r.added;
         log(
           `+ ${name}: ${r.added} added (${r.addedPlayable} playable) from ${r.artistsConfirmed}/${r.artistsScanned} artists` +
+            (r.genreRejected ? `, ${r.genreRejected} related skipped (off-brand genre)` : "") +
             (r.errors.length ? ` [${r.errors.length} errors: ${r.errors[0]}]` : "")
         );
       }
