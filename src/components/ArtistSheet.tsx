@@ -1,17 +1,20 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
-import { X, Loader2, Search } from 'lucide-react';
+import { X, Loader2, Search, Play, Pause, Disc, VolumeX } from 'lucide-react';
 import type { Track } from '../types';
 import { LabelLink } from './LabelLink';
-import { TrackCard } from './TrackCard';
 import { SIZE_TEXT, type ArtistSize } from '../lib/artistSize';
+import { useDragToDismiss } from '../lib/useDragToDismiss';
+import { cn } from '../lib/utils';
 
 /**
- * An artist's page: their playable tracks in Crate's library (not their whole catalogue) as the
- * same TrackCard a real match uses, the labels they appear on, their fan count where known, and
- * MusicBrainz genre tags where Crate has asked (about half of artists - see engine/db.ts
- * artistTagMap). No profile picture - there's no real artist photo on file, only album covers, and
- * a fake one was worse than none (Mahta, 2026-11-15). See engine/db.ts artistPage and /api/artist.
+ * An artist's page: their playable tracks in Crate's library (not their whole catalogue) as plain
+ * rows (play/pause, title, BPM/key, label), the labels they appear on, their fan count where
+ * known, and MusicBrainz scene tags where Crate has asked (about half of artists - see
+ * engine/db.ts artistTagMap). No profile picture - there's no real artist photo on file, only
+ * album covers, and a fake one was worse than none (Mahta, 2026-11-15). Opens and drags down to
+ * dismiss the same way the track player does (useDragToDismiss). See engine/db.ts artistPage and
+ * the /api/artist route.
  */
 
 const LABEL_PREVIEW_COUNT = 6;
@@ -33,6 +36,15 @@ const SIZE_BADGE: Record<ArtistSize, { bg: string; border: string; text: string 
   established: { bg: 'bg-[#A8A8B8]/15', border: 'border-[#47106B]', text: 'text-[#A8A8B8]' },
 };
 
+/** A small, boxed number - same visual language as FullScreenPlayer's own StatTile, kept local so
+ *  neither file has to import private pieces of the other. */
+const Stat: React.FC<{ label: string; value: string }> = ({ label, value }) => (
+  <div className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] px-3 py-2 flex flex-col min-w-[96px]">
+    <span className="text-[9px] font-bold uppercase tracking-wider text-[#A8A8B8] font-sans">{label}</span>
+    <span className="mt-0.5 text-[15px] font-black tracking-tight text-white font-sans truncate">{value}</span>
+  </div>
+);
+
 export const ArtistSheet: React.FC<{
   name: string;
   artistId?: number;
@@ -45,18 +57,16 @@ export const ArtistSheet: React.FC<{
   playingTrackId: string | null;
   loadingTrackId: string | null;
   isPaused: boolean;
-  auditionPhase: 'intro' | 'drop' | 'outro' | null;
-  auditionProgress: number;
   onTogglePlay: (track: Track) => void;
-  onSeekTrack?: (track: Track, ratio: number) => void;
 }> = ({
   name, artistId, trackId, deviceId, active, onClose, onOpenTrack,
-  playingTrackId, loadingTrackId, isPaused, auditionPhase, auditionProgress, onTogglePlay, onSeekTrack,
+  playingTrackId, loadingTrackId, isPaused, onTogglePlay,
 }) => {
   const [data, setData] = useState<ArtistData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showAllLabels, setShowAllLabels] = useState(false);
   const [trackSearch, setTrackSearch] = useState('');
+  const { dragY, isDragging, handlers: dragHandlers, style: dragStyle } = useDragToDismiss(active, onClose);
 
   useEffect(() => {
     let cancelled = false;
@@ -88,32 +98,30 @@ export const ArtistSheet: React.FC<{
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex flex-col bg-[#041208] text-white overscroll-none"
-      style={{ paddingTop: 'env(safe-area-inset-top, 16px)', paddingBottom: 'env(safe-area-inset-bottom, 16px)' }}
+      className={cn(
+        "fixed inset-0 z-[60] flex flex-col bg-[#041208] text-white overscroll-none",
+        !isDragging && "transition-transform duration-200"
+      )}
+      style={{ paddingTop: 'env(safe-area-inset-top, 16px)', paddingBottom: 'env(safe-area-inset-bottom, 16px)', ...dragStyle }}
       role="dialog"
       aria-label={`${name}'s tracks`}
     >
-      <div className="flex items-start justify-between gap-3 px-4 pt-3 pb-3 shrink-0 border-b-[1.5px] border-[#47106B]/30">
+      {/* Drag handle: swipe down anywhere on this grip or the header to dismiss, same as the track player */}
+      <div className="w-full flex justify-center pt-1 pb-1 shrink-0 cursor-grab active:cursor-grabbing touch-none" {...dragHandlers}>
+        <div className="w-12 h-1.5 rounded-full bg-[#7424A9]" />
+      </div>
+
+      <div
+        className="flex items-start justify-between gap-3 px-4 pt-2 pb-3 shrink-0 border-b-[1.5px] border-[#47106B]/30 cursor-grab active:cursor-grabbing touch-none"
+        {...dragHandlers}
+      >
         <div className="min-w-0">
           <div className="text-[10px] font-sans font-black uppercase tracking-widest text-[#A8A8B8]">Artist</div>
           <h2 className="mt-0.5 text-[20px] leading-tight font-sans font-black tracking-tight text-white break-words">{data?.name ?? name}</h2>
-          {data && (
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 mt-1.5">
-              {data.size && (
-                <span className={`inline-flex items-center rounded-[4px] border-[1.5px] px-1.5 py-0.5 text-[9.5px] font-sans font-black uppercase tracking-wider ${SIZE_BADGE[data.size].bg} ${SIZE_BADGE[data.size].border} ${SIZE_BADGE[data.size].text}`}>
-                  {SIZE_TEXT[data.size]}
-                </span>
-              )}
-              <span className="text-[11.5px] font-sans text-[#A8A8B8] tabular-nums">
-                {data.totalTracks} {data.totalTracks === 1 ? 'track' : 'tracks'} in Crate
-                {typeof data.fans === 'number' ? ` · ${data.fans.toLocaleString()} followers on Deezer` : ''}
-              </span>
-            </div>
-          )}
         </div>
         <button
           type="button" onClick={onClose} aria-label="Close this artist"
-          className="h-11 w-11 shrink-0 rounded-[4px] border-[1.5px] border-[#47106B] text-[#A8A8B8] flex items-center justify-center hover:text-white hover:border-[#7424A9] hover:bg-[#47106B]/30 transition-colors"
+          className="h-11 w-11 shrink-0 rounded-[4px] border-[1.5px] border-[#47106B] text-[#A8A8B8] flex items-center justify-center hover:text-white hover:border-[#7424A9] hover:bg-[#47106B]/30 transition-colors cursor-pointer"
         >
           <X className="w-4 h-4" />
         </button>
@@ -124,16 +132,25 @@ export const ArtistSheet: React.FC<{
         {error && <div className="py-10 text-center text-[13px] text-[#A8A8B8]">{error}</div>}
         {data && (
           <>
-            {data.tags.length > 0 && (
-              <div className="pt-3">
-                <div className="text-[10px] font-sans font-bold uppercase tracking-wider text-[#A8A8B8] mb-1.5">Scene</div>
-                <div className="flex flex-wrap gap-1.5">
-                  {data.tags.map((t) => (
-                    <span key={t} className="inline-flex items-center rounded-[4px] border-[1.5px] border-[#1F6131]/60 bg-[#1F6131]/10 px-2 py-1 text-[10.5px] font-mono uppercase tracking-wide text-[#2ebd54]">
-                      {t}
-                    </span>
-                  ))}
+            {/* Minimal separate stats - a number stays a number, the size tier is its own badge, nothing merged into a sentence */}
+            <div className="flex flex-wrap items-stretch gap-2 pt-3">
+              {typeof data.fans === 'number' && <Stat label="Followers on Deezer" value={data.fans.toLocaleString()} />}
+              {data.size && (
+                <div className={`flex items-center rounded-[4px] border-[1.5px] px-3 py-2 ${SIZE_BADGE[data.size].bg} ${SIZE_BADGE[data.size].border}`}>
+                  <span className={`text-[13px] font-sans font-black uppercase tracking-wide ${SIZE_BADGE[data.size].text}`}>
+                    {SIZE_TEXT[data.size]}
+                  </span>
                 </div>
+              )}
+            </div>
+
+            {data.tags.length > 0 && (
+              <div className="pt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                {data.tags.map((t) => (
+                  <span key={t} className="text-[11.5px] font-sans text-[#A8A8B8]">
+                    #{t.replace(/\s+/g, '')}
+                  </span>
+                ))}
               </div>
             )}
 
@@ -150,7 +167,7 @@ export const ArtistSheet: React.FC<{
                   {!showAllLabels && hiddenLabelCount > 0 && (
                     <button
                       type="button" onClick={() => setShowAllLabels(true)}
-                      className="inline-flex items-center rounded-[4px] border-[1.5px] border-dashed border-[#47106B] px-2 py-1.5 text-[10.5px] font-mono uppercase tracking-wide text-[#A8A8B8] hover:text-white hover:border-[#7424A9] transition-colors"
+                      className="inline-flex items-center rounded-[4px] border-[1.5px] border-dashed border-[#47106B] px-2 py-1.5 text-[10.5px] font-mono uppercase tracking-wide text-[#A8A8B8] hover:text-white hover:border-[#7424A9] transition-colors cursor-pointer"
                     >
                       +{hiddenLabelCount} more
                     </button>
@@ -172,29 +189,45 @@ export const ArtistSheet: React.FC<{
               </div>
             )}
 
-            <div className="flex flex-col gap-2 pt-3">
-              {tracks.map((t) => (
-                <TrackCard
-                  key={t.id}
-                  track={t}
-                  searchQuery={`${data.name}'s page`}
-                  isPlaying={playingTrackId === t.id && !isPaused}
-                  isLoading={loadingTrackId === t.id}
-                  auditionPhase={playingTrackId === t.id ? auditionPhase : null}
-                  auditionProgress={auditionProgress}
-                  onTapAudition={() => onTogglePlay(t)}
-                  onCardTap={() => onOpenTrack(t)}
-                  onSeek={onSeekTrack ? (ratio) => onSeekTrack(t, ratio) : undefined}
-                />
-              ))}
+            <div className="flex items-center justify-between mt-4 mb-1">
+              <span className="text-[10px] font-sans font-black uppercase tracking-widest text-white">Tracks</span>
+              <span className="text-[10.5px] font-sans text-[#A8A8B8] tabular-nums">
+                {data.totalTracks} {data.totalTracks === 1 ? 'track' : 'tracks'} in Crate
+              </span>
+            </div>
+
+            <ul className="flex flex-col">
+              {tracks.map((t) => {
+                const hasPreview = !!t.previewUrl;
+                const isPlaying = playingTrackId === t.id && !isPaused;
+                const isLoading = loadingTrackId === t.id;
+                return (
+                  <li key={t.id} className="flex items-center gap-3 py-2.5 border-b border-[#47106B]/30 last:border-b-0">
+                    <button
+                      type="button" onClick={() => onTogglePlay(t)} disabled={!hasPreview}
+                      aria-label={`${isPlaying ? 'Pause' : 'Play'} ${t.title}`}
+                      className="relative w-12 h-12 shrink-0 rounded-[3px] overflow-hidden border-[1.5px] border-[#47106B] bg-[#1a1a2e] flex items-center justify-center text-white cursor-pointer disabled:cursor-default"
+                    >
+                      {t.coverArt ? <img src={t.coverArt} alt="" className="absolute inset-0 w-full h-full object-cover opacity-70" referrerPolicy="no-referrer" loading="lazy" /> : <Disc className="w-5 h-5 text-[#A8A8B8]" />}
+                      <span className="relative bg-black/60 rounded-full p-1.5">
+                        {!hasPreview ? <VolumeX className="w-4 h-4" /> : isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : isPlaying ? <Pause className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current" />}
+                      </span>
+                    </button>
+                    <button type="button" onClick={() => onOpenTrack(t)} className="min-w-0 flex-1 text-left cursor-pointer" title="Open this track">
+                      <div className="text-[13.5px] font-bold text-white truncate font-sans">{t.title}</div>
+                      <div className="text-[11px] text-[#A8A8B8] font-sans tabular-nums truncate">
+                        <span className="text-white font-bold">{t.bpm}</span> BPM
+                        {t.key ? <> · <span className="text-white font-bold">{t.key}</span> key</> : null}
+                      </div>
+                      {t.label && t.label.trim() && <div className="text-[10px] font-mono uppercase tracking-wide text-[#c99ee8] truncate">{t.label.trim()}</div>}
+                    </button>
+                  </li>
+                );
+              })}
               {trackSearch.trim() && tracks.length === 0 && (
                 <p className="py-8 text-center text-[12.5px] text-[#A8A8B8]">No track titles match "{trackSearch.trim()}".</p>
               )}
-            </div>
-            <p className="mt-4 text-[11px] text-[#A8A8B8]/80 leading-snug">
-              Only what's in Crate's library.
-              {data.totalTracks > data.tracks.length ? ` Showing the first ${data.tracks.length} of ${data.totalTracks}.` : ''}
-            </p>
+            </ul>
           </>
         )}
       </div>

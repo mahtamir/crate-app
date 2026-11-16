@@ -44,7 +44,7 @@ export const ArtistsFoundRow: React.FC = () => {
             onClick={() => openArtistPage({ name })}
             className="flex flex-col items-center gap-1.5 w-16 shrink-0 cursor-pointer group"
           >
-            <div className="w-14 h-14 rounded-[4px] overflow-hidden bg-[#1a1a2e] border-[1.5px] border-[#47106B] group-hover:border-[#1F6131] flex items-center justify-center transition-colors">
+            <div className="w-14 h-14 rounded-full overflow-hidden bg-[#1a1a2e] border-[1.5px] border-[#47106B] group-hover:border-[#1F6131] flex items-center justify-center transition-colors">
               {coverUrl && !broken.has(name) ? (
                 <img
                   src={coverUrl}

@@ -152,10 +152,11 @@ export const LabelSheet: React.FC<{
                   </button>
                 ))}
               </div>
-              <p className="mt-4 text-[11px] text-[#A8A8B8]/80 leading-snug">
-                Only what's in Crate's library.
-                {data.totalArtists > data.artists.length ? ` Showing the first ${data.artists.length} of ${data.totalArtists}.` : ''}
-              </p>
+              {data.totalArtists > data.artists.length && (
+                <p className="mt-4 text-[11px] text-[#A8A8B8]/80 leading-snug">
+                  Showing the first {data.artists.length} of {data.totalArtists}.
+                </p>
+              )}
             </>
           )}
         </div>

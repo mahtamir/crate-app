@@ -868,10 +868,7 @@ function MainApp({ device }: { device: DeviceInfo }) {
               playingTrackId={playingTrackId}
               loadingTrackId={loadingTrackId}
               isPaused={isPaused}
-              auditionPhase={auditionPhase}
-              auditionProgress={auditionProgress}
               onTogglePlay={(track) => toggleAudition(track)}
-              onSeekTrack={handleSeekTrack}
             />
           );
         })}
