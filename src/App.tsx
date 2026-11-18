@@ -638,9 +638,10 @@ function MainApp({ device }: { device: DeviceInfo }) {
       {/* 390px Mobile Viewport Container */}
       {/* 390px is the phone. On a laptop that left Crate as a narrow strip down the middle of an
             empty screen - himan digs on a laptop and asked for a desktop version, and this is most of
-            what he meant. Widening by breakpoint keeps the phone layout untouched: nothing below md
-            moves at all. */}
-      <div className="w-full max-w-[390px] md:max-w-[680px] lg:max-w-[860px] h-[100dvh] flex flex-col bg-[#041208] border-x-[1.5px] border-[#47106B] relative overflow-hidden shadow-2xl">
+            what he meant. The app is ONE design at every size: a phone-width column, and a tablet-size
+            frame (680px) from md up - a laptop gets that same frame, centred, not a wider or different
+            layout (Mahta, 2026-11-18). Nothing below md moves at all. */}
+      <div className="w-full max-w-[390px] md:max-w-[680px] h-[100dvh] flex flex-col bg-[#041208] border-x-[1.5px] border-[#47106B] relative overflow-hidden shadow-2xl">
         {/* Toast notifications */}
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
 

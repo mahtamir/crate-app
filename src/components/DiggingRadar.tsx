@@ -204,7 +204,8 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
           wide as the column so their edges line up (and with the track cards on the results screen, which use the same side padding). */}
       {newHome && tracks.length === 0 && !isSearching && !disambiguation && (
         <div className="flex-1 flex flex-col py-2.5">
-          <div className="w-full max-w-sm mx-auto flex flex-col gap-6 pb-24">
+          {/* In the tablet frame (md and up) the blocks fill the frame, as they fill the phone, so their edges line up with the track cards below. */}
+          <div className="w-full max-w-sm md:max-w-none mx-auto flex flex-col gap-6 pb-24">
             {/* Mahta's pick: a banner that is only there while she has one set, so it sits above the search */}
             <TodaysPick
               playingTrackId={playingTrackId}
