@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
-import { X, Loader2, Search, Play, Pause, Disc, VolumeX, ArrowUpDown } from 'lucide-react';
+import { X, Loader2, Search, Play, Pause, Disc, VolumeX, ArrowUpDown, ChevronDown } from 'lucide-react';
 import type { Track } from '../types';
 import { LabelLink } from './LabelLink';
 import { SIZE_TEXT, type ArtistSize } from '../lib/artistSize';
@@ -8,17 +8,33 @@ import { useDragToDismiss } from '../lib/useDragToDismiss';
 import { cn } from '../lib/utils';
 
 /**
- * An artist's page: their playable tracks in Crate's library (not their whole catalogue) as plain
+ * An artist's page: their playable tracks in Crate's library as plain
  * rows (play/pause, title, BPM/key, label), the labels they appear on, their fan count where
  * known, and MusicBrainz scene tags where Crate has asked (about half of artists - see
  * engine/db.ts artistTagMap). No profile picture - there's no real artist photo on file, only
  * album covers, and a fake one was worse than none (Mahta, 2026-11-15). Opens and drags down to
  * dismiss the same way the track player does (useDragToDismiss). See engine/db.ts artistPage and
  * the /api/artist route.
+ *
+ * With CRATE_ARTIST_CATALOGUE=1 the server also sends Deezer's list for the artist - the SAME list the search screen shows (engine/artistList.ts).
+ * Songs Crate has analysed are the rows above; the rest are "Not in Crate yet" below them (a tap analyses and saves them): they play Deezer's own clip, and a tap digs from the song
+ * (Crate analyses it then). "Show older releases" asks for the next ten albums. Without the switch none of this appears and nothing changes.
  */
 
 const LABEL_PREVIEW_COUNT = 6;
 const TRACK_SEARCH_THRESHOLD = 10;
+
+export interface CatalogueRow {
+  deezerId: number;
+  title: string;
+  artists: string[];
+  queryArtist: string;
+  album: string | null;
+  year: string | null;
+  released: string | null;
+  cover: string | null;
+  preview: string | null;
+}
 
 interface ArtistData {
   name: string;
@@ -28,6 +44,9 @@ interface ArtistData {
   labels: string[];
   totalTracks: number;
   tracks: Track[];
+  /** Only with CRATE_ARTIST_CATALOGUE=1: Deezer's songs that Crate has not analysed yet. null when Deezer's list could not be had (see catalogueNote). */
+  catalogue?: { rows: CatalogueRow[]; hasMore: boolean; offset: number } | null;
+  catalogueNote?: 'busy' | 'unavailable' | null;
 }
 
 // One color for every tier - green is Crate's own accent (same as a selected filter chip), not a
@@ -50,9 +69,13 @@ export const ArtistSheet: React.FC<{
   loadingTrackId: string | null;
   isPaused: boolean;
   onTogglePlay: (track: Track) => void;
+  /** Play Deezer's clip for a song Crate has not analysed yet (key = its own, so it never clashes with a track's id). */
+  onPlayClip: (key: string, url: string) => void;
+  /** Dig from a song Crate has not analysed yet: the pages close and the search runs on it. */
+  onDigFrom: (row: CatalogueRow) => void;
 }> = ({
   name, artistId, trackId, deviceId, active, onClose, onOpenTrack,
-  playingTrackId, loadingTrackId, isPaused, onTogglePlay,
+  playingTrackId, loadingTrackId, isPaused, onTogglePlay, onPlayClip, onDigFrom,
 }) => {
   const [data, setData] = useState<ArtistData | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -60,11 +83,18 @@ export const ArtistSheet: React.FC<{
   const [trackSearch, setTrackSearch] = useState('');
   const [sort, setSort] = useState<TrackSort>('recent');
   const [sortOpen, setSortOpen] = useState(false);
+  // "Show older releases": what the next pages added, and where the next one starts.
+  const [moreRows, setMoreRows] = useState<CatalogueRow[]>([]);
+  const [moreTracks, setMoreTracks] = useState<Track[]>([]);
+  const [moreState, setMoreState] = useState<{ hasMore: boolean; offset: number } | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreFailed, setMoreFailed] = useState(false);
   const { dragY, isDragging, handlers: dragHandlers, style: dragStyle } = useDragToDismiss(active, onClose);
 
   useEffect(() => {
     let cancelled = false;
     setData(null); setError(null); setShowAllLabels(false); setTrackSearch(''); setSort('recent'); setSortOpen(false);
+    setMoreRows([]); setMoreTracks([]); setMoreState(null); setLoadingMore(false); setMoreFailed(false);
     axios.get('/api/artist', { params: { name, artistId, trackId, deviceId } })
       .then((r) => { if (!cancelled) setData(r.data); })
       .catch((e) => { if (!cancelled) setError(e?.response?.status === 404 ? 'No playable tracks from this artist are in Crate yet.' : "Couldn't load this artist. Check your connection and try again."); });
@@ -79,12 +109,48 @@ export const ArtistSheet: React.FC<{
   }, [active, onClose]);
 
   // The server sends the tracks newest release first; "A-Z" re-sorts that same filtered list by title.
-  const allTracks = data ? data.tracks : [];
+  const allTracks = useMemo(() => {
+    if (!data) return [] as Track[];
+    const have = new Set(data.tracks.map((t) => t.id));
+    return [...data.tracks, ...moreTracks.filter((t) => !have.has(t.id))];
+  }, [data, moreTracks]);
   const tracks = useMemo(() => {
     const q = trackSearch.trim().toLowerCase();
     const filtered = q ? allTracks.filter((t) => t.title.toLowerCase().includes(q)) : allTracks;
     return sort === 'az' ? [...filtered].sort((a, b) => a.title.localeCompare(b.title)) : filtered;
   }, [allTracks, trackSearch, sort]);
+
+  // Songs Crate has not analysed yet (Deezer's list). Newest release first, or A-Z, the same two orders as the tracks above.
+  const allRows = useMemo(() => {
+    if (!data?.catalogue) return [] as CatalogueRow[];
+    const have = new Set(data.catalogue.rows.map((r) => r.deezerId));
+    return [...data.catalogue.rows, ...moreRows.filter((r) => !have.has(r.deezerId))];
+  }, [data, moreRows]);
+  const rows = useMemo(() => {
+    const q = trackSearch.trim().toLowerCase();
+    const filtered = q ? allRows.filter((r) => r.title.toLowerCase().includes(q)) : allRows;
+    return sort === 'az'
+      ? [...filtered].sort((a, b) => a.title.localeCompare(b.title))
+      : [...filtered].sort((a, b) => (b.released ?? '').localeCompare(a.released ?? ''));
+  }, [allRows, trackSearch, sort]);
+  const hasMore = (moreState ?? data?.catalogue ?? null)?.hasMore ?? false;
+  const shownTotal = data ? data.totalTracks + (allRows.length - (data.catalogue?.rows.length ?? 0)) + (allTracks.length - data.tracks.length) : 0;
+
+  const loadOlder = () => {
+    if (!data?.catalogue || loadingMore) return;
+    const next = (moreState ?? data.catalogue).offset + 10;
+    setLoadingMore(true); setMoreFailed(false);
+    axios.get('/api/artist', { params: { name, artistId, trackId, deviceId, albumsOffset: next } })
+      .then((r) => {
+        const cat = r.data?.catalogue;
+        if (!cat) { setMoreFailed(true); return; }
+        setMoreRows((prev) => [...prev, ...cat.rows]);
+        setMoreTracks((prev) => [...prev, ...(r.data.tracks as Track[])]);
+        setMoreState({ hasMore: !!cat.hasMore, offset: cat.offset });
+      })
+      .catch(() => setMoreFailed(true))
+      .finally(() => setLoadingMore(false));
+  };
 
   const labels = data?.labels ?? [];
   const visibleLabels = showAllLabels ? labels : labels.slice(0, LABEL_PREVIEW_COUNT);
@@ -175,7 +241,7 @@ export const ArtistSheet: React.FC<{
             <div className="flex items-center justify-between mt-4 mb-1">
               <div className="flex items-baseline gap-2">
                 <span className="text-[16px] font-sans font-black text-white">Tracks</span>
-                <span className="text-[13px] font-sans text-[#A8A8B8] tabular-nums">{data.totalTracks}</span>
+                <span className="text-[13px] font-sans text-[#A8A8B8] tabular-nums">{shownTotal}</span>
               </div>
               {/* Same control as the match list's Order button: an icon that opens chips below it, green once something other than the default is picked. */}
               <button
@@ -212,7 +278,7 @@ export const ArtistSheet: React.FC<{
               </div>
             )}
 
-            {data.totalTracks > TRACK_SEARCH_THRESHOLD && (
+            {shownTotal > TRACK_SEARCH_THRESHOLD && (
               <div className="flex items-center gap-2.5 mt-3 mb-3 bg-[#1a1a2e]/70 border-[1.5px] border-[#47106B] rounded-[4px] px-3 py-2">
                 <Search className="w-4 h-4 text-[#A8A8B8] shrink-0" />
                 <input
@@ -253,10 +319,68 @@ export const ArtistSheet: React.FC<{
                   </li>
                 );
               })}
-              {trackSearch.trim() && tracks.length === 0 && (
+              {trackSearch.trim() && tracks.length === 0 && rows.length === 0 && (
                 <p className="py-8 text-center text-[12.5px] text-[#A8A8B8]">No track titles match "{trackSearch.trim()}".</p>
               )}
             </ul>
+
+            {/* Deezer's songs Crate has not analysed yet. A tap digs from the song; the cover plays Deezer's own clip. */}
+            {rows.length > 0 && (
+              <div data-artist="not-analysed" className="mt-4">
+                <div className="text-[10px] font-sans font-bold uppercase tracking-wider text-[#A8A8B8]">Not in Crate yet</div>
+                <p className="mt-0.5 text-[11px] font-sans text-[#A8A8B8]/80 leading-snug">Tap a song to add it to Crate and find tracks like it.</p>
+                <ul className="flex flex-col mt-1">
+                  {rows.map((r) => {
+                    const key = `dz-${r.deezerId}`;
+                    const hasClip = !!r.preview;
+                    const isPlaying = playingTrackId === key && !isPaused;
+                    const isLoading = loadingTrackId === key;
+                    return (
+                      <li key={key} className="flex items-center gap-3 py-2.5 border-b border-[#47106B]/30 last:border-b-0">
+                        <button
+                          type="button" onClick={() => r.preview && onPlayClip(key, r.preview)} disabled={!hasClip}
+                          aria-label={`${isPlaying ? 'Pause' : 'Play a clip of'} ${r.title}`}
+                          className="relative w-12 h-12 shrink-0 rounded-[3px] overflow-hidden border-[1.5px] border-[#47106B] bg-[#1a1a2e] flex items-center justify-center text-white cursor-pointer disabled:cursor-default"
+                        >
+                          {r.cover ? <img src={r.cover} alt="" className="absolute inset-0 w-full h-full object-cover opacity-70" referrerPolicy="no-referrer" loading="lazy" /> : <Disc className="w-5 h-5 text-[#A8A8B8]" />}
+                          <span className="relative bg-black/60 rounded-full p-1.5">
+                            {!hasClip ? <VolumeX className="w-4 h-4" /> : isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : isPlaying ? <Pause className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current" />}
+                          </span>
+                        </button>
+                        <button type="button" onClick={() => onDigFrom(r)} className="min-w-0 flex-1 text-left cursor-pointer" title="Add this song to Crate and find tracks like it">
+                          <div className="text-[13.5px] font-bold text-white truncate font-sans">{r.title}</div>
+                          {(r.album || r.year) && (
+                            <div className="text-[11px] text-[#A8A8B8] font-sans truncate">
+                              {r.album}{r.album && r.year ? ' · ' : ''}{r.year ? `released ${r.year}` : ''}
+                            </div>
+                          )}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
+
+            {hasMore && (
+              <div className="mt-3">
+                <button
+                  type="button" onClick={loadOlder} disabled={loadingMore}
+                  className="w-full py-2.5 rounded-[4px] border-[1.5px] border-dashed border-[#47106B] text-[11px] font-sans font-bold uppercase tracking-wider text-[#A8A8B8] hover:text-white hover:border-[#7424A9] transition-colors cursor-pointer disabled:cursor-default flex items-center justify-center gap-1.5"
+                >
+                  {loadingMore ? <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Loading</> : <><ChevronDown className="w-3.5 h-3.5" /> Show older releases</>}
+                </button>
+                {moreFailed && <p className="mt-1.5 text-center text-[11px] text-[#A8A8B8]">Couldn't load older releases. Try again.</p>}
+              </div>
+            )}
+
+            {data.catalogueNote && (
+              <p className="mt-4 text-center text-[11.5px] text-[#A8A8B8]">
+                {data.catalogueNote === 'busy'
+                  ? "Deezer is busy right now, so only the songs Crate has analysed are shown. Try again in a few minutes."
+                  : "Couldn't get this artist's full list right now, so only the songs Crate has analysed are shown."}
+              </p>
+            )}
           </>
         )}
       </div>
