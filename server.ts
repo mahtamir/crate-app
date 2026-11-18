@@ -764,7 +764,7 @@ async function startServer() {
     const VOTE_EVENTS = ["like", "unlike", "dislike", "undislike"];
     // copy_link and spotify_exit measure the two ways out of a match: taking the name away, or
     // leaving for Spotify. Both carry the track id so the dashboard can show which tracks get used.
-    const DETAIL_EVENTS = [...VOTE_EVENTS, "dislike_reason", "copy_link", "spotify_exit"];
+    const DETAIL_EVENTS = [...VOTE_EVENTS, "dislike_reason", "copy_link", "spotify_exit", "audio_stuck"];
     if (!deviceId || ![...["save", "unsave", "play"], ...DETAIL_EVENTS].includes(eventType)) return res.status(400).end();
     if (!passesGate(deviceId, "track-event")) return res.status(403).end();
     // Only these carry detail, and it is capped: this endpoint is open to any tester, so it must
