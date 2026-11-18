@@ -15,6 +15,32 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-11-18-desktop',
+    date: '2026-11-18',
+    icon: 'Laptop',
+    tag: 'Improved',
+    title: 'Desktop, fixed',
+    body: 'Desktop was cluttered and shtty, now it’s perfect. Try it on! \u{1F4BB}',
+  },
+  {
+    id: '2026-11-18-cali-kula',
+    date: '2026-11-18',
+    icon: 'UserCircle',
+    tag: 'Added',
+    title: 'All of Cali Kula',
+    body: 'Nima wanted more songs from Cali Kula. The whole catalogue is there Nima, for u. Artist pages show all tracks now too. Not in Crate yet? Tap it and it starts the analysis.',
+    credit: 'Asked by Nima',
+  },
+  {
+    id: '2026-11-18-spotify-sound',
+    date: '2026-11-18',
+    icon: 'Headphones',
+    tag: 'Fixed',
+    title: 'Spotify sound bug',
+    body: 'Ahoora spotted it. Leave Crate, open Spotify, come back and Crate wouldn’t play a song. It’s fixed! Hopefully \u{1F91E}',
+    credit: 'Spotted by Ahoora',
+  },
+  {
     id: '2026-11-12-search-fix',
     date: '2026-11-12',
     icon: 'Search',
