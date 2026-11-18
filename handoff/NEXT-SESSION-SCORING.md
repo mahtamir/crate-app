@@ -246,7 +246,7 @@ Also built: `soundscale`, `soundcase`, `votetest`, `admintest`; save + flag now 
   showed only what Crate had stored with a play clip - so a tester saw 31 on one screen and 4 on the other. They were never the same list by design.
 - **`CRATE_ARTIST_CATALOGUE=1`** (only exactly "1"; read at server start, so `pm2 restart crate` after changing `.env`). Off: neither screen changes at all.
   On: both screens are built from `engine/artistList.ts` - Deezer's list + any song Crate holds by that artist that Deezer's list lacks. Songs Crate has
-  analysed are the profile's rows; the rest are "Not analysed yet" below them (play Deezer's own clip; a tap digs from the song, and Crate analyses it then).
+  analysed are the profile's rows; the rest are "Not in Crate yet" below them (reworded from "Not analysed yet" 2026-11-18: a tap analyses AND saves the song) (play Deezer's own clip; a tap digs from the song, and Crate analyses it then).
   "Show older releases" asks for the next ten albums. The profile header and the search banner come out as the SAME number (tested, see below).
 - **Deezer cost:** a first open of an artist = about 12 Deezer calls (top tracks + album list + up to 10 albums) - measured from the build sandbox: 0.6-0.9 s;
   the answer is kept in memory for 12 hours (play links expire after about a day), so the second open costs none. Kept per server process (a restart

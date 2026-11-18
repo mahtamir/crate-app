@@ -17,7 +17,7 @@ import { cn } from '../lib/utils';
  * the /api/artist route.
  *
  * With CRATE_ARTIST_CATALOGUE=1 the server also sends Deezer's list for the artist - the SAME list the search screen shows (engine/artistList.ts).
- * Songs Crate has analysed are the rows above; the rest are "not analysed yet" below them: they play Deezer's own clip, and a tap digs from the song
+ * Songs Crate has analysed are the rows above; the rest are "Not in Crate yet" below them (a tap analyses and saves them): they play Deezer's own clip, and a tap digs from the song
  * (Crate analyses it then). "Show older releases" asks for the next ten albums. Without the switch none of this appears and nothing changes.
  */
 
@@ -327,8 +327,8 @@ export const ArtistSheet: React.FC<{
             {/* Deezer's songs Crate has not analysed yet. A tap digs from the song; the cover plays Deezer's own clip. */}
             {rows.length > 0 && (
               <div data-artist="not-analysed" className="mt-4">
-                <div className="text-[10px] font-sans font-bold uppercase tracking-wider text-[#A8A8B8]">Not analysed yet</div>
-                <p className="mt-0.5 text-[11px] font-sans text-[#A8A8B8]/80 leading-snug">Tap a song to analyse it and dig from it.</p>
+                <div className="text-[10px] font-sans font-bold uppercase tracking-wider text-[#A8A8B8]">Not in Crate yet</div>
+                <p className="mt-0.5 text-[11px] font-sans text-[#A8A8B8]/80 leading-snug">Tap a song to add it to Crate and find tracks like it.</p>
                 <ul className="flex flex-col mt-1">
                   {rows.map((r) => {
                     const key = `dz-${r.deezerId}`;
@@ -347,7 +347,7 @@ export const ArtistSheet: React.FC<{
                             {!hasClip ? <VolumeX className="w-4 h-4" /> : isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : isPlaying ? <Pause className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current" />}
                           </span>
                         </button>
-                        <button type="button" onClick={() => onDigFrom(r)} className="min-w-0 flex-1 text-left cursor-pointer" title="Analyse this song and dig from it">
+                        <button type="button" onClick={() => onDigFrom(r)} className="min-w-0 flex-1 text-left cursor-pointer" title="Add this song to Crate and find tracks like it">
                           <div className="text-[13.5px] font-bold text-white truncate font-sans">{r.title}</div>
                           {(r.album || r.year) && (
                             <div className="text-[11px] text-[#A8A8B8] font-sans truncate">
