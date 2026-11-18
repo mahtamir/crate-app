@@ -182,7 +182,7 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
   return (
     <div
       className={cn(
-        "fixed inset-0 flex flex-col justify-between bg-[#041208] text-white overflow-y-auto overscroll-none",
+        "fixed inset-0 md:mx-auto md:w-full md:max-w-[680px] flex flex-col justify-between bg-[#041208] text-white overflow-y-auto overscroll-none",
         elevated ? "z-[70]" : "z-50",
         !isDragging && "transition-transform duration-200 animate-in slide-in-from-bottom"
       )}

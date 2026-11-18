@@ -75,7 +75,7 @@ export const LabelSheet: React.FC<{
   return (
     <div
       className={cn(
-        "fixed inset-0 z-[60] flex flex-col bg-[#041208] text-white overscroll-none",
+        "fixed inset-0 md:mx-auto md:w-full md:max-w-[680px] z-[60] flex flex-col bg-[#041208] text-white overscroll-none",
         !isDragging && "transition-transform duration-200"
       )}
       style={{ paddingTop: 'env(safe-area-inset-top, 16px)', paddingBottom: 'env(safe-area-inset-bottom, 16px)', ...dragStyle }}
