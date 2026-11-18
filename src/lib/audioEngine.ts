@@ -1,4 +1,12 @@
 import { detectSections, TrackSections, BandPeaks, Section, analyzeBuffer, WaveformAnalysis } from './audioAnalyzer';
+import { logTrackEvent } from './tracking';
+
+/** How long a tap waits for the phone to hand the sound back before it stops waiting and says so. */
+const CONTEXT_WAIT_MS = 1800;
+/** What the tester is told when the phone would not give the sound back in time (another app still holds it). */
+const HELD_MSG = 'Sound is held by another app - tap play again.';
+/** What the tester is told when the phone took the sound away while a track was playing or loading. */
+const INTERRUPTED_MSG = 'Playback was interrupted - tap play to resume.';
 
 export type AuditionPhase = 'intro' | 'drop' | 'outro';
 
@@ -103,6 +111,15 @@ class AudioEngine {
   // the active playback's onEnded so the UI drops back to idle and a tap starts fresh.
   private activeOnInterrupt: (() => void) | null = null;
 
+  // Bumped by every stop(). A play that is still waiting on its download or on the phone's audio when stop() runs (or when a newer tap
+  // starts) compares this to the number it started with and quietly gives up - otherwise it could start playing seconds later, on its own.
+  private playGen = 0;
+  // Whether the current AudioContext has ever been running. One that ran and then stopped was taken away by the phone (a call, another
+  // app) and is replaced on the next tap; one that never ran is just waiting for its first tap, and is left alone.
+  private ctxHasRun = false;
+  // How the silent clip's play() went on the last tap: 'refused' means the silent-switch override did not take (kept for the failure report).
+  private keeperResult: 'none' | 'ok' | 'refused' = 'none';
+
   constructor() {
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', () => {
@@ -125,10 +142,13 @@ class AudioEngine {
     // ended, keeps showing the track as playing, and the next tap reads as "stop" instead of "play".
     const notifyUi = this.activeOnInterrupt;
     this.stop();
-    this.releaseAudioSession();
-    if (this.audioCtx && this.audioCtx.state !== 'closed') {
-      this.audioCtx.suspend().catch(() => {});
-    }
+    this.releaseAudioSession(true);
+    // Closed, not just suspended: a context that went to the background and came back is the one iOS leaves stuck, so the next tap builds a
+    // brand-new one inside the tap itself (getContext), where iOS starts it running. Decoded tracks are kept - they work in any context.
+    const old = this.audioCtx;
+    this.audioCtx = null;
+    this.ctxHasRun = false;
+    if (old && old.state !== 'closed') old.close().catch(() => {});
     notifyUi?.();
   }
 
@@ -186,8 +206,10 @@ class AudioEngine {
         keeper.setAttribute('playsinline', '');
         this.sessionKeeper = keeper;
       }
-      void this.sessionKeeper.play().catch(() => {
-        // Nothing to recover: the track itself still plays, just without the category change.
+      this.sessionKeeper.play().then(() => { this.keeperResult = 'ok'; }).catch(() => {
+        // The track itself still plays, just without the category change - so on a phone with the silent switch on it would be silent.
+        // Remembered so the failure report can say so; nothing more can be done from here, because outside the tap iOS refuses too.
+        this.keeperResult = 'refused';
       });
     } catch {
       // No Audio support - Web Audio alone still plays everywhere except a muted iPhone.
@@ -195,7 +217,7 @@ class AudioEngine {
   }
 
   /** Lets go of the output, so another app (Spotify) can take it the moment Crate stops. */
-  private releaseAudioSession(): void {
+  private releaseAudioSession(drop = false): void {
     if (!this.sessionKeeper) return;
     try {
       this.sessionKeeper.pause();
@@ -203,6 +225,8 @@ class AudioEngine {
     } catch {
       // Already gone
     }
+    // After leaving the app the old element is dropped, so the next tap makes a fresh one inside the tap.
+    if (drop) this.sessionKeeper = null;
   }
 
   private getContext(): AudioContext {
@@ -211,7 +235,10 @@ class AudioEngine {
     if (this.audioCtx && this.audioCtx.state === 'closed') this.audioCtx = null;
     if (!this.audioCtx) {
       const AudioCtxClass = window.AudioContext || (window as any).webkitAudioContext;
-      this.audioCtx = new AudioCtxClass();
+      const created: AudioContext = new AudioCtxClass();
+      this.audioCtx = created;
+      this.ctxHasRun = false;
+      created.addEventListener?.('statechange', () => this.onContextState(created));
     }
     // 'interrupted' is WebKit's own state, used when iOS takes the audio session away (another app
     // playing, a call, the app backgrounded). It is not in the spec's three states, so a check for
@@ -224,26 +251,78 @@ class AudioEngine {
   }
 
   /**
-   * Waits for the context to actually be running before anything is scheduled on it.
-   *
-   * resume() is a promise, and the old code never waited for it. A browser test of leaving Crate
-   * and coming back showed the context still reading "suspended" at the moment the track's sound
-   * was scheduled - Chrome happened to catch up a moment later, so the bug stayed invisible there,
-   * but on an iPhone coming back from another app it does not catch up, and the track plays into a
-   * context that is not running: progress bar moving, no sound.
+   * The phone changed the context's state. If it was running and the phone took it away mid-track (a call, Siri, another app), stop and tell
+   * the screen, so the progress bar never keeps moving over silence. A context that never ran, or a track playing through a plain <audio>
+   * element, is none of this business.
    */
-  private async contextRunning(): Promise<AudioContext> {
-    const ctx = this.getContext();
-    for (let attempt = 0; attempt < 20 && (ctx.state as string) !== 'running'; attempt++) {
-      try {
-        await ctx.resume();
-      } catch {
-        // iOS refuses while another app still holds the output; the silent clip is what frees it
-      }
+  private onContextState(ctx: AudioContext): void {
+    if (ctx !== this.audioCtx) return;
+    const state = ctx.state as string;
+    if (state === 'running') { this.ctxHasRun = true; return; }
+    // A paused track is left alone: nothing is playing, so nothing can go silent. The next play rebuilds the audio and carries on from the pause.
+    if ((state === 'interrupted' || state === 'suspended') && this.ctxHasRun && this.isPlayingAudition && !this.activeHtmlAudio && !this.activeClip?.isPaused) {
+      const notifyUi = this.activeOnInterrupt;
+      this.stop();
+      notifyUi?.();
+    }
+  }
+
+  /**
+   * Called first thing inside a tap. A context that ran and was then taken away (state 'interrupted'/'suspended' - the other app still
+   * holds the sound, or iOS parked it) is thrown away, and getContext() then builds a new one right here in the tap, which is where iOS
+   * starts one running. Waiting on the old one is what left tracks silent. A context that never ran is kept (it is just waiting for this tap).
+   */
+  private freshContextIfStale(): void {
+    const ctx = this.audioCtx;
+    if (!ctx) return;
+    if (this.ctxHasRun && (ctx.state as string) !== 'running') {
+      this.audioCtx = null;
+      this.ctxHasRun = false;
+      if (ctx.state !== 'closed') ctx.close().catch(() => {});
+    }
+  }
+
+  /**
+   * Waits - for a limited time - until the context is really running. resume() cannot be trusted on its own: on iOS it can answer "done"
+   * while the state is still not 'running', and it can also never answer at all, so every wait is capped and the STATE is what counts.
+   */
+  private async waitUntilRunning(ctx: AudioContext, ms = CONTEXT_WAIT_MS): Promise<boolean> {
+    const deadline = Date.now() + ms;
+    while ((ctx.state as string) !== 'running' && Date.now() < deadline) {
+      await Promise.race([ctx.resume().catch(() => {}), new Promise((r) => setTimeout(r, 100))]);
       if ((ctx.state as string) === 'running') break;
       await new Promise((r) => setTimeout(r, 50));
     }
-    return ctx;
+    const running = (ctx.state as string) === 'running';
+    if (running && ctx === this.audioCtx) this.ctxHasRun = true;
+    return running;
+  }
+
+  /**
+   * Waits for the context to be running before anything is scheduled on it, and returns null if it never got there in time - the caller
+   * then tells the tester instead of starting a track into a context that cannot make sound (progress bar moving, nothing heard).
+   */
+  private async contextRunning(): Promise<AudioContext | null> {
+    const ctx = this.getContext();
+    return (await this.waitUntilRunning(ctx)) ? ctx : null;
+  }
+
+  /** Writes one line to the usage log saying a tap gave up, with what the phone was doing, so the next report is evidence not a guess. No names, no ids beyond the usual device id. */
+  private reportStuck(): void {
+    try {
+      const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+      const ios = /OS (\d+)[_.](\d+)/.exec(ua);
+      const homeScreen = typeof window !== 'undefined' && (((window.matchMedia?.('(display-mode: standalone)')?.matches) ?? false) || (navigator as any).standalone === true);
+      logTrackEvent('audio_stuck', JSON.stringify({
+        state: this.audioCtx?.state ?? 'none',
+        ran: this.ctxHasRun,
+        silentClip: this.keeperResult,
+        homeScreen,
+        ios: ios ? `${ios[1]}.${ios[2]}` : null,
+      }));
+    } catch {
+      // A failed report must never break playback
+    }
   }
 
   /**
@@ -404,6 +483,7 @@ class AudioEngine {
 
     this.isPlayingBlend = false;
     this.isPlayingAudition = false;
+    this.playGen++;
     this.releaseAudioSession();
     this.activeOnInterrupt = null;
     // Invalidate the token on the object itself, not just this reference to it - a source we just
@@ -586,12 +666,19 @@ class AudioEngine {
 
     this.stop();
     // Claimed inside the tap itself - see claimAudioSession(). Anything after an await is too late.
+    const gen = this.playGen;
     this.claimAudioSession();
+    this.freshContextIfStale();
     this.getContext();
+    // Set before any waiting, so leaving the app while a track is still loading also resets the screen.
+    this.activeOnInterrupt = () => onError?.(INTERRUPTED_MSG);
 
     try {
       const buffer = await this.fetchAndDecodeAudio(url);
+      if (gen !== this.playGen) return;
       const ctx = await this.contextRunning();
+      if (gen !== this.playGen) return;
+      if (!ctx) { this.reportStuck(); this.stop(); onError?.(HELD_MSG); return; }
       this.isPlayingAudition = true;
 
       const rate = 1 + (pitch / 100);
@@ -718,8 +805,12 @@ class AudioEngine {
 
     this.stop();
     // Claimed inside the tap itself - see claimAudioSession(). Anything after an await is too late.
+    const gen = this.playGen;
     this.claimAudioSession();
+    this.freshContextIfStale();
     this.getContext();
+    // Set before any waiting, so leaving the app while a track is still loading also resets the screen.
+    this.activeOnInterrupt = () => onError?.(INTERRUPTED_MSG);
 
     let buffer: AudioBuffer;
     let segment: TrackSections[AuditionPhase];
@@ -745,9 +836,11 @@ class AudioEngine {
     }
 
     try {
-      await this.contextRunning();
+      if (gen !== this.playGen) return;
+      const ctx = await this.contextRunning();
+      if (gen !== this.playGen) return;
+      if (!ctx) { this.reportStuck(); this.stop(); onError?.(HELD_MSG); return; }
       this.isPlayingAudition = true;
-      this.activeOnInterrupt = () => onError?.("Playback stopped after leaving the app - tap play to resume.");
 
       this.activeClip = {
         buffer,
@@ -784,8 +877,12 @@ class AudioEngine {
     this.stop();
     // Both of these have to happen inside the tap itself, before the fetch/decode below: iOS only
     // hands over the audio output to a gesture, and anything after an await is no longer one.
+    const gen = this.playGen;
     this.claimAudioSession();
+    this.freshContextIfStale();
     this.getContext();
+    // Set before any waiting, so leaving the app while a track is still loading also resets the screen.
+    this.activeOnInterrupt = () => onError?.(INTERRUPTED_MSG);
 
     try {
       this.beginExplicitPlay();
@@ -800,9 +897,11 @@ class AudioEngine {
         this.endExplicitPlay();
       }
 
+      if (gen !== this.playGen) return;
       const ctx = await this.contextRunning();
+      if (gen !== this.playGen) return;
+      if (!ctx) { this.reportStuck(); this.stop(); onError?.(HELD_MSG); return; }
       this.isPlayingAudition = true;
-      this.activeOnInterrupt = () => onError?.("Playback stopped after leaving the app - tap play to resume.");
 
       // Play through the track's real analyzed segments, loudest part FIRST: Drop -> Intro -> Outro.
       // A Deezer preview is a 30-second excerpt nobody chose for us, and the "intro" is simply
@@ -975,8 +1074,24 @@ class AudioEngine {
   public resumeActiveClip(): void {
     const state = this.activeClip;
     if (!state || !state.isPaused) return;
+    const gen = this.playGen;
     this.claimAudioSession();
-    this.startActiveClipSource(state.offsetSeconds);
+    this.freshContextIfStale();
+    const ctx = this.getContext();
+    if ((ctx.state as string) === 'running') {
+      this.ctxHasRun = true;
+      this.startActiveClipSource(state.offsetSeconds);
+      return;
+    }
+    // The phone has not handed the sound back yet: wait (a limited time) instead of starting into silence.
+    void this.waitUntilRunning(ctx).then((ok) => {
+      if (gen !== this.playGen || this.activeClip !== state || !state.isPaused) return;
+      if (ok) { this.startActiveClipSource(state.offsetSeconds); return; }
+      this.reportStuck();
+      const tell = state.onError;
+      this.stop();
+      tell?.(HELD_MSG);
+    });
   }
 
   public isActiveClipPaused(): boolean {
@@ -1003,8 +1118,12 @@ class AudioEngine {
 
     this.stop();
     // Claimed inside the tap itself - see claimAudioSession(). Anything after an await is too late.
+    const gen = this.playGen;
     this.claimAudioSession();
+    this.freshContextIfStale();
     this.getContext();
+    // Set before any waiting, so leaving the app while a track is still loading also resets the screen.
+    this.activeOnInterrupt = () => onError?.(INTERRUPTED_MSG);
 
     try {
       this.beginExplicitPlay();
@@ -1014,9 +1133,11 @@ class AudioEngine {
       } finally {
         this.endExplicitPlay();
       }
-      await this.contextRunning();
+      if (gen !== this.playGen) return;
+      const ctx = await this.contextRunning();
+      if (gen !== this.playGen) return;
+      if (!ctx) { this.reportStuck(); this.stop(); onError?.(HELD_MSG); return; }
       this.isPlayingAudition = true;
-      this.activeOnInterrupt = () => onError?.("Playback stopped after leaving the app - tap play to resume.");
 
       this.activeClip = {
         buffer,

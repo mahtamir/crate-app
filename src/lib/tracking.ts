@@ -22,7 +22,9 @@ export type TrackEventType =
   /** Which reason a tester gave after marking a match not a match. */
   | 'dislike_reason'
   /** Copied "artist - title" off a card, and tapped through to Spotify from the details screen. */
-  | 'copy_link' | 'spotify_exit';
+  | 'copy_link' | 'spotify_exit'
+  /** A tap that could not get the phone's sound back in time (what the phone was doing is in `detail`). */
+  | 'audio_stuck';
 
 /** `detail` is kept for votes (which search, which track) and for copy/exit (which track). */
 export function logTrackEvent(eventType: TrackEventType, detail?: string): void {
