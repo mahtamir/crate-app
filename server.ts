@@ -16,6 +16,7 @@ import * as access from "./engine/access";
 import * as feedback from "./engine/feedback";
 import * as saved from "./engine/saved";
 import { likeCount } from "./engine/pickLikes";
+import * as pickHearts from "./engine/pickHearts";
 import * as taste from "./engine/taste";
 import { artistSize, filterByFollowers, parseTier } from "./engine/filter";
 import { labelBio } from "./engine/labelBios";
@@ -278,6 +279,16 @@ async function startServer() {
     res.json({ ok: true, track: plainApiTrack(outcome.track) });
   });
 
+  // Feedback tab, "Your pick": who has it hearted now, and every heart and un-heart since this was added.
+  app.get("/api/admin/pick-hearts", (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    const p = db.getDailyPick();
+    const pick = p ? { itemId: `db-${p.track.id}`, label: `${p.track.artist} \u2013 ${p.track.title}`, setAt: p.setAt } : null;
+    const savers = pick ? saved.listSaversSince(pick.itemId, pick.setAt) : [];
+    const events = access.listEventsOfTypes([pickHearts.PICK_HEART, pickHearts.PICK_UNHEART], 300);
+    res.json(pickHearts.buildReport(pick, savers, events, (id) => access.findDevice(id)?.name ?? null));
+  });
+
   app.post("/api/admin/daily-pick/clear", (req, res) => {
     if (!requireAdmin(req, res)) return;
     db.clearDailyPick();
@@ -482,6 +493,16 @@ async function startServer() {
     return deviceId;
   };
 
+  // A save or un-save that lands on the current pick is also written to the event log, so the admin can see who hearted it and who took it back.
+  // Done here (not in the app) so it catches the heart from any screen, and costs nothing when the track is not the pick.
+  const logPickHeart = (deviceId: string, itemId: string, type: string) => {
+    try {
+      const pick = db.getDailyPick();
+      if (!pick || itemId !== `db-${pick.track.id}`) return;
+      access.logEvent(deviceId, type, pickHearts.packDetail(itemId, `${pick.track.artist} \u2013 ${pick.track.title}`));
+    } catch { /* logging never breaks a save */ }
+  };
+
   app.get("/api/saved", (req, res) => {
     const deviceId = savedDevice(req, res);
     if (!deviceId) return;
@@ -501,7 +522,9 @@ async function startServer() {
   app.post("/api/saved/add", (req, res) => {
     const deviceId = savedDevice(req, res);
     if (!deviceId) return;
+    const wasSaved = typeof req.body?.item?.id === "string" && saved.hasSaved(deviceId, req.body.item.id);
     const result = saved.addSaved(deviceId, req.body?.item);
+    if (result === "ok" && !wasSaved) logPickHeart(deviceId, req.body.item.id, pickHearts.PICK_HEART);
     if (result === "invalid") return res.status(400).json({ error: "That isn't a track." });
     if (result === "full") return res.status(409).json({ error: "Saved list is full." });
     res.json({ ok: true });
@@ -511,7 +534,9 @@ async function startServer() {
     const deviceId = savedDevice(req, res);
     if (!deviceId) return;
     if (typeof req.body?.itemId !== "string") return res.status(400).json({ error: "Item id required." });
+    const wasSaved = saved.hasSaved(deviceId, req.body.itemId);
     saved.removeSaved(deviceId, req.body.itemId);
+    if (wasSaved) logPickHeart(deviceId, req.body.itemId, pickHearts.PICK_UNHEART);
     res.json({ ok: true });
   });
 

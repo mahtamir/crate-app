@@ -4,6 +4,7 @@ import { LabPanel } from './LabPanel';
 import { GrowthPanel } from './GrowthPanel';
 import { OutreachPanel } from './OutreachPanel';
 import { PickPanel } from './PickPanel';
+import { PickHeartsPanel } from './PickHeartsPanel';
 import { Loader2, Lock, Copy, Check, Share2, Trash2, Image as ImageIcon, Mic } from 'lucide-react';
 import { copyToClipboard } from '../lib/clipboard';
 import { buildInviteUrl } from '../lib/access';
@@ -780,6 +781,7 @@ export const AdminDashboard: React.FC = () => {
           <LibraryPanel adminKey={key} />
         ) : tab === 'feedback' ? (
           <div className="flex flex-col gap-4">
+            <PickHeartsPanel adminKey={key} />
             <BroadcastPanel adminKey={key} />
             <FeedbackInbox adminKey={key} />
           </div>

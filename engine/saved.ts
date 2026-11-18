@@ -120,6 +120,17 @@ export function countSavedSince(itemId: string, sinceIso: string, excludeDeviceI
   return r.n;
 }
 
+/** Whether this device has the track saved right now. */
+export function hasSaved(deviceId: string, itemId: string): boolean {
+  return !!db.prepare("SELECT 1 FROM saved_tracks WHERE device_id = ? AND item_id = ?").get(deviceId, itemId.slice(0, 100));
+}
+
+/** Every device that has this track saved, with when - saves made at or after `sinceIso` only. Used by the admin view of the pick's hearts. */
+export function listSaversSince(itemId: string, sinceIso: string): { deviceId: string; savedAt: string }[] {
+  return (db.prepare("SELECT device_id, saved_at FROM saved_tracks WHERE item_id = ? AND saved_at >= ?").all(itemId, sinceIso) as { device_id: string; saved_at: string }[])
+    .map((r) => ({ deviceId: r.device_id, savedAt: r.saved_at }));
+}
+
 export function removeSaved(deviceId: string, itemId: string): void {
   db.prepare("DELETE FROM saved_tracks WHERE device_id = ? AND item_id = ?").run(deviceId, itemId.slice(0, 100));
 }

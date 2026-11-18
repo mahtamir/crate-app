@@ -275,6 +275,18 @@ export function logEvent(deviceId: string, eventType: string, detail?: string): 
   }
 }
 
+/** The newest events of the given types, with the tester's name. For the admin's heart history on the pick. */
+export function listEventsOfTypes(types: string[], limit = 200): { deviceId: string; name: string | null; type: string; detail: string | null; at: string }[] {
+  if (types.length === 0) return [];
+  const marks = types.map(() => "?").join(",");
+  return (db.prepare(
+    `SELECT e.device_id, d.name, e.event_type, e.detail, e.created_at
+     FROM usage_events e LEFT JOIN devices d ON d.device_id = e.device_id
+     WHERE e.event_type IN (${marks}) ORDER BY e.id DESC LIMIT ?`
+  ).all(...types, limit) as { device_id: string; name: string | null; event_type: string; detail: string | null; created_at: string }[])
+    .map((r) => ({ deviceId: r.device_id, name: r.name, type: r.event_type, detail: r.detail, at: r.created_at }));
+}
+
 export interface VotedMatch {
   seed: string;
   artist: string;
