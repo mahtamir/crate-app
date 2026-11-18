@@ -8,6 +8,7 @@ import type { RbTrack } from "./reccobeats";
 import { ANALYSIS_ADAPTERS, AnalysisContext } from "./adapters";
 import { normalize, normalizeTitle, queryMatchesTrack, sameArtist } from "./normalize";
 import { artistGuessSplits } from "./query";
+import * as artistList from "./artistList";
 import type { AnalyzedTrack, TrackIdentity } from "./types";
 
 export interface AnalysisAttempt {
@@ -91,6 +92,32 @@ async function identifyViaReccoBeats(query: string): Promise<{ artist: string; t
 
 /** An artist's tracks as a pick-list: popular first, then the catalogue. Null when Deezer has none. */
 async function catalogOutcome(artist: { id: number; name: string }, attempts: AnalysisAttempt[]): Promise<AnalysisOutcome | null> {
+  // CRATE_ARTIST_CATALOGUE=1: the same list the artist's profile shows (engine/artistList.ts) - Deezer's list, kept for a while so opening the
+  // same artist twice does not ask Deezer twice, plus anything Crate holds by them that Deezer's list lacks. Off: exactly what it always did.
+  if (artistList.catalogueOn()) {
+    try {
+      const page = await artistList.catalogueFor(artist.id, artist.name, 0);
+      if (page.rows.length > 0) {
+        const library = db.artistPage({ name: artist.name })?.tracks ?? [];
+        const { extras } = artistList.matchLibrary(page.rows, library, db.findByDeezerId);
+        const candidates: TitleCandidate[] = page.rows.map((r, i) => ({
+          artist: r.artists.join(", "), title: r.title, coverArt: r.cover, album: r.album, year: r.year,
+          preview: r.preview, released: r.released, rank: i,
+          catalogArtist: artist.name, queryArtist: r.queryArtist, deezerId: r.deezerId,
+        }));
+        extras.forEach((t, k) => candidates.push({
+          artist: t.artist, title: t.title, coverArt: t.coverUrl, album: t.albumTitle ?? null, year: t.releaseDate ? String(t.releaseDate).slice(0, 4) : null,
+          preview: t.previewUrl, released: t.releaseDate ?? null, rank: page.rows.length + k,
+          catalogArtist: artist.name, queryArtist: t.artist.split(",")[0].trim(), ...(t.deezerId !== null && t.deezerId !== undefined ? { deezerId: t.deezerId } : {}),
+        }));
+        attempts.push({ step: "identify:artist-only", outcome: "hit", detail: `${candidates.length} tracks (${page.fromCache ? "kept list" : "asked Deezer"}${extras.length ? `, ${extras.length} from Crate's own library` : ""})` });
+        return { status: "ambiguous", candidates, attempts };
+      }
+    } catch (e) {
+      // Deezer refusing calls (or any failure): fall through to the way it always worked, which also copes with a Deezer that is struggling.
+      attempts.push({ step: "identify:artist-only", outcome: "error", detail: `shared list unavailable: ${errText(e)}` });
+    }
+  }
   const catalog = await deezer.getArtistCatalog(artist.id, artist.name);
   if (catalog.length === 0) return null;
   attempts.push({ step: "identify:artist-only", outcome: "hit", detail: `${catalog.length} tracks from the catalogue` });

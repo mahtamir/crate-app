@@ -548,6 +548,41 @@ function MainApp({ device }: { device: DeviceInfo }) {
     }
   }, [playingTrackId, auditionMode, isPaused, addToast]);
 
+  // A clip from Deezer for a song Crate has not analysed yet (the artist page's "not analysed yet" rows). It goes through the same engine and the same
+  // playing/loading state as a track, under its own key, so any other play replaces it and the two can never both look "playing". No mini player: it
+  // is not a measured track.
+  const playClip = useCallback(async (key: string, url: string) => {
+    const reset = () => {
+      setPlayingTrackId(null);
+      setLoadingTrackId(null);
+      setAuditionPhase(null);
+      setAuditionMode(null);
+      setAuditionProgress(0);
+      setIsPaused(false);
+    };
+    if (playingTrackId === key) {
+      audioEngine.stop();
+      reset();
+      return;
+    }
+    setPlayingTrackId(key);
+    setLoadingTrackId(key);
+    setAuditionPhase(null);
+    setAuditionMode('continuous');
+    setAuditionProgress(0);
+    setIsPaused(false);
+    try {
+      await audioEngine.playContinuousTrack(url, {
+        onProgress: (progress) => { setLoadingTrackId(null); setAuditionProgress(progress); },
+        onEnded: reset,
+        onError: (errMsg) => { reset(); addToast(errMsg || "Audio preview stream error.", "error"); },
+      });
+    } catch {
+      reset();
+      addToast("Failed to stream audio preview.", "error");
+    }
+  }, [playingTrackId, addToast]);
+
   // A tap on any waveform - card, bottom bar or full-screen player. The track that is already
   // playing (or paused) jumps there and plays; any other track starts playing from that spot, so a
   // tap is never wasted on a track that happens not to be loaded yet. Capped just short of the end
@@ -870,6 +905,12 @@ function MainApp({ device }: { device: DeviceInfo }) {
               loadingTrackId={loadingTrackId}
               isPaused={isPaused}
               onTogglePlay={(track) => toggleAudition(track)}
+              onPlayClip={playClip}
+              onDigFrom={(row) => {
+                // Same as tapping that song in the search list: close the pages and dig from it (Crate analyses it if it has not yet).
+                closeAllSheets();
+                handleSelectCandidate({ artist: row.artists.join(', '), title: row.title, coverArt: row.cover, queryArtist: row.queryArtist, deezerId: row.deezerId });
+              }}
             />
           );
         })}

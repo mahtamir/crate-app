@@ -190,11 +190,23 @@ export interface CatalogTrack {
  * so it is capped; the picker only shows it, nothing here is stored.
  */
 export async function getArtistCatalog(artistId: number, artistName: string, cap = 40, maxAlbums = 10): Promise<CatalogTrack[]> {
-  const top = await getArtistTopTracks(artistId, 15).catch(() => [] as DeezerTrack[]);
-  const albums = ((await deezer<{ data: any[] }>(`/artist/${artistId}/albums?limit=100`).catch(() => ({ data: [] }))).data || [])
+  return (await getArtistCatalogPage(artistId, artistName, cap, maxAlbums, 0)).tracks;
+}
+
+/**
+ * The same list, one page of albums at a time. `albumOffset` 0 is the newest `maxAlbums` albums (plus the top tracks, which lead the list);
+ * 10 is the next ten, older ones, and so on. `hasMore` says older albums exist beyond this page. `complete` is false when any of the
+ * Deezer calls failed along the way (the rest are still returned), so a caller that wants to keep the answer can tell a whole list from a
+ * partial one - a list cut short by a quota refusal must never be kept as if it were the whole thing.
+ */
+export async function getArtistCatalogPage(artistId: number, artistName: string, cap = 40, maxAlbums = 10, albumOffset = 0): Promise<{ tracks: CatalogTrack[]; hasMore: boolean; complete: boolean }> {
+  let complete = true;
+  const top = albumOffset === 0 ? await getArtistTopTracks(artistId, 15).catch(() => { complete = false; return [] as DeezerTrack[]; }) : [];
+  const allAlbums = ((await deezer<{ data: any[] }>(`/artist/${artistId}/albums?limit=100`).catch(() => { complete = false; return { data: [] as any[] }; })).data || [])
     .filter((a) => a?.id)
-    .sort((a, b) => String(b.release_date || "").localeCompare(String(a.release_date || "")))
-    .slice(0, maxAlbums);
+    .sort((a, b) => String(b.release_date || "").localeCompare(String(a.release_date || "")));
+  const albums = allAlbums.slice(albumOffset, albumOffset + maxAlbums);
+  const hasMore = allAlbums.length > albumOffset + maxAlbums;
 
   // Names credited on a track, the searched artist first. Tracks Deezer files under a collaborator
   // ("VERMILLION 01" is Ignez's, with Rødhåd credited beside her) would otherwise show no trace of
@@ -226,6 +238,7 @@ export async function getArtistCatalog(artistId: number, artistName: string, cap
           cover: al.cover_big || al.cover_medium || null,
         }));
     } catch {
+      complete = false;
       return [];
     }
   }));
@@ -248,7 +261,7 @@ export async function getArtistCatalog(artistId: number, artistName: string, cap
     take({ ...base, artists: names });
   }
   for (const c of fromAlbums.flat()) take(c);
-  return out;
+  return { tracks: out, hasMore, complete };
 }
 
 // Distributors and aggregators appear in Deezer's label field just like a real imprint does, but they

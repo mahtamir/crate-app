@@ -480,6 +480,8 @@ export interface ArtistPage {
   tracks: AnalyzedTrack[];
   /** How many playable tracks credit them here in all (may be more than `tracks`). */
   totalTracks: number;
+  /** The Deezer profile this artist owns (the one most of their tracks sit under), so their whole catalogue can be asked for; null when only co-credit profiles are known. */
+  deezerArtistId: number | null;
   /** MusicBrainz tags on this artist (npm run tags), most specific scene info Crate holds on them.
    *  Empty when never asked or MusicBrainz had nothing - about half of artists, see artist_tags. */
   tags: string[];
@@ -512,8 +514,12 @@ export function artistPage(by: { name?: string; trackId?: number; artistId?: num
   const tracks = rows.map(rowToTrack);
   const names = new Map<string, number>();
   const labels = new Map<string, number>();
+  const profiles = new Map<number, number>();
   let fans: number | null = null;
   for (const t of tracks) {
+    // Deezer files a track under its MAIN artist, who is the first name credited. A name that only appears after a comma is a guest on that profile, not its
+    // owner - asking Deezer for that profile's songs would put someone else's catalogue on this artist's page.
+    if (t.deezerArtistId !== null && credits(t.artist)[0]?.key === key) profiles.set(t.deezerArtistId, (profiles.get(t.deezerArtistId) ?? 0) + 1);
     const me = credits(t.artist).find((c) => c.key === key)!;
     names.set(me.name, (names.get(me.name) ?? 0) + 1);
     if (typeof t.artistFans === "number" && t.deezerArtistId !== null && owners.get(t.deezerArtistId)?.has(key) && (fans === null || t.artistFans > fans)) fans = t.artistFans;
@@ -532,6 +538,7 @@ export function artistPage(by: { name?: string; trackId?: number; artistId?: num
     labels: [...labels.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([name, tracks]) => ({ name, tracks })),
     tracks: tracks.slice(0, ARTIST_TRACK_CAP),
     totalTracks: tracks.length,
+    deezerArtistId: [...profiles.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] ?? null,
     tags: tagStr ? tagStr.split("|").map((t) => t.trim()).filter(Boolean) : [],
   };
 }

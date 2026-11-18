@@ -240,6 +240,27 @@ Also built: `soundscale`, `soundcase`, `votetest`, `admintest`; save + flag now 
 - Not verified: a tap on an artist on the label page when artist pages are OFF runs a normal search (no internet in the test setup, so the
   results were not seen); real audio on the play buttons; how many live artists have only 1-3 stored tracks (run a read-only count first).
 
+## 3h-2. One list of an artist's songs on both screens (2026-11-18, branch `claude/switches-clean`, OFF by default)
+
+- **The problem it fixes:** the search screen's "N tracks by <artist>" list came live from Deezer (up to 40 songs, newest 10 albums), while the artist profile
+  showed only what Crate had stored with a play clip - so a tester saw 31 on one screen and 4 on the other. They were never the same list by design.
+- **`CRATE_ARTIST_CATALOGUE=1`** (only exactly "1"; read at server start, so `pm2 restart crate` after changing `.env`). Off: neither screen changes at all.
+  On: both screens are built from `engine/artistList.ts` - Deezer's list + any song Crate holds by that artist that Deezer's list lacks. Songs Crate has
+  analysed are the profile's rows; the rest are "Not analysed yet" below them (play Deezer's own clip; a tap digs from the song, and Crate analyses it then).
+  "Show older releases" asks for the next ten albums. The profile header and the search banner come out as the SAME number (tested, see below).
+- **Deezer cost:** a first open of an artist = about 12 Deezer calls (top tracks + album list + up to 10 albums) - measured from the build sandbox: 0.6-0.9 s;
+  the answer is kept in memory for 12 hours (play links expire after about a day), so the second open costs none. Kept per server process (a restart
+  empties it). NOT kept when empty or incomplete (a quota refusal halfway), never asked for while `deezer.isQuotaExhausted()`; then the profile shows a
+  note and only the analysed songs, the search screen falls back to the old live call. Older pages drop anything an earlier page already showed (id or title).
+- **The artist's Deezer id** for the profile comes from tracks where that artist is the FIRST credit (`engine/db.ts` `artistPage().deezerArtistId`); a guest
+  credit never owns a profile, or someone else's catalogue would land on their page. No profile id of their own = the profile stays as it was.
+- **Cap is still 40 songs / 10 albums per page** (page 2 = next ten albums). Not "all songs" for a big artist.
+- **Log lines:** `[CATALOGUE] artist <id> page <n>: <songs> songs, asked Deezer, <ms> ms, kept|not kept (...)` for every real Deezer ask;
+  `[CATALOGUE] <name>: profile without Deezer's list (busy|unavailable ...)` when it fell back.
+- **Check on the server:** `npx tsx scripts/artistlistlive.ts "Artist Name"` (real Deezer + the real library: calls, time, kept-list proof, and whether
+  search = profile). Tests with planted answers: `scripts/artistlisttest.ts`; the old `scripts/artisttest.ts` still passes.
+- **Not verified:** a real phone; live Deezer quota under real traffic; how many "not analysed" songs fail to analyse (no data) when tapped.
+
 ## 3i. Artist size titles, label bios, simpler pages (2026-11-12, branch `claude/switches-clean`)
 
 - **No raw fan counts shown anywhere in the app.** Artists get a size title from their Deezer fans, in the same bands the follower filter uses

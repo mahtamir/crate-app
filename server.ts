@@ -17,6 +17,7 @@ import * as feedback from "./engine/feedback";
 import * as saved from "./engine/saved";
 import { likeCount } from "./engine/pickLikes";
 import * as pickHearts from "./engine/pickHearts";
+import * as artistList from "./engine/artistList";
 import * as taste from "./engine/taste";
 import { artistSize, filterByFollowers, parseTier } from "./engine/filter";
 import { labelBio } from "./engine/labelBios";
@@ -172,7 +173,7 @@ async function startServer() {
   // appear on. An artist is a NAME (the first-named artist of a credit): found by `name` (the label page hands that over), from one of
   // their tracks (a card hands over its "db-<id>"), or by a Deezer artist id (older callers). Read-only; never calls an outside service. Off unless CRATE_ARTIST_PAGES=1 (then 404). A tap is logged as
   // "artist_open" for known devices.
-  app.get("/api/artist", (req, res) => {
+  app.get("/api/artist", async (req, res) => {
     if (process.env.CRATE_ARTIST_PAGES !== "1") return res.status(404).json({ error: "Not available." });
     const deviceId = typeof req.query.deviceId === "string" ? req.query.deviceId : "";
     if (!passesGate(deviceId, "artist")) return res.status(403).json({ error: NOT_SIGNED_IN });
@@ -184,7 +185,37 @@ async function startServer() {
     if (trackId === undefined && artistId === undefined && !name) return res.status(400).json({ error: "Which artist?" });
     const page = db.artistPage({ name: name || undefined, trackId, artistId });
     if (!page) return res.status(404).json({ error: "No playable tracks from this artist are in Crate." });
-    if (deviceId && access.findDevice(deviceId)) access.logEvent(deviceId, "artist_open", page.name.slice(0, 100));
+
+    // CRATE_ARTIST_CATALOGUE=1: the profile shows the SAME list as the search screen (engine/artistList.ts) - Deezer's list for the artist plus
+    // what Crate holds - with each song either "in Crate" (the tracks below) or "not analysed yet" (`catalogue.rows`). ?albumsOffset=10 asks for the
+    // next, older ten albums. Deezer being slow, refusing, or failing never breaks the profile: it just comes back without the extra songs.
+    const catalogueOn = artistList.catalogueOn();
+    const rawOffset = Number(req.query.albumsOffset);
+    const albumsOffset = catalogueOn && Number.isFinite(rawOffset) ? Math.max(0, Math.min(90, Math.floor(rawOffset / 10) * 10)) : 0;
+    if (deviceId && albumsOffset === 0 && access.findDevice(deviceId)) access.logEvent(deviceId, "artist_open", page.name.slice(0, 100));
+    let libraryTracks = page.tracks;
+    let addedFromLibrary = 0;
+    let catalogue: { rows: unknown[]; hasMore: boolean; offset: number } | null = null;
+    let catalogueNote: "busy" | "unavailable" | null = null;
+    if (catalogueOn && page.deezerArtistId !== null) {
+      try {
+        let timer: NodeJS.Timeout | undefined;
+        const cat = await Promise.race([
+          artistList.pageWithoutRepeats(page.deezerArtistId, page.name, albumsOffset),
+          new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("Deezer took too long")), 6000); }),
+        ]).finally(() => clearTimeout(timer));
+        const m = artistList.matchLibrary(cat.rows, page.tracks, db.findByDeezerId);
+        libraryTracks = [...page.tracks, ...m.added];
+        addedFromLibrary = m.added.length;
+        // A play link inside a kept list can be a day old; one that has run out is left off (the row is still there, just without its play button).
+        catalogue = { rows: m.notYet.map((r) => ({ ...r, preview: deezer.previewExpired(r.preview) ? null : r.preview })), hasMore: cat.hasMore, offset: albumsOffset };
+      } catch (e) {
+        catalogueNote = e instanceof artistList.CatalogueBusy ? "busy" : "unavailable";
+        console.log(`[CATALOGUE] ${page.name}: profile without Deezer's list (${catalogueNote}: ${e instanceof Error ? e.message : e})`);
+      }
+    } else if (catalogueOn) {
+      catalogueNote = "unavailable";
+    }
     res.json({
       name: page.name,
       size: artistSize(page.fans),
@@ -193,8 +224,9 @@ async function startServer() {
       fans: page.fans,
       tags: page.tags,
       labels: page.labels.map((l) => l.name),
-      totalTracks: page.totalTracks,
-      tracks: page.tracks.map(plainApiTrack),
+      totalTracks: page.totalTracks + addedFromLibrary + (catalogue?.rows.length ?? 0),
+      tracks: libraryTracks.map(plainApiTrack),
+      ...(catalogueOn ? { catalogue, catalogueNote } : {}),
     });
   });
 
