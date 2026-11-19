@@ -64,6 +64,24 @@ db.exec(`
     note       TEXT,
     fetched_at TEXT NOT NULL
   );
+  -- What Discogs' monthly data dump (CC0) says a label sounds like: its commonest styles over its whole catalogue (see engine/labelstyle.ts).
+  -- One row per label name, written only by \`npm run labelstyle -- ... --write\`. status: found | none | ambiguous. Nothing in the app reads it yet.
+  CREATE TABLE IF NOT EXISTS label_style (
+    label_key    TEXT PRIMARY KEY,
+    label        TEXT NOT NULL,
+    status       TEXT NOT NULL,
+    discogs_id   INTEGER,
+    discogs_name TEXT,
+    releases     INTEGER,
+    overlap      INTEGER,
+    styles       TEXT,
+    genres       TEXT,
+    year_from    INTEGER,
+    year_to      INTEGER,
+    note         TEXT,
+    source       TEXT NOT NULL,
+    fetched_at   TEXT NOT NULL
+  );
   -- CRATE_NEW_HOME / Artists Crate Found: a hand-picked pool, not an algorithm guessing at
   -- "recent" - the home door shows up to 10 of these, reshuffled once a day (dailyArtistPicks).
   CREATE TABLE IF NOT EXISTS curated_artists (
@@ -579,6 +597,58 @@ export function labelInfoGet(label: string): { place: string | null; since: numb
   const r = db.prepare("SELECT place, since, tags FROM label_info WHERE label_key = ? AND status = 'found'").get(normalize(label)) as { place: string | null; since: number | null; tags: string | null } | undefined;
   if (!r || (r.place === null && r.since === null)) return null;
   return { place: r.place, since: r.since, tags: r.tags ? r.tags.split("|").filter(Boolean) : [] };
+}
+
+/**
+ * Every label with enough playable tracks, with who is credited on it - what engine/labelstyle.ts needs to tell a label from its namesakes.
+ * One entry per label name (case, accents and punctuation ignored, biggest spelling kept). Read-only.
+ */
+export function labelsForStyleMatch(minTracks: number): { label: string; tracks: number; artists: string[] }[] {
+  const rows = db.prepare(
+    `SELECT TRIM(label) AS label, artist FROM tracks
+     WHERE label IS NOT NULL AND TRIM(label) != '' AND preview_url IS NOT NULL AND preview_url != ''`
+  ).all() as { label: string; artist: string }[];
+  const groups = new Map<string, { spellings: Map<string, number>; tracks: number; artists: Map<string, string> }>();
+  for (const r of rows) {
+    const k = normalize(r.label);
+    if (!k) continue;
+    let g = groups.get(k);
+    if (!g) { g = { spellings: new Map(), tracks: 0, artists: new Map() }; groups.set(k, g); }
+    g.spellings.set(r.label, (g.spellings.get(r.label) ?? 0) + 1);
+    g.tracks++;
+    for (const c of credits(r.artist)) if (!g.artists.has(c.key)) g.artists.set(c.key, c.name);
+  }
+  return [...groups.values()].filter((g) => g.tracks >= minTracks).map((g) => ({
+    label: [...g.spellings.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0],
+    tracks: g.tracks,
+    artists: [...g.artists.values()],
+  })).sort((a, b) => b.tracks - a.tracks || a.label.localeCompare(b.label));
+}
+
+export interface LabelStyleRow {
+  label: string; status: "found" | "none" | "ambiguous";
+  discogsId: number | null; discogsName: string | null; releases: number | null; overlap: number | null;
+  styles: [string, number][]; genres: [string, number][]; yearFrom: number | null; yearTo: number | null; note: string | null;
+}
+const packPairs = (p: [string, number][]) => (p.length ? p.map(([n, c]) => `${n.replace(/[|:]/g, " ")}:${c}`).join("|") : null);
+const unpackPairs = (s: string | null): [string, number][] => (s ? s.split("|").map((x) => { const i = x.lastIndexOf(":"); return [x.slice(0, i), Number(x.slice(i + 1))] as [string, number]; }) : []);
+
+export function labelStylePut(row: LabelStyleRow, source: string, now = new Date()): void {
+  db.prepare(
+    `INSERT OR REPLACE INTO label_style (label_key, label, status, discogs_id, discogs_name, releases, overlap, styles, genres, year_from, year_to, note, source, fetched_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(normalize(row.label), row.label, row.status, row.discogsId, row.discogsName, row.releases, row.overlap, packPairs(row.styles), packPairs(row.genres), row.yearFrom, row.yearTo, row.note, source, now.toISOString());
+}
+
+/** What is known about a label's styles to SHOW: only a 'found' row. null otherwise. */
+export function labelStyleGet(label: string): { styles: [string, number][]; genres: [string, number][]; releases: number | null } | null {
+  const r = db.prepare("SELECT styles, genres, releases FROM label_style WHERE label_key = ? AND status = 'found'").get(normalize(label)) as { styles: string | null; genres: string | null; releases: number | null } | undefined;
+  if (!r) return null;
+  return { styles: unpackPairs(r.styles), genres: unpackPairs(r.genres), releases: r.releases };
+}
+
+export function labelStyleStats(): { status: string; n: number }[] {
+  return db.prepare("SELECT status, COUNT(*) AS n FROM label_style GROUP BY status ORDER BY n DESC").all() as { status: string; n: number }[];
 }
 
 /** Stores a track's release details. Called with a null label to record that there is none to find. */
