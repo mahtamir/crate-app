@@ -50,6 +50,7 @@
     "focuscompare": "tsx scripts/focuscompare.ts",
     "keyfit": "tsx scripts/keyfit.ts",
     "labelinfo": "tsx scripts/labelinfo.ts",
+    "labelstyle": "tsx scripts/labelstyle.ts",
     "weekly": "tsx scripts/weekly.ts"
   },
   "dependencies": {
