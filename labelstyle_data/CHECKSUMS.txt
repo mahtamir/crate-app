@@ -1,0 +1,3 @@
+labels_agg.jsonl.gz sha256 (first 16): 76deee27967da8ea
+lines (labels with 3+ releases): 477800
+source: Discogs monthly dump discogs_20261101_releases.xml.gz (CC0, https://data.discogs.com/), sha256 1d9781c775cf... matched Discogs' own checksum; made by scripts/discogs_aggregate.py on 2026-11-19; 19,575,942 releases read (equals an independent count)
