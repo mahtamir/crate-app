@@ -39,6 +39,15 @@ async function main() {
   const f3 = ls.decideStyle({ label: "Tiny Mix", tracks: 3, artists: ["P"] }, [D({ id: 12, name: "Tiny Mix", n: 5, artists: [["P", 5]], styles: [["House", 2], ["Techno", 2]] })]);
   check("under 3 releases of a style never counts, however small the label (floor is at least 3)", f3.status === "found" && f3.styles.length === 0, JSON.stringify(f3));
 
+  // --- the evidence is reported, so a human can see WHY a label matched (or did not) ---
+  const hf = ls.decideStyle(ours.hospital, [hospitalReal]);
+  check("found: reports the shared artists with their release counts on that label (strongest first) and their total",
+    hf.status === "found" && JSON.stringify(hf.shared) === JSON.stringify([["High Contrast", 80], ["London Elektricity", 70], ["Danny Byrd", 40]]) && hf.sharedReleases === 190, JSON.stringify(hf.status === "found" ? [hf.shared, hf.sharedReleases] : hf));
+  const nf = ls.decideStyle(ours.hospital, [hospitalRock]);
+  check("none (nobody in common): lists the nearest Discogs labels, biggest first, with their commonest artists",
+    nf.status === "none" && nf.closest?.length === 1 && nf.closest[0].id === 999 && nf.closest[0].releases === 3000 && nf.closest[0].topArtists[0] === "Some Rock Band", JSON.stringify(nf));
+  check("none (no such label): no 'closest' list", (() => { const z = ls.decideStyle({ label: "Nowhere", tracks: 3, artists: ["P"] }, []); return z.status === "none" && z.closest === undefined; })());
+
   // --- same label, two spellings on Discogs (real: "Kompakt" 3191 releases and "Kompakt Music" 11) ---
   const kOurs = { label: "Kompakt", tracks: 60, artists: ["Wolfgang Voigt", "Michael Mayer", "Gui Boratto", "Triola", "Justus Köhncke"] };
   const kBig = D({ id: 715, name: "Kompakt", n: 3191, styles: [["Tech House", 1200], ["Techno", 900], ["Minimal", 400]], artists: [["Wolfgang Voigt", 90], ["Michael Mayer", 80], ["Gui Boratto", 40]] });
