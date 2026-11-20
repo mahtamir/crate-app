@@ -21,7 +21,7 @@ import * as artistList from "./engine/artistList";
 import * as taste from "./engine/taste";
 import { artistSize, filterByFollowers, parseTier } from "./engine/filter";
 import { labelBio } from "./engine/labelBios";
-import { getBrowsePayload } from "./engine/labelBrowse";
+import { getBrowsePayload, styleForDisplay } from "./engine/labelBrowse";
 import { artistsOverlap } from "./engine/normalize";
 import type { AnalyzedTrack } from "./engine/types";
 import { MAX_QUERY_CHARS, cleanQuery } from "./engine/query";
@@ -163,6 +163,8 @@ async function startServer() {
       info: db.labelInfoGet(name),
       // What the library itself says about the label's music (genres, usual tempo, years): computed for every label.
       facts: page.facts,
+      // CRATE_LABEL_BROWSER=1 (the same switch as the new Label Hunting list): the label's styles and home country from Discogs, under the same strong-match rule.
+      ...(process.env.CRATE_LABEL_BROWSER === "1" ? styleForDisplay(db.labelStyleGet(name), process.env.CRATE_LABEL_STYLE_WEAK === "1") : {}),
       totalArtists: page.totalArtists,
       totalTracks: page.totalTracks,
       cover: page.cover,

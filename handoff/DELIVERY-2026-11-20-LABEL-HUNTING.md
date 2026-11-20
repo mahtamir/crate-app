@@ -42,3 +42,9 @@ Remove `CRATE_LABEL_BROWSER=1` (or set it to anything else) and restart: the old
 - Label page: show the label's styles and country there too (the data is the same row).
 - A "style unknown" chip, a seen-marks/trail, "next up" (earlier ideas, not requested).
 - Artist styles are still a file only (names are not unique; needs its own rule).
+
+## Addendum 2026-11-21: one profile page for every label
+- The label page (`LabelSheet`) now shows the label's **styles** (Discogs, specific: Drum n Bass, Dub Techno) in place of Deezer's coarse genre tags when it has them, plus "Styles from Discogs", and the **country** on the place line when there is no hand-written/MusicBrainz place. Without Discogs data it shows exactly what it did before. Same switch: `CRATE_LABEL_BROWSER=1` (the list and the page cannot disagree: both use `styleForDisplay` in `engine/labelBrowse.ts`, strong matches only).
+- **Every label name opens the same page** (`openLabelPage` in `src/lib/browse.ts`): the track card, the full-screen player, the seed header, the artist page's label chips, the Label Hunting list, and now also the label shown under each of an artist's tracks (it was plain text; it is now a sibling link of the track button, not nested inside it).
+- Still not tappable by design: the label inside the admin dashboard's invite-code table (not a record label).
+- Checks: `labelbrowsetest` (37), `tsc`, build. The label page was rendered in a browser with and without Discogs styles (demo data).

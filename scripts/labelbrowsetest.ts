@@ -57,6 +57,12 @@ async function main() {
   const lots = Array.from({ length: 60 }, (_, i) => ({ label: `X${i}`, tracks: 3, artists: 3, style: S([`Style${String(i % 40).padStart(2, "0")}`, `Style${String((i + 1) % 40).padStart(2, "0")}`], "strong") }));
   check("chips: at most 30", lb.buildBrowse(lots, { includeWeak: false }).styleChips.length <= lb.MAX_CHIPS);
 
+  // the one rule the list and the label page share
+  const sd = (st: Parameters<typeof lb.styleForDisplay>[0], w = false) => lb.styleForDisplay(st, w);
+  check("styleForDisplay: strong -> styles (max 3, no repeats) and country", JSON.stringify(sd(S(["A", "B", "A", "C", "D"], "strong", "Italy"))) === JSON.stringify({ styles: ["A", "B", "C"], country: "Italy" }));
+  check("styleForDisplay: weak / unknown confidence / no row -> nothing; weak shown only with the switch", sd(S(["A"], "weak", "Italy")).styles.length === 0 && sd(S(["A"], null, "Italy")).styles.length === 0 && sd(null).country === null && sd(S(["A"], "weak", "Italy"), true).country === "Italy" && sd(S(["A"], null, "Italy"), true).styles.length === 0);
+  check("styleForDisplay agrees with the list for every row (one rule, two screens)", inputs.every((i) => { const a = sd(i.style); const l = b.labels.find((x) => x.label === i.label)!; return JSON.stringify(a.styles) === JSON.stringify(l.styles) && a.country === l.country; }));
+
   // cache
   lb.clearBrowseCache(); let reads = 0; let t = 1_000;
   const read = () => { reads++; return inputs; };

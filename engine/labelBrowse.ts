@@ -27,14 +27,23 @@ export const MAX_STYLES_SHOWN = 3;
 export const MIN_CHIP_LABELS = 5;
 export const MAX_CHIPS = 30;
 
+/**
+ * THE rule for showing what label_style knows, used by the Label Hunting list AND the label page so they can never disagree: styles and country
+ * are shown only for a STRONG match (or a weak one when includeWeak). Anything else shows nothing.
+ */
+export function styleForDisplay(style: BrowseInput["style"], includeWeak: boolean): { styles: string[]; country: string | null } {
+  const ok = !!style && (style.confidence === "strong" || (includeWeak && style.confidence === "weak"));
+  if (!ok) return { styles: [], country: null };
+  return { styles: [...new Set(style!.styles.map(([s]) => s).filter(Boolean))].slice(0, MAX_STYLES_SHOWN), country: style!.country };
+}
+
 export function buildBrowse(inputs: BrowseInput[], opts: { includeWeak: boolean }): BrowsePayload {
   const chipCount = new Map<string, number>();
   let styled = 0;
   const labels: BrowseLabel[] = inputs.map((i) => {
-    const ok = !!i.style && (i.style.confidence === "strong" || (opts.includeWeak && i.style.confidence === "weak"));
-    const styles = ok ? [...new Set(i.style!.styles.map(([s]) => s).filter(Boolean))].slice(0, MAX_STYLES_SHOWN) : [];
+    const { styles, country } = styleForDisplay(i.style, opts.includeWeak);
     if (styles.length > 0) { styled++; for (const s of styles) chipCount.set(s, (chipCount.get(s) ?? 0) + 1); }
-    return { label: i.label, tracks: i.tracks, artists: i.artists, styles, country: ok ? i.style!.country : null };
+    return { label: i.label, tracks: i.tracks, artists: i.artists, styles, country };
   });
   labels.sort((a, b) => b.artists - a.artists || b.tracks - a.tracks || a.label.localeCompare(b.label));
   const styleChips = [...chipCount.entries()].filter(([, n]) => n >= MIN_CHIP_LABELS)
