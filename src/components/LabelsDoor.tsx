@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Tag, X, ChevronRight } from 'lucide-react';
 import { openLabelPage } from '../lib/browse';
+import { LabelBrowser } from './LabelBrowser';
+import type { BrowsePayload } from '../lib/labelBrowse';
 
 /** CRATE_NEW_HOME only. A door into a simple "browse every label" list, deepest (most distinct
  *  artists) first - the same quality test AUDIT-RESULTS.md used to pick which labels are real entry
@@ -9,10 +11,12 @@ import { openLabelPage } from '../lib/browse';
 export const LabelsDoor: React.FC = () => {
   const [open, setOpen] = useState(false);
   const [labels, setLabels] = useState<{ label: string; tracks: number; artists: number }[] | null>(null);
+  // CRATE_LABEL_BROWSER=1 makes /api/labels answer with the whole list (styles, country, artist counts); without it the answer has no `browser` field and the old list is drawn.
+  const [browser, setBrowser] = useState<BrowsePayload | null>(null);
 
   useEffect(() => {
     if (open && labels === null) {
-      axios.get('/api/labels').then((res) => setLabels(res.data?.labels ?? [])).catch(() => setLabels([]));
+      axios.get('/api/labels').then((res) => { if (res.data?.browser === true) setBrowser(res.data as BrowsePayload); setLabels(res.data?.labels ?? []); }).catch(() => setLabels([]));
     }
   }, [open, labels]);
 
@@ -34,16 +38,26 @@ export const LabelsDoor: React.FC = () => {
       {open && (
         <div className="fixed inset-0 z-[55] flex justify-center bg-black/70" onClick={() => setOpen(false)}>
           <div
-            className="w-full max-w-[390px] flex flex-col bg-[#041208] border-x-[1.5px] border-[#47106B] mt-auto"
+            className="w-full max-w-[390px] md:max-w-[680px] flex flex-col bg-[#041208] border-x-[1.5px] border-[#47106B] mt-auto"
             onClick={(e) => e.stopPropagation()}
-            style={{ maxHeight: '80dvh', borderTopLeftRadius: 8, borderTopRightRadius: 8 }}
+            style={{ maxHeight: browser ? '90dvh' : '80dvh', height: browser ? '90dvh' : undefined, borderTopLeftRadius: 8, borderTopRightRadius: 8 }}
           >
             <div className="flex items-center justify-between px-4 py-3.5 border-b-[1.5px] border-[#47106B]/40 shrink-0">
-              <span className="text-[13px] font-black uppercase">Labels</span>
+              {browser ? (
+                <span>
+                  <span className="block text-[13px] font-black uppercase">Label Hunting</span>
+                  <span className="block text-[11px] text-[#A8A8B8]">{browser.total.toLocaleString()} labels in Crate</span>
+                </span>
+              ) : (
+                <span className="text-[13px] font-black uppercase">Labels</span>
+              )}
               <button type="button" onClick={() => setOpen(false)} className="w-7 h-7 flex items-center justify-center text-[#A8A8B8] hover:text-white" aria-label="Close">
                 <X className="w-4 h-4" />
               </button>
             </div>
+            {browser ? (
+              <LabelBrowser data={browser} onPick={(name) => { openLabelPage(name); setOpen(false); }} />
+            ) : (
             <div className="flex-1 overflow-y-auto px-4 py-3">
               {labels === null ? (
                 <p className="text-[12px] text-[#A8A8B8] py-6 text-center font-sans">Loading…</p>
@@ -65,6 +79,7 @@ export const LabelsDoor: React.FC = () => {
                 </div>
               )}
             </div>
+            )}
           </div>
         </div>
       )}

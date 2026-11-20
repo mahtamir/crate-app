@@ -80,6 +80,7 @@ db.exec(`
     year_to      INTEGER,
     note         TEXT,
     confidence   TEXT,
+    country      TEXT,
     source       TEXT NOT NULL,
     fetched_at   TEXT NOT NULL
   );
@@ -113,6 +114,7 @@ try { db.exec("ALTER TABLE tracks ADD COLUMN label TEXT"); } catch { /* already 
 try { db.exec("ALTER TABLE tracks ADD COLUMN genres TEXT"); } catch { /* already has it */ }
 // label_style gained a confidence column (strong / weak) before it was ever filled; a copy made in between needs it added by hand.
 try { db.exec("ALTER TABLE label_style ADD COLUMN confidence TEXT"); } catch { /* already has it */ }
+try { db.exec("ALTER TABLE label_style ADD COLUMN country TEXT"); } catch { /* already has it */ }
 try { db.exec("ALTER TABLE tracks ADD COLUMN release_checked_at TEXT"); } catch { /* already has it */ }
 
 // What MusicBrainz says an artist plays, keyed by the same normalized name used everywhere else.
@@ -634,22 +636,57 @@ export interface LabelStyleRow {
   styles: [string, number][]; genres: [string, number][]; yearFrom: number | null; yearTo: number | null; note: string | null;
   /** 'strong' = two or more shared artists, or one on 3+ of the label's releases; 'weak' = one artist on 1-2 releases. null for none/ambiguous. */
   confidence: "strong" | "weak" | null;
+  /** The label's home country as best Discogs' release countries show it (see engine/labelstyle.ts pickCountry); null when not clear. */
+  country: string | null;
 }
 const packPairs = (p: [string, number][]) => (p.length ? p.map(([n, c]) => `${n.replace(/[|:]/g, " ")}:${c}`).join("|") : null);
 const unpackPairs = (s: string | null): [string, number][] => (s ? s.split("|").map((x) => { const i = x.lastIndexOf(":"); return [x.slice(0, i), Number(x.slice(i + 1))] as [string, number]; }) : []);
 
 export function labelStylePut(row: LabelStyleRow, source: string, now = new Date()): void {
   db.prepare(
-    `INSERT OR REPLACE INTO label_style (label_key, label, status, discogs_id, discogs_name, releases, overlap, styles, genres, year_from, year_to, note, confidence, source, fetched_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(normalize(row.label), row.label, row.status, row.discogsId, row.discogsName, row.releases, row.overlap, packPairs(row.styles), packPairs(row.genres), row.yearFrom, row.yearTo, row.note, row.confidence, source, now.toISOString());
+    `INSERT OR REPLACE INTO label_style (label_key, label, status, discogs_id, discogs_name, releases, overlap, styles, genres, year_from, year_to, note, confidence, country, source, fetched_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(normalize(row.label), row.label, row.status, row.discogsId, row.discogsName, row.releases, row.overlap, packPairs(row.styles), packPairs(row.genres), row.yearFrom, row.yearTo, row.note, row.confidence, row.country, source, now.toISOString());
 }
 
 /** What is known about a label's styles to SHOW: only a 'found' row. null otherwise. */
-export function labelStyleGet(label: string): { styles: [string, number][]; genres: [string, number][]; releases: number | null; confidence: "strong" | "weak" | null } | null {
-  const r = db.prepare("SELECT styles, genres, releases, confidence FROM label_style WHERE label_key = ? AND status = 'found'").get(normalize(label)) as { styles: string | null; genres: string | null; releases: number | null; confidence: string | null } | undefined;
+export function labelStyleGet(label: string): { styles: [string, number][]; genres: [string, number][]; releases: number | null; confidence: "strong" | "weak" | null; country: string | null } | null {
+  const r = db.prepare("SELECT styles, genres, releases, confidence, country FROM label_style WHERE label_key = ? AND status = 'found'").get(normalize(label)) as { styles: string | null; genres: string | null; releases: number | null; confidence: string | null; country: string | null } | undefined;
   if (!r) return null;
-  return { styles: unpackPairs(r.styles), genres: unpackPairs(r.genres), releases: r.releases, confidence: r.confidence === "strong" || r.confidence === "weak" ? r.confidence : null };
+  return { styles: unpackPairs(r.styles), genres: unpackPairs(r.genres), releases: r.releases, confidence: r.confidence === "strong" || r.confidence === "weak" ? r.confidence : null, country: r.country };
+}
+
+/**
+ * Everything the Label Hunting list needs, one entry per label (case, accents and punctuation ignored, biggest spelling kept): how many playable
+ * tracks, how many different artists are credited on them, and what label_style knows (only 'found' rows). Read-only. See engine/labelBrowse.ts.
+ */
+export function labelBrowseInputs(minTracks: number): { label: string; tracks: number; artists: number; style: { styles: [string, number][]; confidence: "strong" | "weak" | null; country: string | null } | null }[] {
+  const rows = db.prepare(
+    `SELECT TRIM(label) AS label, artist FROM tracks
+     WHERE label IS NOT NULL AND TRIM(label) != '' AND preview_url IS NOT NULL AND preview_url != ''`
+  ).all() as { label: string; artist: string }[];
+  const groups = new Map<string, { spellings: Map<string, number>; tracks: number; artists: Set<string> }>();
+  for (const r of rows) {
+    const k = normalize(r.label);
+    if (!k) continue;
+    let g = groups.get(k);
+    if (!g) { g = { spellings: new Map(), tracks: 0, artists: new Set() }; groups.set(k, g); }
+    g.spellings.set(r.label, (g.spellings.get(r.label) ?? 0) + 1);
+    g.tracks++;
+    for (const c of credits(r.artist)) g.artists.add(c.key);
+  }
+  const styleByKey = new Map<string, { styles: [string, number][]; confidence: "strong" | "weak" | null; country: string | null }>();
+  try {
+    for (const r of db.prepare("SELECT label_key AS k, styles, confidence, country FROM label_style WHERE status = 'found'").all() as { k: string; styles: string | null; confidence: string | null; country: string | null }[]) {
+      styleByKey.set(r.k, { styles: unpackPairs(r.styles), confidence: r.confidence === "strong" || r.confidence === "weak" ? r.confidence : null, country: r.country });
+    }
+  } catch { /* the table is created above; a failure here only means no styles are shown */ }
+  return [...groups.entries()].filter(([, g]) => g.tracks >= minTracks).map(([k, g]) => ({
+    label: [...g.spellings.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0],
+    tracks: g.tracks,
+    artists: g.artists.size,
+    style: styleByKey.get(k) ?? null,
+  }));
 }
 
 export function labelStyleStats(): { status: string; n: number }[] {
