@@ -4,18 +4,19 @@
 //   npm run labelstyle -- ~/pv2/labels_agg.jsonl --write        save (run on a COPY of the database first: CRATE_DB_PATH=/root/crate-copy.sqlite)
 //   options:  --min-tracks N   only labels with at least N playable tracks (default 3)     --source TEXT   a note saved with each row
 //             --show N         how many example labels to print in each list (default 15)
+//             --countries FILE the country file (label_countries.jsonl.gz): each found label also gets its home country, when Discogs' release countries make it clear
 //
 // The aggregate file is made off the server from Discogs' monthly data dump (CC0), see engine/labelstyle.ts. No outside service is called.
 // It only ever writes the label_style table. Nothing in the app reads that table yet, so a write changes nothing anyone sees.
 import "dotenv/config";
 import fs from "fs";
 import path from "path";
-import { matchFile, type StyleDecision } from "../engine/labelstyle";
+import { matchFile, loadCountries, pickCountry, type StyleDecision } from "../engine/labelstyle";
 
 const args = process.argv.slice(2);
 const flag = (n: string) => args.includes(n);
 const opt = (n: string) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : undefined; };
-const file = args.find((a) => !a.startsWith("--") && a !== opt("--min-tracks") && a !== opt("--source") && a !== opt("--show"));
+const file = args.find((a) => !a.startsWith("--") && a !== opt("--min-tracks") && a !== opt("--source") && a !== opt("--show") && a !== opt("--countries"));
 
 async function main() {
   if (!file || !fs.existsSync(file)) { console.error("Usage: npm run labelstyle -- <labels_agg.jsonl> [--write] [--min-tracks N] [--source TEXT]\nFile not found. Nothing was changed."); process.exit(1); }
@@ -35,6 +36,21 @@ async function main() {
   const t0 = Date.now();
   const { decisions, summary } = await matchFile(file, ours);
   console.log(`  Discogs labels read: ${summary.lines} (${summary.badLines} unreadable lines skipped), ${summary.kept} had a name matching one of ours   [${((Date.now() - t0) / 1000).toFixed(0)}s]`);
+
+  // Optional: the country of each found label, from the country file (matched by the Discogs label id the decision already holds).
+  const countryOf = new Map<string, string | null>();
+  const countriesFile = opt("--countries");
+  if (countriesFile) {
+    if (!fs.existsSync(countriesFile)) { console.error(`Country file not found: ${countriesFile}. Nothing was changed.`); process.exit(1); }
+    const wanted = new Set<number>();
+    for (const d of decisions.values()) if (d.status === "found") wanted.add(d.discogsId);
+    const counts = await loadCountries(countriesFile, wanted);
+    for (const [label, d] of decisions) if (d.status === "found") countryOf.set(label, pickCountry(counts.get(d.discogsId)));
+    const withC = [...countryOf.values()].filter((c) => c !== null).length;
+    console.log(`  countries: ${counts.size} of ${wanted.size} found labels are in the country file; ${withC} get a clear country (${[...new Set([...countryOf.values()].filter((c): c is string => c !== null))].length} different)`);
+    const tally = new Map<string, number>(); for (const c of countryOf.values()) if (c) tally.set(c, (tally.get(c) ?? 0) + 1);
+    console.log(`  commonest countries: ${[...tally.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([c, n]) => `${c} ${n}`).join(" | ")}`);
+  }
 
   const by = new Map<string, number>();
   const firstStyle = new Map<string, number>();
@@ -92,8 +108,8 @@ async function main() {
   for (const o of ours) {
     const d = decisions.get(o.label)!;
     db.labelStylePut(d.status === "found"
-      ? { label: o.label, status: "found", discogsId: d.discogsId, discogsName: d.discogsName, releases: d.releases, overlap: d.overlap, styles: d.styles, genres: d.genres, yearFrom: d.years[0], yearTo: d.years[1], note: d.note, confidence: d.confidence }
-      : { label: o.label, status: d.status, discogsId: null, discogsName: null, releases: null, overlap: null, styles: [], genres: [], yearFrom: null, yearTo: null, note: d.note, confidence: null }, source);
+      ? { label: o.label, status: "found", discogsId: d.discogsId, discogsName: d.discogsName, releases: d.releases, overlap: d.overlap, styles: d.styles, genres: d.genres, yearFrom: d.years[0], yearTo: d.years[1], note: d.note, confidence: d.confidence, country: countryOf.get(o.label) ?? null }
+      : { label: o.label, status: d.status, discogsId: null, discogsName: null, releases: null, overlap: null, styles: [], genres: [], yearFrom: null, yearTo: null, note: d.note, confidence: null, country: null }, source);
     n++;
   }
   console.log(`\nWritten: ${n} rows. Now in label_style: ${db.labelStyleStats().map((s) => `${s.status} ${s.n}`).join(", ")}.`);

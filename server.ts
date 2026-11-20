@@ -21,6 +21,7 @@ import * as artistList from "./engine/artistList";
 import * as taste from "./engine/taste";
 import { artistSize, filterByFollowers, parseTier } from "./engine/filter";
 import { labelBio } from "./engine/labelBios";
+import { getBrowsePayload } from "./engine/labelBrowse";
 import { artistsOverlap } from "./engine/normalize";
 import type { AnalyzedTrack } from "./engine/types";
 import { MAX_QUERY_CHARS, cleanQuery } from "./engine/query";
@@ -252,6 +253,10 @@ async function startServer() {
   // Browse Labels / Artists Crate Found (home doors) - CRATE_NEW_HOME only. Read-only, no outside calls.
   app.get("/api/labels", (req, res) => {
     if (process.env.CRATE_NEW_HOME !== "1") return res.status(404).json({ error: "Not available." });
+    // CRATE_LABEL_BROWSER=1: the whole list with styles, country and artist counts (engine/labelBrowse.ts). Off: the old top-60 answer, unchanged.
+    if (process.env.CRATE_LABEL_BROWSER === "1") {
+      return res.json(getBrowsePayload(() => db.labelBrowseInputs(3), { includeWeak: process.env.CRATE_LABEL_STYLE_WEAK === "1" }));
+    }
     res.json({ labels: db.labelsBrowse(3, 60) });
   });
 
