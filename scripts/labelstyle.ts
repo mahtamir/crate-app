@@ -47,7 +47,9 @@ async function main() {
   console.log(`  of the found labels, how many have at least one style that passes the floor: ${[...decisions.values()].filter((d) => d.status === "found" && d.styles.length > 0).length}`);
   console.log(`  commonest first style across found labels: ${[...firstStyle.entries()].sort((a, b) => b[1] - a[1]).slice(0, 15).map(([s, c]) => `${s} ${c}`).join(" | ")}`);
 
-  const show = (d: StyleDecision) => d.status === "found" ? `${d.styles.map(([s, c]) => `${s} ${c}`).join(", ") || "(no style passes the floor)"}  [${d.releases} releases, ${d.overlap} shared artists]` : `${d.status}: ${d.note}`;
+  const show = (d: StyleDecision) => d.status === "found"
+    ? `${d.styles.map(([s, c]) => `${s} ${c}`).join(", ") || "(no style passes the floor)"}  [${d.releases} releases; matched on ${d.overlap} shared artist(s): ${d.shared.map(([a, c]) => `${a} x${c}`).join(", ")}]`
+    : `${d.status}: ${d.note}`;
   const N = Number(opt("--show") ?? 15) || 15;
   const band = (t: number) => (t < 10 ? "3-9 tracks" : t < 50 ? "10-49 tracks" : "50+ tracks");
   console.log("\n  By label size (how many labels, and what became of them):");
@@ -63,10 +65,23 @@ async function main() {
   const shuffled = [...ours].map((o) => ({ o, r: rnd() })).sort((a, b) => a.r - b.r).map((x) => x.o);
   console.log(`\n  RANDOM SAMPLE of labels answered 'found' (any size) - the main check: do these styles fit the label? (${N} shown)`);
   for (const o of pick(shuffled, "found", N)) console.log(`    ${o.label} (${o.tracks} tracks): ${show(decisions.get(o.label)!)}`);
+  console.log(`\n  WEAKEST 'found' (matched on only ONE shared artist, the thinnest evidence first) - is the shared artist really on this label? (${N} shown)`);
+  const weakest = ours.filter((o) => { const d = decisions.get(o.label); return d?.status === "found" && d.overlap === 1; })
+    .sort((a, b) => ((decisions.get(a.label) as any).sharedReleases - (decisions.get(b.label) as any).sharedReleases) || b.tracks - a.tracks);
+  console.log(`    (${weakest.length} labels are matched on a single shared artist)`);
+  for (const o of weakest.slice(0, N)) console.log(`    ${o.label} (${o.tracks} tracks, ${o.artists.length} artists in Crate: ${o.artists.slice(0, 3).join(", ")}): ${show(decisions.get(o.label)!)}`);
   console.log(`\n  Biggest labels, found (${Math.min(N, 12)} shown):`);
   for (const o of pick(biggest, "found", Math.min(N, 12))) console.log(`    ${o.label} (${o.tracks} tracks): ${show(decisions.get(o.label)!)}`);
   console.log("  Biggest labels NOT matched (a 'none' here is only a missed label; the notes say why):");
   for (const o of [...pick(biggest, "none", Math.ceil(N / 2)), ...pick(biggest, "ambiguous", Math.ceil(N / 3))]) console.log(`    ${o.label} (${o.tracks} tracks): ${show(decisions.get(o.label)!)}`);
+
+  console.log("\n  NOT matched although Crate holds a big roster there (6+ artists): why? Crate's artists vs the nearest Discogs labels' commonest artists");
+  const bigNone = ours.filter((o) => { const d = decisions.get(o.label); return d?.status === "none" && d.closest && o.artists.length >= 6; }).slice(0, Math.ceil(N / 2));
+  for (const o of bigNone) {
+    const d = decisions.get(o.label) as { closest?: { id: number; name: string; releases: number; topArtists: string[] }[] };
+    console.log(`    ${o.label} (${o.tracks} tracks, ${o.artists.length} artists; e.g. ${o.artists.slice(0, 4).join(", ")})`);
+    for (const c of d.closest ?? []) console.log(`        Discogs id ${c.id} '${c.name}' ${c.releases} releases: ${c.topArtists.join(", ")}`);
+  }
 
   if (!write) { console.log("\nTo save these:  add --write  (to a COPY of the database first)."); return; }
   let n = 0;

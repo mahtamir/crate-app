@@ -36,9 +36,14 @@ export interface OurLabel {
   /** Every artist name credited on the label's playable tracks here. */
   artists: string[];
 }
+/** The nearest Discogs labels when nothing matched, so a human can see WHY: their name, size and most frequent artists. */
+export interface ClosestLabel { id: number; name: string; releases: number; topArtists: string[] }
 export type StyleDecision =
-  | { status: "found"; discogsId: number; discogsName: string; releases: number; overlap: number; styles: [string, number][]; genres: [string, number][]; years: [number | null, number | null]; note: string | null }
-  | { status: "none" | "ambiguous"; note: string };
+  | { status: "found"; discogsId: number; discogsName: string; releases: number; overlap: number;
+      /** The artists Crate and Discogs have in common (as Discogs spells them) with how many of the label's releases each is on: the evidence for the match. */
+      shared: [string, number][]; sharedReleases: number;
+      styles: [string, number][]; genres: [string, number][]; years: [number | null, number | null]; note: string | null }
+  | { status: "none" | "ambiguous"; note: string; closest?: ClosestLabel[] };
 
 /** Fewest releases a Discogs label needs to be considered (a label with one or two releases says nothing about a style). */
 export const MIN_RELEASES = 3;
@@ -65,11 +70,14 @@ export function decideStyle(ours: OurLabel, candidates: DiscogsLabelAgg[]): Styl
   const mine = new Set(ours.artists.map(artistKey).filter(Boolean));
   const named = candidates.filter((c) => discogsLabelKey(c.name) === key && c.n >= MIN_RELEASES);
   if (named.length === 0) return { status: "none", note: "no Discogs label with that name and 3+ releases" };
-  const scored = named.map((c) => ({ c, overlap: new Set(c.artists.map(([a]) => artistKey(a)).filter((a) => mine.has(a))).size }))
-    .filter((x) => x.overlap >= 1).sort((a, b) => b.overlap - a.overlap || b.c.n - a.c.n);
-  if (scored.length === 0) return { status: "none", note: `${named.length} Discogs label(s) share the name but none of Crate's artists appear on them` };
+  const scored = named.map((c) => {
+    const shared = c.artists.filter(([a]) => mine.has(artistKey(a))).sort((a, b) => b[1] - a[1]);
+    return { c, shared, overlap: new Set(shared.map(([a]) => artistKey(a))).size };
+  }).filter((x) => x.overlap >= 1).sort((a, b) => b.overlap - a.overlap || b.c.n - a.c.n);
+  const closest = (): ClosestLabel[] => [...named].sort((a, b) => b.n - a.n).slice(0, 3).map((c) => ({ id: c.id, name: c.name, releases: c.n, topArtists: c.artists.slice(0, 4).map(([a]) => a) }));
+  if (scored.length === 0) return { status: "none", note: `${named.length} Discogs label(s) share the name but none of Crate's artists appear on them`, closest: closest() };
   const best = scored[0];
-  if (mine.size >= STRICT_FROM_ARTISTS && best.overlap < 2) return { status: "none", note: `Crate holds ${mine.size} artists on this label but only 1 appears on the Discogs one` };
+  if (mine.size >= STRICT_FROM_ARTISTS && best.overlap < 2) return { status: "none", note: `Crate holds ${mine.size} artists on this label but only 1 appears on the Discogs one`, closest: closest() };
 
   // Discogs often holds the SAME label more than once ("Critical Recordings" and "Critical Music", "Warp Records" and "Warp Records (2)"):
   // entries that share artists with Crate AND play the same kind of music are one label, so they are added together. Entries that share artists
@@ -91,7 +99,7 @@ export function decideStyle(ours: OurLabel, candidates: DiscogsLabelAgg[]): Styl
   const genres = sum((c) => c.genres).filter(([, count]) => count >= floor).slice(0, 2);
   const yFrom = merged.map((x) => x.c.years[0]).filter((y): y is number => y !== null), yTo = merged.map((x) => x.c.years[1]).filter((y): y is number => y !== null);
   return {
-    status: "found", discogsId: best.c.id, discogsName: best.c.name, releases, overlap: best.overlap, styles, genres,
+    status: "found", discogsId: best.c.id, discogsName: best.c.name, releases, overlap: best.overlap, shared: best.shared.slice(0, 3), sharedReleases: best.shared.reduce((t, [, c]) => t + c, 0), styles, genres,
     years: [yFrom.length ? Math.min(...yFrom) : null, yTo.length ? Math.max(...yTo) : null],
     note: merged.length > 1 ? `${merged.length} Discogs entries for the same label added together: ids ${merged.map((x) => x.c.id).join(", ")}` : null,
   };
