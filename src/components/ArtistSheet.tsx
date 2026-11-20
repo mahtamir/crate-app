@@ -308,14 +308,17 @@ export const ArtistSheet: React.FC<{
                         {!hasPreview ? <VolumeX className="w-4 h-4" /> : isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : isPlaying ? <Pause className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current" />}
                       </span>
                     </button>
-                    <button type="button" onClick={() => onOpenTrack(t)} className="min-w-0 flex-1 text-left cursor-pointer" title="Open this track">
-                      <div className="text-[13.5px] font-bold text-white truncate font-sans">{t.title}</div>
-                      <div className="text-[11px] text-[#A8A8B8] font-sans tabular-nums truncate">
-                        <span className="text-white font-bold">{t.bpm}</span> BPM
-                        {t.key ? <> · <span className="text-white font-bold">{t.key}</span> key</> : null}
-                      </div>
-                      {t.label && t.label.trim() && <div className="text-[10px] font-mono uppercase tracking-wide text-[#c99ee8] truncate">{t.label.trim()}</div>}
-                    </button>
+                    <div className="min-w-0 flex-1">
+                      <button type="button" onClick={() => onOpenTrack(t)} className="block w-full text-left cursor-pointer" title="Open this track">
+                        <div className="text-[13.5px] font-bold text-white truncate font-sans">{t.title}</div>
+                        <div className="text-[11px] text-[#A8A8B8] font-sans tabular-nums truncate">
+                          <span className="text-white font-bold">{t.bpm}</span> BPM
+                          {t.key ? <> · <span className="text-white font-bold">{t.key}</span> key</> : null}
+                        </div>
+                      </button>
+                      {/* A sibling of the track button, not inside it (a button cannot hold a button): the label opens the same label page as everywhere else. */}
+                      {t.label && t.label.trim() && <LabelLink label={t.label} hit="py-1.5 -my-1.5 px-2 -mx-2" className="text-[10px] font-mono uppercase tracking-wide text-[#c99ee8]" />}
+                    </div>
                   </li>
                 );
               })}

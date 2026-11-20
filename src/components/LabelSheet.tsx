@@ -18,7 +18,9 @@ const ARTIST_SEARCH_THRESHOLD = 10;
 interface LabelBio { where: string | null; since: number; about: string; checked: string }
 interface LabelInfo { place: string | null; since: number | null; tags: string[] }
 interface LabelFacts { genres: string[]; bpmLow: number | null; bpmHigh: number | null; fromYear: number | null; toYear: number | null }
-interface LabelData { label: string; bio: LabelBio | null; info?: LabelInfo | null; facts: LabelFacts; artists: { name: string }[]; totalArtists: number; totalTracks: number }
+interface LabelData { label: string; bio: LabelBio | null; info?: LabelInfo | null; facts: LabelFacts; artists: { name: string }[]; totalArtists: number; totalTracks: number;
+  /** CRATE_LABEL_BROWSER=1: the label's styles and home country from Discogs (strong matches only, the same rule as the Label Hunting list). */
+  styles?: string[]; country?: string | null }
 
 /** "2026-11" -> "Nov 2026". */
 function checkedText(ym: string): string {
@@ -65,9 +67,11 @@ export const LabelSheet: React.FC<{
   const bio = data?.bio ?? null;
   // "Place" is whatever MusicBrainz or the label's own facts hand over - a city, a country, or
   // both together as one string. There's no separate, structured country field to split it from.
-  const place = bio?.where ?? data?.info?.place ?? null;
+  const place = bio?.where ?? data?.info?.place ?? data?.country ?? null;
   const since = bio?.since ?? data?.info?.since ?? null;
-  const genres = data?.facts.genres ?? [];
+  // Discogs' styles are the specific ones (Drum n Bass, Dub Techno); Deezer's genres are coarse ("Electro"). Show Discogs' when we have them, Deezer's otherwise.
+  const discogsStyles = data?.styles ?? [];
+  const genres = discogsStyles.length > 0 ? discogsStyles : (data?.facts.genres ?? []);
   const bpmRange = data && data.facts.bpmLow !== null && data.facts.bpmHigh !== null
     ? (data.facts.bpmLow === data.facts.bpmHigh ? `${data.facts.bpmLow}` : `${data.facts.bpmLow}–${data.facts.bpmHigh}`)
     : null;
@@ -127,6 +131,7 @@ export const LabelSheet: React.FC<{
                 ))}
               </div>
             )}
+            {discogsStyles.length > 0 && <p className="mt-1.5 text-[10px] font-sans text-[#A8A8B8]/70">Styles from Discogs</p>}
 
             <div className="mt-4 flex items-stretch border-y-[1.5px] border-[#47106B]/30 py-3">
               <div className="flex-1 pr-3">
