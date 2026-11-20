@@ -43,12 +43,14 @@ async function main() {
     if (d.status === "found" && d.styles[0]) firstStyle.set(d.styles[0][0], (firstStyle.get(d.styles[0][0]) ?? 0) + 1);
   }
   const found = by.get("found") ?? 0;
+  const conf = (c: string) => [...decisions.values()].filter((d) => d.status === "found" && d.confidence === c).length;
   console.log(`  found: ${found} (${((100 * found) / Math.max(1, ours.length)).toFixed(0)}%)   no match: ${by.get("none") ?? 0}   ambiguous: ${by.get("ambiguous") ?? 0}`);
+  console.log(`  of the found: STRONG ${conf("strong")} (2+ shared artists, or one artist on 3+ releases)   WEAK ${conf("weak")} (one artist on only 1-2 releases - saved but flagged)`);
   console.log(`  of the found labels, how many have at least one style that passes the floor: ${[...decisions.values()].filter((d) => d.status === "found" && d.styles.length > 0).length}`);
   console.log(`  commonest first style across found labels: ${[...firstStyle.entries()].sort((a, b) => b[1] - a[1]).slice(0, 15).map(([s, c]) => `${s} ${c}`).join(" | ")}`);
 
   const show = (d: StyleDecision) => d.status === "found"
-    ? `${d.styles.map(([s, c]) => `${s} ${c}`).join(", ") || "(no style passes the floor)"}  [${d.releases} releases; matched on ${d.overlap} shared artist(s): ${d.shared.map(([a, c]) => `${a} x${c}`).join(", ")}]`
+    ? `${d.styles.map(([s, c]) => `${s} ${c}`).join(", ") || "(no style passes the floor)"}  [${d.releases} releases; ${d.confidence.toUpperCase()}, matched on ${d.overlap} shared artist(s): ${d.shared.map(([a, c]) => `${a} x${c}`).join(", ")}]`
     : `${d.status}: ${d.note}`;
   const N = Number(opt("--show") ?? 15) || 15;
   const band = (t: number) => (t < 10 ? "3-9 tracks" : t < 50 ? "10-49 tracks" : "50+ tracks");
@@ -56,7 +58,8 @@ async function main() {
   for (const b of ["3-9 tracks", "10-49 tracks", "50+ tracks"]) {
     const inBand = ours.filter((o) => band(o.tracks) === b);
     const c = (st: string) => inBand.filter((o) => decisions.get(o.label)?.status === st).length;
-    console.log(`    ${b.padEnd(13)} ${String(inBand.length).padStart(5)} labels:  found ${c("found")}   none ${c("none")}   ambiguous ${c("ambiguous")}`);
+    const cs = (k: string) => inBand.filter((o) => { const d = decisions.get(o.label); return d?.status === "found" && d.confidence === k; }).length;
+    console.log(`    ${b.padEnd(13)} ${String(inBand.length).padStart(5)} labels:  found ${c("found")} (strong ${cs("strong")}, weak ${cs("weak")})   none ${c("none")}   ambiguous ${c("ambiguous")}`);
   }
   const biggest = ours.slice(0, 400);
   const pick = (list: typeof ours, st: string, n: number) => list.filter((o) => decisions.get(o.label)?.status === st).slice(0, n);
@@ -65,11 +68,12 @@ async function main() {
   const shuffled = [...ours].map((o) => ({ o, r: rnd() })).sort((a, b) => a.r - b.r).map((x) => x.o);
   console.log(`\n  RANDOM SAMPLE of labels answered 'found' (any size) - the main check: do these styles fit the label? (${N} shown)`);
   for (const o of pick(shuffled, "found", N)) console.log(`    ${o.label} (${o.tracks} tracks): ${show(decisions.get(o.label)!)}`);
-  console.log(`\n  WEAKEST 'found' (matched on only ONE shared artist, the thinnest evidence first) - is the shared artist really on this label? (${N} shown)`);
-  const weakest = ours.filter((o) => { const d = decisions.get(o.label); return d?.status === "found" && d.overlap === 1; })
+  console.log(`\n  WEAK matches (one shared artist on only 1-2 releases, thinnest first) - a RANDOM ${N} of them, so you see the typical case, not just the thinnest. Is the shared artist really on this label?`);
+  const weakest = ours.filter((o) => { const d = decisions.get(o.label); return d?.status === "found" && d.confidence === "weak"; })
     .sort((a, b) => ((decisions.get(a.label) as any).sharedReleases - (decisions.get(b.label) as any).sharedReleases) || b.tracks - a.tracks);
-  console.log(`    (${weakest.length} labels are matched on a single shared artist)`);
-  for (const o of weakest.slice(0, N)) console.log(`    ${o.label} (${o.tracks} tracks, ${o.artists.length} artists in Crate: ${o.artists.slice(0, 3).join(", ")}): ${show(decisions.get(o.label)!)}`);
+  console.log(`    (${weakest.length} labels are weak matches)`);
+  const weakSample = [...weakest].map((o) => ({ o, r: rnd() })).sort((a, b) => a.r - b.r).slice(0, N).map((x) => x.o);
+  for (const o of weakSample) console.log(`    ${o.label} (${o.tracks} tracks, ${o.artists.length} artists in Crate: ${o.artists.slice(0, 3).join(", ")}): ${show(decisions.get(o.label)!)}`);
   console.log(`\n  Biggest labels, found (${Math.min(N, 12)} shown):`);
   for (const o of pick(biggest, "found", Math.min(N, 12))) console.log(`    ${o.label} (${o.tracks} tracks): ${show(decisions.get(o.label)!)}`);
   console.log("  Biggest labels NOT matched (a 'none' here is only a missed label; the notes say why):");
@@ -88,8 +92,8 @@ async function main() {
   for (const o of ours) {
     const d = decisions.get(o.label)!;
     db.labelStylePut(d.status === "found"
-      ? { label: o.label, status: "found", discogsId: d.discogsId, discogsName: d.discogsName, releases: d.releases, overlap: d.overlap, styles: d.styles, genres: d.genres, yearFrom: d.years[0], yearTo: d.years[1], note: d.note }
-      : { label: o.label, status: d.status, discogsId: null, discogsName: null, releases: null, overlap: null, styles: [], genres: [], yearFrom: null, yearTo: null, note: d.note }, source);
+      ? { label: o.label, status: "found", discogsId: d.discogsId, discogsName: d.discogsName, releases: d.releases, overlap: d.overlap, styles: d.styles, genres: d.genres, yearFrom: d.years[0], yearTo: d.years[1], note: d.note, confidence: d.confidence }
+      : { label: o.label, status: d.status, discogsId: null, discogsName: null, releases: null, overlap: null, styles: [], genres: [], yearFrom: null, yearTo: null, note: d.note, confidence: null }, source);
     n++;
   }
   console.log(`\nWritten: ${n} rows. Now in label_style: ${db.labelStyleStats().map((s) => `${s.status} ${s.n}`).join(", ")}.`);

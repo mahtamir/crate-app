@@ -42,6 +42,8 @@ export type StyleDecision =
   | { status: "found"; discogsId: number; discogsName: string; releases: number; overlap: number;
       /** The artists Crate and Discogs have in common (as Discogs spells them) with how many of the label's releases each is on: the evidence for the match. */
       shared: [string, number][]; sharedReleases: number;
+      /** 'strong': two or more shared artists, or one artist on 3+ of the label's releases. 'weak': a single artist on only 1-2 releases (could be a coincidence of names). */
+      confidence: "strong" | "weak";
       styles: [string, number][]; genres: [string, number][]; years: [number | null, number | null]; note: string | null }
   | { status: "none" | "ambiguous"; note: string; closest?: ClosestLabel[] };
 
@@ -53,11 +55,16 @@ export const MIN_STYLE_COUNT = 3;
 export const MAX_STYLES = 3;
 /** A label with this many artists in Crate must share at least two of them with the Discogs label, not just one. */
 export const STRICT_FROM_ARTISTS = 6;
+/** One shared artist counts as strong evidence only when they are on at least this many of the label's releases. */
+export const STRONG_SHARED_RELEASES = 3;
 
 /** Discogs tells same-named labels and artists apart with a trailing number: "Antidote (4)". It is not part of the name. */
 const stripNumber = (s: string) => s.replace(/\s*\(\d+\)\s*$/, "");
 /** A Discogs label name compared the way Crate compares its own (case and spacing ignored, punctuation kept, trailing "Records" etc. ignored). */
-export const discogsLabelKey = (name: string) => stripKey(stripNumber(name));
+export const discogsLabelKey = (name: string) => ampersandKey(stripKey(stripNumber(name)));
+/** "R & S Records" and "R&S Records" are the same name: spaces around an ampersand are not part of it. Used on both sides of every comparison. */
+const ampersandKey = (key: string) => key.replace(/\s*&\s*/g, "&");
+export const ourLabelKey = (name: string) => ampersandKey(stripKey(name));
 export const artistKey = (name: string) => normalize(stripNumber(name));
 
 /**
@@ -66,7 +73,7 @@ export const artistKey = (name: string) => normalize(stripNumber(name));
  * answer is "ambiguous"; otherwise the one with the most shared artists wins. Styles under the share/count floor are left out.
  */
 export function decideStyle(ours: OurLabel, candidates: DiscogsLabelAgg[]): StyleDecision {
-  const key = stripKey(ours.label);
+  const key = ourLabelKey(ours.label);
   const mine = new Set(ours.artists.map(artistKey).filter(Boolean));
   const named = candidates.filter((c) => discogsLabelKey(c.name) === key && c.n >= MIN_RELEASES);
   if (named.length === 0) return { status: "none", note: "no Discogs label with that name and 3+ releases" };
@@ -99,7 +106,8 @@ export function decideStyle(ours: OurLabel, candidates: DiscogsLabelAgg[]): Styl
   const genres = sum((c) => c.genres).filter(([, count]) => count >= floor).slice(0, 2);
   const yFrom = merged.map((x) => x.c.years[0]).filter((y): y is number => y !== null), yTo = merged.map((x) => x.c.years[1]).filter((y): y is number => y !== null);
   return {
-    status: "found", discogsId: best.c.id, discogsName: best.c.name, releases, overlap: best.overlap, shared: best.shared.slice(0, 3), sharedReleases: best.shared.reduce((t, [, c]) => t + c, 0), styles, genres,
+    status: "found", discogsId: best.c.id, discogsName: best.c.name, releases, overlap: best.overlap, shared: best.shared.slice(0, 3), sharedReleases: best.shared.reduce((t, [, c]) => t + c, 0),
+    confidence: best.overlap >= 2 || best.shared.reduce((t, [, c]) => t + c, 0) >= STRONG_SHARED_RELEASES ? "strong" : "weak", styles, genres,
     years: [yFrom.length ? Math.min(...yFrom) : null, yTo.length ? Math.max(...yTo) : null],
     note: merged.length > 1 ? `${merged.length} Discogs entries for the same label added together: ids ${merged.map((x) => x.c.id).join(", ")}` : null,
   };
@@ -124,7 +132,7 @@ export interface MatchSummary { lines: number; badLines: number; kept: number }
  */
 export async function matchFile(file: string, ours: OurLabel[]): Promise<{ decisions: Map<string, StyleDecision>; summary: MatchSummary }> {
   const byKey = new Map<string, OurLabel[]>();
-  for (const o of ours) { const k = stripKey(o.label); if (k) (byKey.get(k) ?? byKey.set(k, []).get(k)!).push(o); }
+  for (const o of ours) { const k = ourLabelKey(o.label); if (k) (byKey.get(k) ?? byKey.set(k, []).get(k)!).push(o); }
   const kept = new Map<string, DiscogsLabelAgg[]>();
   const summary: MatchSummary = { lines: 0, badLines: 0, kept: 0 };
   // A .gz file is read straight from its compressed form (a stream, never unpacked to disk), so the server only ever holds the small file.

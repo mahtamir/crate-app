@@ -79,6 +79,7 @@ db.exec(`
     year_from    INTEGER,
     year_to      INTEGER,
     note         TEXT,
+    confidence   TEXT,
     source       TEXT NOT NULL,
     fetched_at   TEXT NOT NULL
   );
@@ -110,6 +111,8 @@ try { db.exec("ALTER TABLE tracks ADD COLUMN preview_checked_at TEXT"); } catch 
 try { db.exec("ALTER TABLE tracks ADD COLUMN album_id INTEGER"); } catch { /* already has it */ }
 try { db.exec("ALTER TABLE tracks ADD COLUMN label TEXT"); } catch { /* already has it */ }
 try { db.exec("ALTER TABLE tracks ADD COLUMN genres TEXT"); } catch { /* already has it */ }
+// label_style gained a confidence column (strong / weak) before it was ever filled; a copy made in between needs it added by hand.
+try { db.exec("ALTER TABLE label_style ADD COLUMN confidence TEXT"); } catch { /* already has it */ }
 try { db.exec("ALTER TABLE tracks ADD COLUMN release_checked_at TEXT"); } catch { /* already has it */ }
 
 // What MusicBrainz says an artist plays, keyed by the same normalized name used everywhere else.
@@ -629,26 +632,28 @@ export interface LabelStyleRow {
   label: string; status: "found" | "none" | "ambiguous";
   discogsId: number | null; discogsName: string | null; releases: number | null; overlap: number | null;
   styles: [string, number][]; genres: [string, number][]; yearFrom: number | null; yearTo: number | null; note: string | null;
+  /** 'strong' = two or more shared artists, or one on 3+ of the label's releases; 'weak' = one artist on 1-2 releases. null for none/ambiguous. */
+  confidence: "strong" | "weak" | null;
 }
 const packPairs = (p: [string, number][]) => (p.length ? p.map(([n, c]) => `${n.replace(/[|:]/g, " ")}:${c}`).join("|") : null);
 const unpackPairs = (s: string | null): [string, number][] => (s ? s.split("|").map((x) => { const i = x.lastIndexOf(":"); return [x.slice(0, i), Number(x.slice(i + 1))] as [string, number]; }) : []);
 
 export function labelStylePut(row: LabelStyleRow, source: string, now = new Date()): void {
   db.prepare(
-    `INSERT OR REPLACE INTO label_style (label_key, label, status, discogs_id, discogs_name, releases, overlap, styles, genres, year_from, year_to, note, source, fetched_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(normalize(row.label), row.label, row.status, row.discogsId, row.discogsName, row.releases, row.overlap, packPairs(row.styles), packPairs(row.genres), row.yearFrom, row.yearTo, row.note, source, now.toISOString());
+    `INSERT OR REPLACE INTO label_style (label_key, label, status, discogs_id, discogs_name, releases, overlap, styles, genres, year_from, year_to, note, confidence, source, fetched_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(normalize(row.label), row.label, row.status, row.discogsId, row.discogsName, row.releases, row.overlap, packPairs(row.styles), packPairs(row.genres), row.yearFrom, row.yearTo, row.note, row.confidence, source, now.toISOString());
 }
 
 /** What is known about a label's styles to SHOW: only a 'found' row. null otherwise. */
-export function labelStyleGet(label: string): { styles: [string, number][]; genres: [string, number][]; releases: number | null } | null {
-  const r = db.prepare("SELECT styles, genres, releases FROM label_style WHERE label_key = ? AND status = 'found'").get(normalize(label)) as { styles: string | null; genres: string | null; releases: number | null } | undefined;
+export function labelStyleGet(label: string): { styles: [string, number][]; genres: [string, number][]; releases: number | null; confidence: "strong" | "weak" | null } | null {
+  const r = db.prepare("SELECT styles, genres, releases, confidence FROM label_style WHERE label_key = ? AND status = 'found'").get(normalize(label)) as { styles: string | null; genres: string | null; releases: number | null; confidence: string | null } | undefined;
   if (!r) return null;
-  return { styles: unpackPairs(r.styles), genres: unpackPairs(r.genres), releases: r.releases };
+  return { styles: unpackPairs(r.styles), genres: unpackPairs(r.genres), releases: r.releases, confidence: r.confidence === "strong" || r.confidence === "weak" ? r.confidence : null };
 }
 
 export function labelStyleStats(): { status: string; n: number }[] {
-  return db.prepare("SELECT status, COUNT(*) AS n FROM label_style GROUP BY status ORDER BY n DESC").all() as { status: string; n: number }[];
+  return db.prepare("SELECT CASE WHEN status = 'found' AND confidence IS NOT NULL THEN 'found (' || confidence || ')' ELSE status END AS status, COUNT(*) AS n FROM label_style GROUP BY 1 ORDER BY n DESC").all() as { status: string; n: number }[];
 }
 
 /** Stores a track's release details. Called with a null label to record that there is none to find. */
