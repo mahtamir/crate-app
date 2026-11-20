@@ -48,6 +48,18 @@ async function main() {
     nf.status === "none" && nf.closest?.length === 1 && nf.closest[0].id === 999 && nf.closest[0].releases === 3000 && nf.closest[0].topArtists[0] === "Some Rock Band", JSON.stringify(nf));
   check("none (no such label): no 'closest' list", (() => { const z = ls.decideStyle({ label: "Nowhere", tracks: 3, artists: ["P"] }, []); return z.status === "none" && z.closest === undefined; })());
 
+  // --- confidence: strong = 2+ shared artists, or one artist on 3+ of the label's releases; weak = one artist on 1-2 releases ---
+  const conf = (artistsHere: string[], disc: [string, number][]) => { const r = ls.decideStyle({ label: "Conf", tracks: 5, artists: artistsHere }, [D({ id: 30, name: "Conf", n: 40, artists: disc, styles: [["House", 30]] })]); return r.status === "found" ? r.confidence : r.status; };
+  check("confidence: two shared artists = strong, even if each is on one release", conf(["A", "B"], [["A", 1], ["B", 1]]) === "strong");
+  check("confidence: one shared artist on 3 releases = strong", conf(["A"], [["A", 3]]) === "strong");
+  check("confidence: one shared artist on 1 or 2 releases = weak", conf(["A"], [["A", 1]]) === "weak" && conf(["A"], [["A", 2]]) === "weak");
+  check("confidence is not given when nothing is found", ls.decideStyle(ours.hospital, [hospitalRock]).status === "none");
+
+  // --- spelling: spaces around an ampersand are not part of a name (real: Crate "R&S Records" vs Discogs "R & S Records") ---
+  const rs = ls.decideStyle({ label: "R&S Records", tracks: 30, artists: ["Joey Beltram", "Aphex Twin", "Dave Clarke"] }, [D({ id: 5000, name: "R & S Records", n: 2500, styles: [["Techno", 1200], ["Acid", 300]], artists: [["Joey Beltram", 40], ["Aphex Twin", 30], ["Dave Clarke", 12]] })]);
+  check("'R&S Records' (Crate) matches 'R & S Records' (Discogs)", rs.status === "found" && rs.discogsId === 5000 && rs.confidence === "strong", JSON.stringify(rs));
+  check("the other way round too, and an unrelated 'R and S'-less name still does not match", ls.decideStyle({ label: "R & S Records", tracks: 3, artists: ["Joey Beltram"] }, [D({ id: 5001, name: "R&S", n: 50, styles: [["Techno", 40]], artists: [["Joey Beltram", 9]] })]).status === "found" && ls.decideStyle({ label: "R&S Records", tracks: 3, artists: ["Joey Beltram"] }, [D({ id: 5002, name: "RS Records", n: 50, artists: [["Joey Beltram", 9]] })]).status === "none");
+
   // --- same label, two spellings on Discogs (real: "Kompakt" 3191 releases and "Kompakt Music" 11) ---
   const kOurs = { label: "Kompakt", tracks: 60, artists: ["Wolfgang Voigt", "Michael Mayer", "Gui Boratto", "Triola", "Justus Köhncke"] };
   const kBig = D({ id: 715, name: "Kompakt", n: 3191, styles: [["Tech House", 1200], ["Techno", 900], ["Minimal", 400]], artists: [["Wolfgang Voigt", 90], ["Michael Mayer", 80], ["Gui Boratto", 40]] });
@@ -130,14 +142,15 @@ async function main() {
 
   const before = (t: string) => (raw.prepare(`SELECT COUNT(*) AS c FROM ${t}`).get() as { c: number }).c;
   const tracksBefore = before("tracks"), infoBefore = before("label_info");
-  if (found.status === "found") db.labelStylePut({ label: "Hospital Records", status: "found", discogsId: found.discogsId, discogsName: found.discogsName, releases: found.releases, overlap: found.overlap, styles: found.styles, genres: found.genres, yearFrom: found.years[0], yearTo: found.years[1], note: null }, "test");
-  db.labelStylePut({ label: "Columbia", status: "ambiguous", discogsId: null, discogsName: null, releases: null, overlap: null, styles: [], genres: [], yearFrom: null, yearTo: null, note: "two entries" }, "test");
+  if (found.status === "found") db.labelStylePut({ label: "Hospital Records", status: "found", discogsId: found.discogsId, discogsName: found.discogsName, releases: found.releases, overlap: found.overlap, styles: found.styles, genres: found.genres, yearFrom: found.years[0], yearTo: found.years[1], note: null, confidence: found.confidence }, "test");
+  db.labelStylePut({ label: "Columbia", status: "ambiguous", discogsId: null, discogsName: null, releases: null, overlap: null, styles: [], genres: [], yearFrom: null, yearTo: null, note: "two entries", confidence: null }, "test");
   const got = db.labelStyleGet("hospital RECORDS");
   check("labelStyleGet: found row comes back (case-blind), styles keep their counts", !!got && got.styles[0][0] === "Drum n Bass" && got.styles[0][1] === 1500 && got.releases === 1653, JSON.stringify(got));
   check("labelStyleGet: an ambiguous row is NEVER returned for showing", db.labelStyleGet("Columbia") === null && db.labelStyleGet("Never Asked") === null);
-  check("a style name containing ':' or '|' cannot break the stored format", (() => { db.labelStylePut({ label: "Odd", status: "found", discogsId: 1, discogsName: "Odd", releases: 5, overlap: 1, styles: [["Drum | Bass: Hard", 4]], genres: [], yearFrom: null, yearTo: null, note: null }, "test"); const g = db.labelStyleGet("Odd"); return !!g && g.styles.length === 1 && g.styles[0][1] === 4; })());
+  check("a style name containing ':' or '|' cannot break the stored format", (() => { db.labelStylePut({ label: "Odd", status: "found", discogsId: 1, discogsName: "Odd", releases: 5, overlap: 1, styles: [["Drum | Bass: Hard", 4]], genres: [], yearFrom: null, yearTo: null, note: null, confidence: "weak" }, "test"); const g = db.labelStyleGet("Odd"); return !!g && g.styles.length === 1 && g.styles[0][1] === 4; })());
   check("only label_style was written: tracks and label_info untouched", before("tracks") === tracksBefore && before("label_info") === infoBefore && before("label_style") === 3);
-  check("labelStyleStats counts by status", JSON.stringify(db.labelStyleStats().sort((a, b) => a.status.localeCompare(b.status))) === JSON.stringify([{ status: "ambiguous", n: 1 }, { status: "found", n: 2 }]), JSON.stringify(db.labelStyleStats()));
+  check("labelStyleGet returns the confidence that was stored", db.labelStyleGet("Hospital Records")?.confidence === "strong" && db.labelStyleGet("Odd")?.confidence === "weak");
+  check("labelStyleStats counts by status and confidence", JSON.stringify(db.labelStyleStats().sort((a, b) => a.status.localeCompare(b.status))) === JSON.stringify([{ status: "ambiguous", n: 1 }, { status: "found (strong)", n: 1 }, { status: "found (weak)", n: 1 }]), JSON.stringify(db.labelStyleStats()));
 
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(failed === 0 ? "\nAll checks passed." : `\n${failed} check(s) FAILED.`);

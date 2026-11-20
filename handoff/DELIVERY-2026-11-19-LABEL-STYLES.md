@@ -24,6 +24,8 @@ The home "Label Hunting" list is 60 names with "N artists" and nothing else. A t
 - **Artists in common are required.** At least one artist Crate holds on the label must appear on the Discogs label (two when Crate holds 6+ artists on it). This is the guard against namesakes: on the real API "Hospital Records" (London drum and bass) has an unrelated 1980 US rock namesake that is bigger.
 - **Duplicates are one label.** Discogs holds the same label more than once ("Critical Recordings" + "Critical Music", "Warp Records" + "Warp Records (2)", "Mute" + "Mute (2)"). Entries that share artists AND have similar style mixes (cosine >= 0.6) are added together. Different music + shared artists = **ambiguous = show nothing** (Columbia). An entry with a 3x weaker claim is dropped.
 - **Styles shown**: at most 3, each on at least 10% of the label's releases and at least 3 of them.
+- **Confidence on every found label:** *strong* = two or more shared artists, or one shared artist on 3+ of the label's releases; *weak* = one shared artist on only 1-2 releases (could be a coincidence of names). Weak rows are saved but flagged (`label_style.confidence`) so the app can later show only the strong ones, or show weak ones softly.
+- **Spelling:** spaces around an ampersand are ignored on both sides ("R&S Records" = "R & S Records").
 - A wrong confident answer is worse than none, so the default is "nothing to show".
 
 ## Controls and what they showed
@@ -46,6 +48,11 @@ The home "Label Hunting" list is 60 names with "N artists" and nothing else. A t
 - The 12 biggest found labels all read right (Hospital, Warp, RAM, Critical, Kompakt, Defected, Ninja Tune, Mute, Shogun, Armada = Trance on top, !K7, Out of Line).
 - Random sample of 15: none wrong that could be found (checked against Discogs' own entries). 7 of the 15 were matched on a single shared artist; the output did not show who, so the **follow-up adds the shared artist's name and release count to every line**, plus a "weakest found" list (single-artist matches, thinnest first) and, for big Crate rosters left unmatched, the nearest Discogs labels' commonest artists.
 - Why labels were not matched (from the biggest unmatched): corporate or Deezer-only names that Discogs does not have as such (EMI, BMG Rights Management (UK) Ltd., Universal-Island Records Ltd., "Armada Music Albums", "Planeta Payner by Yellowcake Music Group", High Vibe Records); and **spelling differences** (Soma Records in Crate is "Soma Quality Recordings" on Discogs; the Discogs entries literally named "Soma" are a polka label and others). An artist-first fallback (match on shared artists when the name does not match, for big rosters) would recover some; not built.
+
+## Second real dry run (2026-11-20) and what it led to
+- Same numbers (found 2,938 of 5,496; none 2,509; ambiguous 49) with the shared artists now printed. **947 labels rest on a single shared artist.** The 15 thinnest, read by hand: 11 right or very plausible, 3 harmless (no style passes the floor), 2 uncertain (The Archivist / Grief, DifferentSound / "Flits (4)": one artist on one release each). Nothing clearly wrong.
+- Why that led to the confidence tag above instead of a stricter rule: a stricter rule (2+ artists) would have dropped about a third of the found labels, most of them right.
+- Unmatched big labels, now explained by the printed evidence: Soma Records is "Soma Quality Recordings" on Discogs (the Discogs entries named "Soma" are polka/samba labels); R&S Records is "R & S Records" there (spelling fix above); EMI / Parlophone (France) / Armada Music Albums / High Vibe Records / ATH are corporate or Deezer-only names. An **artist-first fallback** (match on shared artists when no name matches, for big rosters) would recover the Soma kind; not built.
 
 ## Not done / next
 - Nothing shows the styles yet. Next UI step (list row line, search, tempo + style chips, sort) is a separate brief. Discogs asks for attribution when its data is shown; CC0 does not require it, but a small "Data from Discogs" line is courteous.
