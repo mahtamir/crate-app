@@ -2,3 +2,4 @@ labels_agg.jsonl.gz sha256 (first 16): 76deee27967da8ea
 lines (labels with 3+ releases): 477800
 source: Discogs monthly dump discogs_20261101_releases.xml.gz (CC0, https://data.discogs.com/), sha256 1d9781c775cf... matched Discogs' own checksum; made by scripts/discogs_aggregate.py on 2026-11-19; 19,575,942 releases read (equals an independent count)
 artists_agg.jsonl.gz sha256 (first 16): 2815484aab3ec002  lines (artists with 3+ electronic releases): 317827
+label_countries.jsonl.gz sha256 (first 16): a2d7995a874479f0  lines (labels with 3+ releases): 477800  (countries printed on each label's releases; made by scripts/discogs_aggregate_countries.py; 19,575,942 releases read, equals the independent count)
