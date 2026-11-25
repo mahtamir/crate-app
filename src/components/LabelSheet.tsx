@@ -3,6 +3,7 @@ import axios from 'axios';
 import { X, Loader2, Search } from 'lucide-react';
 import { useDragToDismiss } from '../lib/useDragToDismiss';
 import { cn } from '../lib/utils';
+import { StyleTag } from './Tags';
 
 /**
  * A label's page: place/since, a short bio when we have one, its genre as plain tags, then two
@@ -123,15 +124,13 @@ export const LabelSheet: React.FC<{
             {bio && <p className="mt-1 text-[10px] font-sans text-[#A8A8B8]/70">Checked {checkedText(bio.checked)}</p>}
 
             {genres.length > 0 && (
-              <div className="mt-3 flex flex-wrap gap-1.5">
-                {genres.map((g) => (
-                  <span key={g} className="inline-flex items-center rounded-[4px] border-[1.5px] border-[#47106B]/70 px-2 py-1.5 text-[10.5px] font-mono uppercase tracking-wide text-[#c99ee8]">
-                    {g}
-                  </span>
-                ))}
+              <div className="mt-3.5">
+                <div className="mb-1.5 text-[10px] font-sans font-black uppercase tracking-[0.12em] text-[#A8A8B8]">Styles</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {genres.map((g) => <StyleTag key={g}>{g}</StyleTag>)}
+                </div>
               </div>
             )}
-            {discogsStyles.length > 0 && <p className="mt-1.5 text-[10px] font-sans text-[#A8A8B8]/70">Styles from Discogs</p>}
 
             <div className="mt-4 flex items-stretch border-y-[1.5px] border-[#47106B]/30 py-3">
               <div className="flex-1 pr-3">

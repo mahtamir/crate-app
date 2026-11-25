@@ -208,7 +208,7 @@ export const TrackCard: React.FC<TrackCardProps> = ({
               {/* The record label, right side of the same line so the card does not grow. A long name is cut with "…"
                   (the full name is the hover title). Nothing is drawn when the label is not known. */}
               {track.label && track.label.trim() && (
-                <LabelLink label={track.label} hit="py-3 -my-3 pl-3 pr-2 -mr-2" className="ml-auto min-w-0 text-[10px] font-mono uppercase tracking-wide text-[#c99ee8]" />
+                <LabelLink label={track.label} hit="py-3 -my-3 pl-3 pr-2 -mr-2" className="ml-auto min-w-0 text-[10px] font-mono uppercase tracking-wide text-[#2ebd54]" />
               )}
             </div>
           )}
