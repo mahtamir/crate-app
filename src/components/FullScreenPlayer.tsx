@@ -308,10 +308,10 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
               {/* "Label: name". With the label pages on the whole badge is a button to that label's page, and the arrow says so. */}
               <LabelLink
                 label={track.label} variant="chip"
-                className="inline-flex items-center gap-1.5 min-h-[32px] max-w-full rounded-[4px] border-[1.5px] border-[#47106B]/70 bg-[#2a0f45]/40 px-2.5 py-1 text-[11px] font-mono uppercase tracking-wide text-[#c99ee8] text-left"
+                className="inline-flex items-center gap-1.5 min-h-[32px] max-w-full rounded-[4px] border-[1.5px] border-[#1F6131] bg-[#1F6131]/15 px-2.5 py-1 text-[11px] font-mono uppercase tracking-wide text-white text-left"
               >
                 <span className="min-w-0 break-words"><span className="text-[#A8A8B8]">Label:</span> {track.label.trim()}</span>
-                {labelPagesOn && <ChevronRight className="w-3.5 h-3.5 shrink-0 text-[#9b39df]" />}
+                {labelPagesOn && <ChevronRight className="w-3.5 h-3.5 shrink-0 text-[#2ebd54]" />}
               </LabelLink>
               {track.catalog_number && <span className="text-[11px] font-mono uppercase tracking-wide text-[#A8A8B8]/70">{track.catalog_number}</span>}
             </div>

@@ -3,6 +3,7 @@ import axios from 'axios';
 import { X, Loader2, Search, Play, Pause, Disc, VolumeX, ArrowUpDown, ChevronDown } from 'lucide-react';
 import type { Track } from '../types';
 import { LabelLink } from './LabelLink';
+import { StyleTag, LabelChip, GroupHeading } from './Tags';
 import { SIZE_TEXT, type ArtistSize } from '../lib/artistSize';
 import { useDragToDismiss } from '../lib/useDragToDismiss';
 import { cn } from '../lib/utils';
@@ -207,25 +208,19 @@ export const ArtistSheet: React.FC<{
             </div>
 
             {data.tags.length > 0 && (
-              <div className="pt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                {data.tags.map((t) => (
-                  <span key={t} className="text-[11.5px] font-sans text-[#A8A8B8]">
-                    #{t.replace(/\s+/g, '')}
-                  </span>
-                ))}
+              <div className="pt-3.5">
+                <GroupHeading>Styles</GroupHeading>
+                <div className="flex flex-wrap gap-1.5">
+                  {data.tags.map((t) => <StyleTag key={t}>{t}</StyleTag>)}
+                </div>
               </div>
             )}
 
             {labels.length > 0 && (
               <div className="pt-3">
-                <div className="text-[10px] font-sans font-bold uppercase tracking-wider text-[#A8A8B8] mb-1.5">Cooperating labels</div>
+                <GroupHeading hint="tap to open the label">Released on</GroupHeading>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  {visibleLabels.map((l) => (
-                    <LabelLink
-                      key={l} label={l} variant="chip"
-                      className="inline-flex items-center rounded-[4px] border-[1.5px] border-[#47106B]/70 px-2 py-1.5 text-[10.5px] font-mono uppercase tracking-wide text-[#c99ee8]"
-                    />
-                  ))}
+                  {visibleLabels.map((l) => <LabelChip key={l} label={l} />)}
                   {!showAllLabels && hiddenLabelCount > 0 && (
                     <button
                       type="button" onClick={() => setShowAllLabels(true)} aria-label={`Show ${hiddenLabelCount} more labels`}
@@ -317,7 +312,7 @@ export const ArtistSheet: React.FC<{
                         </div>
                       </button>
                       {/* A sibling of the track button, not inside it (a button cannot hold a button): the label opens the same label page as everywhere else. */}
-                      {t.label && t.label.trim() && <LabelLink label={t.label} hit="py-1.5 -my-1.5 px-2 -mx-2" className="text-[10px] font-mono uppercase tracking-wide text-[#c99ee8]" />}
+                      {t.label && t.label.trim() && <LabelLink label={t.label} hit="py-1.5 -my-1.5 px-2 -mx-2" className="text-[11px] font-sans font-semibold text-[#2ebd54]" />}
                     </div>
                   </li>
                 );

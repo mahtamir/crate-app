@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Search, X } from 'lucide-react';
+import { Search, X, ChevronRight } from 'lucide-react';
+import { StyleTag } from './Tags';
 import { cn } from '../lib/utils';
 import { filterLabels, type BrowseLabel, type BrowsePayload, type BrowseSort } from '../lib/labelBrowse';
 
@@ -53,7 +54,7 @@ export const LabelBrowser: React.FC<{ data: BrowsePayload; onPick: (label: strin
 
         {data.styleChips.length > 0 && (
           <>
-            <div className="mt-3 mb-1.5 text-[9.5px] font-black uppercase tracking-[0.12em] text-[#A8A8B8]">Style</div>
+            <div className="mt-3 mb-1.5 text-[10px] font-black uppercase tracking-[0.12em] text-[#A8A8B8]">Filter by style <span className="font-sans font-normal normal-case tracking-normal opacity-70">· tap one to narrow the list</span></div>
             <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-4 px-4" style={{ scrollbarWidth: 'none' }}>
               <Chip on={style === null} onClick={() => setStyle(null)}>All</Chip>
               {data.styleChips.map((c) => (
@@ -113,7 +114,7 @@ const Chip: React.FC<{ on: boolean; onClick: () => void; children: React.ReactNo
   <button
     type="button" onClick={onClick} aria-pressed={on}
     className={cn(
-      'shrink-0 whitespace-nowrap rounded-[4px] border-[1.5px] px-3 py-2 text-[12px] font-bold cursor-pointer transition-colors',
+      'shrink-0 whitespace-nowrap rounded-full border-[1.5px] px-3.5 py-1.5 text-[12px] font-bold cursor-pointer transition-colors',
       on ? 'bg-[#2ebd54] border-[#2ebd54] text-[#041208]' : 'border-[#47106B] text-[#c99ee8] hover:border-[#7424A9]',
     )}
   >{children}</button>
@@ -128,9 +129,7 @@ const Row: React.FC<{ l: BrowseLabel; onPick: (label: string) => void }> = ({ l,
       <span className="block text-[14.5px] font-sans font-bold text-white leading-snug break-words">{l.label}</span>
       {l.styles.length > 0 && (
         <span className="mt-1.5 flex flex-wrap gap-1.5">
-          {l.styles.map((s) => (
-            <span key={s} className="rounded-[3px] border border-[#47106B] px-1.5 py-[3px] text-[9.5px] font-mono uppercase tracking-wide text-[#c99ee8]">{s}</span>
-          ))}
+          {l.styles.map((s) => <StyleTag key={s} size="sm">{s}</StyleTag>)}
         </span>
       )}
       {l.country && <span className="mt-1.5 block text-[11px] text-[#A8A8B8]">{l.country}</span>}
@@ -139,5 +138,6 @@ const Row: React.FC<{ l: BrowseLabel; onPick: (label: string) => void }> = ({ l,
       <span className="block text-[20px] font-sans font-extrabold leading-none text-white tabular-nums">{l.artists.toLocaleString()}</span>
       <span className="text-[10px] text-[#A8A8B8]">{l.artists === 1 ? 'artist' : 'artists'}</span>
     </span>
+    <ChevronRight className="w-4 h-4 shrink-0 text-[#2ebd54]" aria-hidden="true" />
   </button>
 );
