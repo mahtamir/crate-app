@@ -166,6 +166,9 @@ async function main(): Promise<void> {
         addedTotal += r.added;
         log(
           `+ ${name}: ${r.added} added (${r.addedPlayable} playable) from ${r.artistsConfirmed}/${r.artistsScanned} artists` +
+            // Where the rest went: songs ReccoBeats listed, how many we already had, how many the per-artist
+            // cap held back, how many had no audio data. Added only to make a low "added" count explainable.
+            ` [saw ${r.tracksSeen}, already stored ${r.alreadyStored}, held back ${r.deferred}, no data ${r.withoutData}]` +
             (r.genreRejected ? `, ${r.genreRejected} related skipped (off-brand genre)` : "") +
             (r.errors.length ? ` [${r.errors.length} errors: ${r.errors[0]}]` : "")
         );
