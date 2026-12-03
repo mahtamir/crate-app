@@ -12,6 +12,10 @@ Off: `/api/ui-config` says `playlists:false`, Saved is the old screen (checked i
 - App: `src/lib/playlists.ts` (store + sync, same style as the Saved sync: browser copy, dirty flag, upload-and-union when needed), `src/components/PlaylistsPanel.tsx` (list, playlist page, add sheet), tabs in `SavedView.tsx`, flag in `src/lib/uiFlags.ts`, sync trigger and Back layer in `App.tsx`, clear-on-sign-out in `src/lib/access.ts`.
 - A playlist holds **track ids only**; details come from Saved. Nothing here writes to Saved. Un-saving a track hides it from its playlists (it keeps its place if saved again). Deleting a playlist never touches Saved (tested).
 
+## Added 2026-12-03 (after the first phone test): drag-to-reorder on All saved
+With `CRATE_PLAYLISTS=1` every row in **All saved** has the same drag handle as a playlist track (one shared piece of code, `src/lib/useDragReorder.ts`). The order is kept in the browser and on the server: NEW table `saved_order` (one row per device: the full list of ids, newest write wins; a late older write is ignored), route `POST /api/saved/order` (404 with the switch off). `GET /api/saved` and the merge route return the list in that order only when the switch is on; off, the list is newest first exactly as before. A track saved after a drag goes on top, newest first, with the dragged order below it. Nothing in `saved_tracks` is changed. Known gap: a drag made while offline can be undone by the next sync (the order is not re-sent after an offline period).
+Checked in a browser against a throwaway database: 6 of 6 rows have handles, touch drag moves a row, the server returns the same order, a reload keeps it, arrow keys work, a new save lands on top, an older drag arriving late is ignored, and with the switch off there are no handles. A playlist still drags after the refactor.
+
 ## Decisions
 - A track must be Saved before it can go in a playlist.
 - No change to matching, search or any ranking.

@@ -70,6 +70,11 @@ export function pushUnsave(itemId: string): void {
   send('/api/saved/remove', { itemId });
 }
 
+/** The order the Saved list was dragged into (CRATE_PLAYLISTS only). The time rides along so the server keeps the newest drag if two arrive out of order. */
+export function pushSavedOrder(itemIds: string[]): void {
+  send('/api/saved/order', { itemIds, updatedAt: new Date().toISOString() });
+}
+
 export function pushDislike(key: string, on: boolean): void {
   send('/api/saved/dislike', { key, on });
 }

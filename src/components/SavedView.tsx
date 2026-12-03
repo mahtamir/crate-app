@@ -1,11 +1,12 @@
 import React, { useRef, useState } from 'react';
 import { Bookmark, Disc, ListPlus } from 'lucide-react';
-import { useSavedItems, toggleSaved, savedItemToTrack, SavedTrackItem } from '../lib/collections';
+import { useSavedItems, toggleSaved, savedItemToTrack, setSavedOrder, SavedTrackItem } from '../lib/collections';
 import { displayArtist } from '../lib/trackDisplay';
 import { ArtistLink } from './ArtistLink';
 import { usePlaylistsOn } from '../lib/uiFlags';
 import { setOpenPlaylistId, useOpenPlaylistId, usePlaylists } from '../lib/playlists';
-import { AddToPlaylistSheet, PlaylistDetail, PlaylistsTab } from './PlaylistsPanel';
+import { AddToPlaylistSheet, DragHandle, PlaylistDetail, PlaylistsTab, TempoKeyLine } from './PlaylistsPanel';
+import { useDragReorder, type DragHandleProps } from '../lib/useDragReorder';
 import { cn } from '../lib/utils';
 import type { Track } from '../types';
 
@@ -26,6 +27,11 @@ export const SavedView: React.FC<SavedViewProps> = ({ onOpenTrack }) => {
   const [tab, setTab] = useState<'all' | 'playlists'>('all');
   const [adding, setAdding] = useState<SavedTrackItem | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  // Drag a saved track up or down to put the list in the order you would play it - the same drag as inside a playlist. Only with playlists on.
+  // Before the early returns below, like every hook.
+  const dnd = useDragReorder({ ids: items.map((i) => i.id), scrollRef, onReorder: setSavedOrder });
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const shown = playlistsOn ? dnd.shownIds.map((id) => byId.get(id)).filter((i): i is SavedTrackItem => !!i) : items;
 
   if (items.length === 0) {
     return (
@@ -86,12 +92,15 @@ export const SavedView: React.FC<SavedViewProps> = ({ onOpenTrack }) => {
         <PlaylistsTab />
       ) : (
         <div className="flex flex-col gap-1.5 pb-24">
-          {items.map((item) => (
+          {shown.map((item, index) => (
             <SavedRow
               key={item.id}
               item={item}
               onOpen={() => onOpenTrack(savedItemToTrack(item))}
               onAddToPlaylist={playlistsOn ? () => setAdding(item) : undefined}
+              rowRef={playlistsOn ? dnd.rowRef(item.id) : undefined}
+              drag={playlistsOn ? dnd.handleProps(item.id, index) : undefined}
+              dragging={dnd.draggingId === item.id}
             />
           ))}
         </div>
@@ -102,13 +111,23 @@ export const SavedView: React.FC<SavedViewProps> = ({ onOpenTrack }) => {
   );
 };
 
-const SavedRow: React.FC<{ item: SavedTrackItem; onOpen: () => void; onAddToPlaylist?: () => void }> = ({ item, onOpen, onAddToPlaylist }) => {
+const SavedRow: React.FC<{
+  item: SavedTrackItem; onOpen: () => void; onAddToPlaylist?: () => void;
+  /** Playlists on: the row can be dragged by its handle. */
+  rowRef?: (el: HTMLElement | null) => void; drag?: DragHandleProps; dragging?: boolean;
+}> = ({ item, onOpen, onAddToPlaylist, rowRef, drag, dragging }) => {
   const artist = displayArtist(item.artist, item.title);
   return (
   <div
+    ref={rowRef}
     onClick={onOpen}
-    className="flex items-center gap-2.5 p-3 rounded-[4px] border-[1.5px] border-[#47106B]/50 bg-[#041208]/80 hover:bg-[#1a1a2e]/50 hover:border-[#7424A9] cursor-pointer transition-colors"
+    className={cn(
+      'flex items-center gap-2.5 p-3 rounded-[4px] border-[1.5px] cursor-pointer transition-colors',
+      dragging ? 'border-[#7424A9] bg-[#1a1a2e] shadow-lg relative z-10' : 'border-[#47106B]/50 bg-[#041208]/80 hover:bg-[#1a1a2e]/50 hover:border-[#7424A9]',
+      drag && 'gap-2 pl-1.5',
+    )}
   >
+    {drag && <DragHandle title={item.title} drag={drag} />}
     <div className="w-11 h-11 rounded-[3px] overflow-hidden bg-[#1a1a2e] border-[1.5px] border-[#47106B] shrink-0 flex items-center justify-center">
       {item.coverArt ? (
         <img src={item.coverArt} alt="" className="w-full h-full object-cover" referrerPolicy="no-referrer" loading="lazy" />
@@ -123,6 +142,7 @@ const SavedRow: React.FC<{ item: SavedTrackItem; onOpen: () => void; onAddToPlay
       <p className="text-[11px] comfort:text-[12px] text-[#A8A8B8] font-sans mt-0.5">
         <ArtistLink name={artist.name} trackId={item.id} />
       </p>
+      <TempoKeyLine bpm={item.bpm} keyName={item.key} />
       {item.savedFromQuery && (
         <p className="text-[9.5px] comfort:text-[10.5px] text-[#c99ee8]/80 font-sans mt-0.5 leading-snug line-clamp-2">
           via search: {item.savedFromQuery}
@@ -131,12 +151,12 @@ const SavedRow: React.FC<{ item: SavedTrackItem; onOpen: () => void; onAddToPlay
     </div>
 
     <div className="flex items-center gap-1.5 shrink-0">
-      <div className="flex flex-col items-center min-w-[28px] comfort:min-w-[36px]">
+      <div className="flex flex-col items-center min-w-[28px] comfort:hidden">
         <span className="text-[11px] comfort:text-[12px] font-black text-white tabular-nums leading-none">{item.bpm}</span>
         <span className="text-[7px] comfort:text-[10.5px] font-bold uppercase tracking-wider text-[#A8A8B8] mt-0.5">BPM</span>
       </div>
       {item.key && (
-        <div className="flex flex-col items-center min-w-[28px] comfort:min-w-[36px]">
+        <div className="flex flex-col items-center min-w-[28px] comfort:hidden">
           <span className="text-[11px] comfort:text-[12px] font-black text-white tabular-nums leading-none">{item.key}</span>
           <span className="text-[7px] comfort:text-[10.5px] font-bold uppercase tracking-wider text-[#A8A8B8] mt-0.5">Key</span>
         </div>

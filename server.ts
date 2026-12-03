@@ -550,7 +550,9 @@ async function startServer() {
   app.get("/api/saved", (req, res) => {
     const deviceId = savedDevice(req, res);
     if (!deviceId) return;
-    res.json({ items: saved.fillLabels(saved.listSaved(deviceId), db.labelsByTrackIds), dislikes: saved.listDislikes(deviceId) });
+    // CRATE_PLAYLISTS=1 only: the order the tester dragged their Saved list into. Off, the list comes back newest first, exactly as before.
+    const list = process.env.CRATE_PLAYLISTS === "1" ? saved.applySavedOrder(deviceId, saved.listSaved(deviceId)) : saved.listSaved(deviceId);
+    res.json({ items: saved.fillLabels(list, db.labelsByTrackIds), dislikes: saved.listDislikes(deviceId) });
   });
 
   // Upload-and-union: used the first time a browser syncs, and to recover from changes that never arrived.
@@ -560,7 +562,18 @@ async function startServer() {
     const items = Array.isArray(req.body?.items) ? req.body.items : [];
     const dislikes = Array.isArray(req.body?.dislikes) ? req.body.dislikes : [];
     const merged = saved.mergeFromClient(deviceId, items, dislikes);
-    res.json({ ...merged, items: saved.fillLabels(merged.items, db.labelsByTrackIds) });
+    const ordered = process.env.CRATE_PLAYLISTS === "1" ? saved.applySavedOrder(deviceId, merged.items) : merged.items;
+    res.json({ ...merged, items: saved.fillLabels(ordered, db.labelsByTrackIds) });
+  });
+
+  // CRATE_PLAYLISTS=1 only (404 otherwise): the order a tester dragged their Saved list into. Stored apart from the saved rows, which are not touched.
+  app.post("/api/saved/order", (req, res) => {
+    if (process.env.CRATE_PLAYLISTS !== "1") return res.status(404).json({ error: "Not available." });
+    const deviceId = savedDevice(req, res);
+    if (!deviceId) return;
+    const result = saved.setSavedOrder(deviceId, req.body?.itemIds, req.body?.updatedAt);
+    if (result === "invalid") return res.status(400).json({ error: "That isn't an order." });
+    res.json({ ok: true, ignored: result === "stale" });
   });
 
   app.post("/api/saved/add", (req, res) => {

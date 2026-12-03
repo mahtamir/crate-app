@@ -22,3 +22,8 @@ Top bar and tabs, filter bar, home, match cards, searched-track header, track pa
 
 ## Try it
 Add `CRATE_COMFORT=1` to the test copy's environment next to `CRATE_PLAYLISTS=1`, restart it, and compare with the live address (old look). Undo: remove the variable and restart.
+
+## Added after the second phone test (Mahta)
+- The test copy must run with the SAME flags as live (notably `CRATE_HIDE_SCORES=1`); a test copy without it shows the Match score box that live does not. Check live with `pm2 env 0 | grep -oE "CRATE_[A-Z_]+=1"`. The card layout with scores hidden is now checked in a browser (390px): BPM / key under the title, label on the right, copy at the bottom left, save and flag at the bottom right.
+- The copy button next to the searched track (the "chip" variant) now has the same size, corners, border and text as the copy button on the cards (comfort mode only).
+- Saved rows and playlist rows show tempo and key as one line under the artist in comfort mode, so the title keeps its width next to the drag handle.

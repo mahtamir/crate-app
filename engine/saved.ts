@@ -21,6 +21,12 @@ db.exec(`
     saved_at   TEXT NOT NULL,
     PRIMARY KEY (device_id, item_id)
   );
+  -- The order a tester dragged their Saved list into (CRATE_PLAYLISTS only). One row per device: the whole list of ids, newest write wins.
+  CREATE TABLE IF NOT EXISTS saved_order (
+    device_id   TEXT PRIMARY KEY,
+    item_ids    TEXT NOT NULL,
+    updated_at  TEXT NOT NULL
+  );
   CREATE TABLE IF NOT EXISTS disliked_matches (
     device_id   TEXT NOT NULL,
     vote_key    TEXT NOT NULL,
@@ -91,6 +97,48 @@ export function listSaved(deviceId: string): SavedItem[] {
     try { out.push(JSON.parse(r.data)); } catch { /* a corrupt row is skipped, never fatal */ }
   }
   return out;
+}
+
+/**
+ * Stores the order a device dragged its Saved list into. `updatedAt` is when the drag happened (the app's clock): a write older than the
+ * one already stored is ignored, so two quick drags that arrive out of order cannot leave the first one standing.
+ */
+export function setSavedOrder(deviceId: string, rawIds: unknown, rawUpdatedAt: unknown): "ok" | "invalid" | "stale" {
+  if (!Array.isArray(rawIds)) return "invalid";
+  const ms = typeof rawUpdatedAt === "string" ? Date.parse(rawUpdatedAt) : NaN;
+  if (!Number.isFinite(ms)) return "invalid";
+  const seen = new Set<string>();
+  const ids: string[] = [];
+  for (const v of rawIds.slice(0, MAX_SAVED_PER_DEVICE)) {
+    if (typeof v !== "string" || v.length === 0 || v.length > 100 || seen.has(v)) continue;
+    seen.add(v);
+    ids.push(v);
+  }
+  const updatedAt = new Date(ms).toISOString();
+  const existing = db.prepare("SELECT updated_at FROM saved_order WHERE device_id = ?").get(deviceId) as { updated_at: string } | undefined;
+  if (existing && existing.updated_at > updatedAt) return "stale";
+  db.prepare(
+    `INSERT INTO saved_order (device_id, item_ids, updated_at) VALUES (?, ?, ?)
+     ON CONFLICT(device_id) DO UPDATE SET item_ids = excluded.item_ids, updated_at = excluded.updated_at`
+  ).run(deviceId, JSON.stringify(ids), updatedAt);
+  return "ok";
+}
+
+/**
+ * Puts a device's saved list into the order it dragged it to. Tracks saved since then (not in the stored order) go first, newest first, the
+ * way a new save always lands; tracks in the stored order follow in that order; ids in the stored order that are no longer saved are ignored.
+ * With no stored order the list comes back exactly as given.
+ */
+export function applySavedOrder<T extends { id: string }>(deviceId: string, items: T[]): T[] {
+  const row = db.prepare("SELECT item_ids FROM saved_order WHERE device_id = ?").get(deviceId) as { item_ids: string } | undefined;
+  if (!row) return items;
+  let ids: string[];
+  try { ids = JSON.parse(row.item_ids); } catch { return items; }
+  if (!Array.isArray(ids)) return items;
+  const rank = new Map(ids.map((id, i) => [id, i]));
+  const fresh = items.filter((i) => !rank.has(i.id));
+  const ordered = items.filter((i) => rank.has(i.id)).sort((a, b) => (rank.get(a.id) as number) - (rank.get(b.id) as number));
+  return [...fresh, ...ordered];
 }
 
 export function listDislikes(deviceId: string): string[] {

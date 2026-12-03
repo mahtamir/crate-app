@@ -1,12 +1,13 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, Check, Disc, GripVertical, ListMusic, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { useSavedItems, savedItemToTrack, type SavedTrackItem } from '../lib/collections';
 import {
-  MAX_NAME_LENGTH, MAX_PLAYLISTS, MAX_ITEMS_PER_PLAYLIST, addToPlaylist, createPlaylist, deletePlaylist, moveInList, playlistSize,
+  MAX_NAME_LENGTH, MAX_PLAYLISTS, MAX_ITEMS_PER_PLAYLIST, addToPlaylist, createPlaylist, deletePlaylist, playlistSize,
   removeFromPlaylist, renamePlaylist, resolvePlaylistItems, setOpenPlaylistId, setPlaylistOrder, usePlaylists,
 } from '../lib/playlists';
 import { displayArtist } from '../lib/trackDisplay';
 import { ArtistLink } from './ArtistLink';
+import { useDragReorder, type DragHandleProps } from '../lib/useDragReorder';
 import { cn } from '../lib/utils';
 import type { Track } from '../types';
 
@@ -114,9 +115,26 @@ export const PlaylistsTab: React.FC = () => {
 
 // ---- one playlist ---------------------------------------------------------------------------------------------------------
 
-interface DragState { id: string; order: string[] }
+/** The grip on the left of a row that is dragged to reorder - the same button on a playlist track and on a saved track (see lib/useDragReorder). */
+export const DragHandle: React.FC<{ title: string; drag: DragHandleProps }> = ({ title, drag }) => (
+  <button
+    type="button"
+    {...drag}
+    className="w-8 h-10 comfort:w-10 comfort:h-10 shrink-0 flex items-center justify-center rounded-[3px] text-[#A8A8B8] hover:text-white cursor-grab active:cursor-grabbing"
+    aria-label={`Move ${title}. Use the up and down arrow keys, or drag.`}
+    title="Drag to move"
+  >
+    <GripVertical className="w-4 h-4" />
+  </button>
+);
 
-const sameOrder = (a: string[], b: string[]) => a.length === b.length && a.every((v, i) => v === b[i]);
+/** Comfort mode only: tempo and key as one line under the artist, so the title keeps the width a right-hand BPM / KEY column would have taken. */
+export const TempoKeyLine: React.FC<{ bpm: number; keyName?: string }> = ({ bpm, keyName }) => (
+  <p className="hidden comfort:flex items-baseline gap-2.5 mt-1 font-sans tabular-nums leading-none text-[12px] font-black text-white">
+    <span>{bpm}<span className="ml-1 text-[10.5px] font-bold uppercase tracking-wider text-[#A8A8B8]">BPM</span></span>
+    {keyName && <span>{keyName}<span className="ml-1 text-[10.5px] font-bold uppercase tracking-wider text-[#A8A8B8]">Key</span></span>}
+  </p>
+);
 
 export const PlaylistDetail: React.FC<{
   playlistId: string;
@@ -130,78 +148,17 @@ export const PlaylistDetail: React.FC<{
   const [renaming, setRenaming] = useState(false);
   const [draft, setDraft] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [drag, setDrag] = useState<DragState | null>(null);
-  const dragRef = useRef<DragState | null>(null);
-  const lastY = useRef(0);
-  const rows = useRef(new Map<string, HTMLElement>());
 
   // A playlist deleted on another browser while it is open: close it
   useEffect(() => { if (!playlist) setOpenPlaylistId(null); }, [playlist]);
 
-  // While a row is being dragged near the top or bottom edge of the screen, keep scrolling that way
-  useEffect(() => {
-    if (!drag) return;
-    const timer = window.setInterval(() => {
-      const box = scrollRef.current;
-      if (!box) return;
-      const r = box.getBoundingClientRect();
-      const y = lastY.current;
-      if (y < r.top + 56) box.scrollTop -= 10;
-      else if (y > r.bottom - 56) box.scrollTop += 10;
-    }, 16);
-    return () => window.clearInterval(timer);
-  }, [!!drag, scrollRef]); // eslint-disable-line react-hooks/exhaustive-deps
+  const items = playlist ? resolvePlaylistItems(playlist, saved) : [];
+  const byId = new Map(items.map((i) => [i.id, i]));
+  // Before the early return below, like every hook. The same drag as the All saved list (lib/useDragReorder).
+  const dnd = useDragReorder({ ids: items.map((i) => i.id), scrollRef, onReorder: (order) => setPlaylistOrder(playlistId, order) });
+  const shown = dnd.shownIds.map((id) => byId.get(id)).filter((i): i is SavedTrackItem => !!i);
 
   if (!playlist) return null;
-  const items = resolvePlaylistItems(playlist, saved);
-  const byId = new Map(items.map((i) => [i.id, i]));
-  const shown = drag ? drag.order.map((id) => byId.get(id)).filter((i): i is SavedTrackItem => !!i) : items;
-
-  const startDrag = (e: React.PointerEvent<HTMLElement>, id: string) => {
-    e.preventDefault();
-    e.stopPropagation();
-    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* a pointer that cannot be captured still drags while it stays on the handle */ }
-    lastY.current = e.clientY;
-    const next = { id, order: items.map((i) => i.id) };
-    dragRef.current = next;
-    setDrag(next);
-  };
-
-  const moveDrag = (e: React.PointerEvent<HTMLElement>) => {
-    const d = dragRef.current;
-    if (!d) return;
-    lastY.current = e.clientY;
-    // Where the dragged row belongs: after every other row whose middle is above the pointer
-    const others = d.order.filter((x) => x !== d.id);
-    let target = 0;
-    for (const oid of others) {
-      const el = rows.current.get(oid);
-      if (!el) continue;
-      const r = el.getBoundingClientRect();
-      if (e.clientY > r.top + r.height / 2) target++;
-    }
-    const order = [...others];
-    order.splice(target, 0, d.id);
-    if (!sameOrder(order, d.order)) {
-      const next = { id: d.id, order };
-      dragRef.current = next;
-      setDrag(next);
-    }
-  };
-
-  const endDrag = (apply: boolean) => {
-    const d = dragRef.current;
-    dragRef.current = null;
-    setDrag(null);
-    if (d && apply) setPlaylistOrder(playlist.id, d.order);
-  };
-
-  const keyMove = (e: React.KeyboardEvent<HTMLElement>, index: number) => {
-    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-    e.preventDefault();
-    const to = e.key === 'ArrowUp' ? index - 1 : index + 1;
-    setPlaylistOrder(playlist.id, moveInList(items.map((i) => i.id), index, to));
-  };
 
   const saveName = () => {
     if (draft.trim()) renamePlaylist(playlist.id, draft);
@@ -282,32 +239,18 @@ export const PlaylistDetail: React.FC<{
           <div className="flex flex-col gap-1.5">
             {shown.map((item, index) => {
               const artist = displayArtist(item.artist, item.title);
-              const dragging = drag?.id === item.id;
+              const dragging = dnd.draggingId === item.id;
               return (
                 <div
                   key={item.id}
-                  ref={(el) => { if (el) rows.current.set(item.id, el); else rows.current.delete(item.id); }}
+                  ref={dnd.rowRef(item.id)}
                   onClick={() => onOpenTrack(savedItemToTrack(item))}
                   className={cn(
                     'flex items-center gap-2 p-2.5 rounded-[4px] border-[1.5px] bg-[#041208]/80 cursor-pointer transition-colors',
                     dragging ? 'border-[#7424A9] bg-[#1a1a2e] shadow-lg relative z-10' : 'border-[#47106B]/50 hover:bg-[#1a1a2e]/50 hover:border-[#7424A9]',
                   )}
                 >
-                  <button
-                    type="button"
-                    onPointerDown={(e) => startDrag(e, item.id)}
-                    onPointerMove={moveDrag}
-                    onPointerUp={() => endDrag(true)}
-                    onPointerCancel={() => endDrag(false)}
-                    onClick={(e) => e.stopPropagation()}
-                    onKeyDown={(e) => keyMove(e, index)}
-                    style={{ touchAction: 'none' }}
-                    className="w-8 h-10 comfort:w-10 comfort:h-10 shrink-0 flex items-center justify-center rounded-[3px] text-[#A8A8B8] hover:text-white cursor-grab active:cursor-grabbing"
-                    aria-label={`Move ${item.title}. Use the up and down arrow keys, or drag.`}
-                    title="Drag to move"
-                  >
-                    <GripVertical className="w-4 h-4" />
-                  </button>
+                  <DragHandle title={item.title} drag={dnd.handleProps(item.id, index)} />
                   <span className="w-4 comfort:w-5 shrink-0 text-center text-[10.5px] comfort:text-[11.5px] font-mono font-bold text-[#c99ee8] tabular-nums">{index + 1}</span>
                   <div className="w-10 h-10 rounded-[3px] overflow-hidden bg-[#1a1a2e] border-[1.5px] border-[#47106B] shrink-0 flex items-center justify-center">
                     {item.coverArt ? (
@@ -319,14 +262,15 @@ export const PlaylistDetail: React.FC<{
                   <div className="flex-1 min-w-0">
                     <p className="text-[12px] comfort:text-[13px] font-bold text-white truncate font-sans leading-tight">{item.title}</p>
                     <p className="text-[10.5px] comfort:text-[11.5px] text-[#A8A8B8] font-sans mt-0.5 truncate"><ArtistLink name={artist.name} trackId={item.id} /></p>
+                    <TempoKeyLine bpm={item.bpm} keyName={item.key} />
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
-                    <div className="flex flex-col items-center min-w-[26px] comfort:min-w-[36px]">
+                    <div className="flex flex-col items-center min-w-[26px] comfort:hidden">
                       <span className="text-[11px] comfort:text-[12px] font-black text-white tabular-nums leading-none">{item.bpm}</span>
                       <span className="text-[7px] comfort:text-[10.5px] font-bold uppercase tracking-wider text-[#A8A8B8] mt-0.5">BPM</span>
                     </div>
                     {item.key && (
-                      <div className="flex flex-col items-center min-w-[26px] comfort:min-w-[36px]">
+                      <div className="flex flex-col items-center min-w-[26px] comfort:hidden">
                         <span className="text-[11px] comfort:text-[12px] font-black text-white tabular-nums leading-none">{item.key}</span>
                         <span className="text-[7px] comfort:text-[10.5px] font-bold uppercase tracking-wider text-[#A8A8B8] mt-0.5">Key</span>
                       </div>
