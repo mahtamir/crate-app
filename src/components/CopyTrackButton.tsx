@@ -14,7 +14,7 @@ const COPIED_MS = 1500;
 // flash rather than a new colour.
 const VARIANTS: Record<CopyVariant, { base: string; idle: string; copied: string; failed: string; icon: string }> = {
   card: {
-    base: 'min-h-[28px] comfort:min-h-[40px] min-w-[74px] comfort:min-w-[80px] px-2 rounded-[4px] text-[10px] comfort:text-[11.5px] font-sans font-bold uppercase tracking-wider border-[1.5px] flex items-center justify-center gap-1 transition-colors cursor-pointer',
+    base: 'min-h-[28px] comfort:min-h-[36px] min-w-[74px] comfort:min-w-[76px] px-2 rounded-[4px] text-[10px] comfort:text-[11.5px] font-sans font-bold uppercase tracking-wider border-[1.5px] flex items-center justify-center gap-1 transition-colors cursor-pointer',
     idle: 'border-[#1F6131]/60 bg-[#1F6131]/20 text-[#2ebd54] hover:bg-[#1F6131] hover:text-white',
     copied: 'border-[#2ebd54] bg-[#2ebd54]/30 text-[#2ebd54]',
     failed: 'border-[#C96470] bg-[#C96470]/20 text-[#C96470]',
@@ -36,7 +36,7 @@ const VARIANTS: Record<CopyVariant, { base: string; idle: string; copied: string
     icon: 'w-4 h-4',
   },
   chip: {
-    base: 'px-1.5 py-0.5 comfort:min-h-[40px] comfort:min-w-[80px] comfort:px-2 comfort:rounded-[4px] comfort:border-[1.5px] min-w-[62px] rounded-[2px] text-[9.5px] comfort:text-[11.5px] font-sans font-bold uppercase tracking-wider border flex items-center justify-center gap-1 transition-colors cursor-pointer',
+    base: 'px-1.5 py-0.5 comfort:min-h-[36px] comfort:min-w-[76px] comfort:px-2 comfort:rounded-[4px] comfort:border-[1.5px] min-w-[62px] rounded-[2px] text-[9.5px] comfort:text-[11.5px] font-sans font-bold uppercase tracking-wider border flex items-center justify-center gap-1 transition-colors cursor-pointer',
     idle: 'bg-[#1F6131]/20 border-[#1F6131] text-[#2ebd54] hover:bg-[#1F6131] hover:text-white comfort:border-[#1F6131]/60',
     copied: 'bg-[#2ebd54]/30 border-[#2ebd54] text-[#2ebd54]',
     failed: 'bg-[#C96470]/20 border-[#C96470] text-[#C96470]',

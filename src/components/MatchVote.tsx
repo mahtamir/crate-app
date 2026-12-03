@@ -106,7 +106,7 @@ export const MatchVote: React.FC<MatchVoteProps> = ({ item, query, artist, title
     window.setTimeout(() => setPanel(null), 450);
   };
 
-  const box = size === 'sm' ? 'w-7 h-7 comfort:w-10 comfort:h-10' : size === 'icon' ? 'w-9 h-9 comfort:w-10 comfort:h-10' : 'w-11 h-11 min-w-[44px] min-h-[44px]';
+  const box = size === 'sm' ? 'w-7 h-7 comfort:w-9 comfort:h-9' : size === 'icon' ? 'w-9 h-9 comfort:w-10 comfort:h-10' : 'w-11 h-11 min-w-[44px] min-h-[44px]';
   const icon = size === 'sm' ? 'w-3.5 h-3.5' : size === 'icon' ? 'w-4 h-4' : 'w-5 h-5';
   const btn = 'flex items-center justify-center rounded-[4px] border-[1.5px] transition-colors cursor-pointer shrink-0';
   const idle = 'bg-[#041208] border-[#47106B]/60 text-[#A8A8B8] hover:text-white hover:border-[#7424A9]';
