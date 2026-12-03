@@ -1,12 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { Play, Pause, Disc, Loader2, VolumeX, ExternalLink } from 'lucide-react';
-import { Track } from '../types';
+import { Track, SeedTrackData } from '../types';
 import { audioEngine } from '../lib/audioEngine';
 import type { TrackSections, BandPeaks } from '../lib/audioAnalyzer';
 import { WaveformPlayhead } from './WaveformPlayhead';
 import { useSegmentZoom } from '../lib/useSegmentZoom';
 import { Score } from './ScoreBadges';
 import { MatchVote } from './MatchVote';
+import { BookmarkButton } from './BookmarkButton';
 import { CopyTrackButton } from './CopyTrackButton';
 import { trackToSavedItem } from '../lib/collections';
 import { displayArtist } from '../lib/trackDisplay';
@@ -31,6 +32,9 @@ interface TrackCardProps {
   onSeek?: (ratio: number) => void;
   /** The searched track, so the card can show how this one mixes with it (tempo gap, key relation). Left out: nothing extra is drawn. */
   against?: { bpm: number; key?: string | null } | null;
+  /** The searched track itself, drawn as this same card (comfort mode): a "your search" banner on top, a save button where a match has save and the
+   *  not-a-match flag, and nothing about matching. `track` is the seed turned into a Track; its play and seek go through the same handlers as any card. */
+  seed?: SeedTrackData | null;
 }
 
 export const TrackCard: React.FC<TrackCardProps> = ({
@@ -44,6 +48,7 @@ export const TrackCard: React.FC<TrackCardProps> = ({
   onCardTap,
   onSeek,
   against,
+  seed = null,
 }) => {
   // Dynamic waveform calculation
   // Empty until the real preview audio has been decoded; nothing is drawn from made-up data
@@ -83,7 +88,10 @@ export const TrackCard: React.FC<TrackCardProps> = ({
   // With scores hidden, the save and flag buttons take the score's place at the top right instead of sitting in
   // the bottom row. The score is still on the track (match_score); it is only not drawn.
   const hideScores = useHideScores();
-  const vote = (
+  // The searched track is saved under its real library id (its Track form carries a stand-in id), and it is not a match, so there is no flag.
+  const vote = seed ? (
+    <BookmarkButton item={trackToSavedItem(track, seed.id, searchQuery)} size="sm" />
+  ) : (
     <MatchVote
       item={trackToSavedItem(track, undefined, searchQuery)}
       query={searchQuery}
@@ -106,9 +114,29 @@ export const TrackCard: React.FC<TrackCardProps> = ({
         "group relative flex flex-col p-3 md:p-4 md:gap-0.5 rounded-[4px] border-[1.5px] transition-all cursor-pointer bg-[#041208]",
         isPlaying
           ? "border-[#1F6131] bg-[#1a1a2e]/90 shadow-md"
-          : "border-[#47106B] hover:border-[#7424A9] bg-[#041208]/80 hover:bg-[#1a1a2e]/50"
+          : seed
+            ? "border-[#7424A9] hover:border-[#9b39df] bg-[#13091e]"
+            : "border-[#47106B] hover:border-[#7424A9] bg-[#041208]/80 hover:bg-[#1a1a2e]/50"
       )}
     >
+      {/* The searched track: say so, the way the old reference header did */}
+      {seed && (
+        <div className="flex items-center justify-between gap-2 mb-2">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="px-1.5 py-0.5 rounded-[2px] bg-[#7424A9] text-white text-[9px] comfort:text-[10.5px] font-sans font-black uppercase tracking-widest border border-[#9b39df] whitespace-nowrap">
+              Your Search
+            </span>
+            <span className="text-[10px] comfort:text-[11.5px] font-mono font-bold text-[#A8A8B8] uppercase tracking-wider whitespace-nowrap">
+              Reference Point
+            </span>
+          </div>
+          {seed.genre_inferred && (
+            <span className="text-[9.5px] comfort:text-[10.5px] font-mono text-[#2ebd54] font-bold uppercase truncate max-w-[130px]">
+              {seed.genre_inferred}
+            </span>
+          )}
+        </div>
+      )}
       {/* Top Main Row: Artwork + Title/Artist/Label + Right BPM & Minimal Confidence Radar */}
       <div className="flex items-center gap-2.5">
         {/* Album Art with Play/Pause Audition Trigger */}
@@ -170,13 +198,20 @@ export const TrackCard: React.FC<TrackCardProps> = ({
             {track.title}
           </h4>
           <p className="text-[11.5px] comfort:text-[12px] md:text-[12.5px] text-[#A8A8B8] mt-0.5 font-sans min-w-0">
-            <ArtistLink name={artist.name} trackId={track.id} />
+            <ArtistLink name={artist.name} trackId={seed ? seed.id : track.id} />
           </p>
 
           {/* Confident AI-Inferred Genre Tags (Only displayed if high confidence) */}
           {confidentGenreTags && (
             <p className="text-[9.5px] comfort:text-[10.5px] text-[#A8A8B8]/90 font-mono truncate mt-1 tracking-tight">
               {confidentGenreTags.join(', ')}
+            </p>
+          )}
+
+          {/* The searched track with scores showing: the right-hand columns have no room for the label, so it sits under the artist */}
+          {seed && !hideScores && track.label && track.label.trim() && (
+            <p className="text-[10.5px] comfort:text-[11.5px] font-mono uppercase tracking-wide text-[#c99ee8] mt-0.5 min-w-0">
+              <LabelLink label={track.label} />
             </p>
           )}
 
@@ -279,7 +314,7 @@ export const TrackCard: React.FC<TrackCardProps> = ({
       >
         {/* Copy + Save */}
         <div className="flex items-center gap-1.5">
-          <CopyTrackButton artist={artist.name} title={track.title} trackId={track.id} query={searchQuery} variant="card" />
+          <CopyTrackButton artist={artist.name} title={track.title} trackId={seed ? undefined : track.id} query={searchQuery} variant="card" />
           {/* Straight to Spotify from the list, next to COPY: the two ways to leave with the track.
               Desktop only. On a phone this row is already full, and a fourth button pushed the last
               section button off the screen edge - the phone keeps Spotify where it was, in the track's

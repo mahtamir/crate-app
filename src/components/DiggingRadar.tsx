@@ -11,7 +11,7 @@ import { LabelsDoor } from './LabelsDoor';
 import { FollowerFilterOption, SortOption } from './CompactFilterBar';
 import { seedTrackToTrack } from '../lib/trackDisplay';
 import { artistSize, SIZE_RANGE } from '../lib/artistSize';
-import { useHideScores, useNewHome, useLabelPages, useArtistPages } from '../lib/uiFlags';
+import { useHideScores, useNewHome, useLabelPages, useArtistPages, useComfort } from '../lib/uiFlags';
 import { TONE_DOT, pitchGap } from '../lib/mix';
 
 interface DiggingRadarProps {
@@ -173,6 +173,8 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
 
   const hideScores = useHideScores();
   const newHome = useNewHome();
+  // Comfort mode draws the searched track as the same card a match is (see TrackCard's `seed`); off, it is the reference header it always was.
+  const comfort = useComfort();
   // The doors only work if their destination is also on - no point pointing at a page that 404s.
   const labelPagesOn = useLabelPages();
   const artistPagesOn = useArtistPages();
@@ -301,7 +303,24 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
       {!isSearching && (tracks.length > 0 || seedTrack) && (
         <div className="flex flex-col gap-2 pb-24">
           {/* SEED TRACK CARD: Distinct Reference Display with Audio Preview */}
-          {seedTrack && (
+          {seedTrack && comfort && (() => {
+            const seedAsTrack = seedTrackToTrack(seedTrack);
+            return (
+              <TrackCard
+                track={seedAsTrack}
+                seed={seedTrack}
+                searchQuery={searchQuery}
+                isPlaying={isSeedPlaying}
+                isLoading={isSeedLoading}
+                auditionPhase={isSeedPlaying ? auditionPhase : null}
+                auditionProgress={isSeedPlaying ? auditionProgress : 0}
+                onTapAudition={() => onToggleSeedAudition?.(seedTrack)}
+                onCardTap={() => onOpenFullScreen(seedAsTrack)}
+                onSeek={onSeekTrack ? (ratio) => onSeekTrack(seedAsTrack, ratio) : undefined}
+              />
+            );
+          })()}
+          {seedTrack && !comfort && (
             <SeedTrackHeader
               seedTrack={seedTrack}
               isPlaying={isSeedPlaying}
