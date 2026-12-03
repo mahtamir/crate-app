@@ -32,7 +32,7 @@ export const ArtistsFoundRow: React.FC = () => {
   return (
     <div data-home="artists" className="w-full">
       <div className="flex items-center justify-between mb-2">
-        <span className="text-[10px] comfort:text-[12px] font-sans font-black uppercase tracking-wider text-[#A8A8B8]">
+        <span className="text-[10px] comfort:text-[11.5px] font-sans font-black uppercase tracking-wider text-[#A8A8B8]">
           Artists in Rotation
         </span>
       </div>
@@ -58,7 +58,7 @@ export const ArtistsFoundRow: React.FC = () => {
                 <Disc className="w-5 h-5 text-[#A8A8B8] group-hover:text-[#2ebd54] transition-colors" />
               )}
             </div>
-            <span className="text-[10.5px] comfort:text-[12px] font-sans font-semibold text-white truncate w-full text-center">{name}</span>
+            <span className="text-[10.5px] comfort:text-[11.5px] font-sans font-semibold text-white truncate w-full text-center">{name}</span>
           </button>
         ))}
       </div>

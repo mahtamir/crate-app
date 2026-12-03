@@ -62,7 +62,7 @@ export const TopSearchBar: React.FC<TopSearchBarProps> = ({
             placeholder="Artist and track title..."
             // 16px+ so iOS/Android don't auto-zoom the page on focus (anything smaller triggers it,
             // and once zoomed in, pinch-to-zoom-out doesn't reliably work until a full page reload)
-            className="w-full h-10 min-h-[40px] comfort:h-12 comfort:min-h-[48px] comfort:pr-12 bg-[#041208]/90 border-[1.5px] border-[#47106B] rounded-[4px] pl-9 pr-9 text-[16px] text-white placeholder-[#A8A8B8]/60 focus:outline-none focus:border-[#1F6131] transition-colors font-sans tracking-tight"
+            className="w-full h-10 min-h-[40px] comfort:h-12 comfort:min-h-[44px] comfort:pr-12 bg-[#041208]/90 border-[1.5px] border-[#47106B] rounded-[4px] pl-9 pr-9 text-[16px] text-white placeholder-[#A8A8B8]/60 focus:outline-none focus:border-[#1F6131] transition-colors font-sans tracking-tight"
           />
 
           {/* Clear / Spinner icon */}
@@ -74,7 +74,7 @@ export const TopSearchBar: React.FC<TopSearchBarProps> = ({
             <button
               type="button"
               onClick={() => (onClear ? onClear() : setVibe(''))}
-              className="absolute right-3 comfort:right-1.5 w-6 h-6 comfort:w-11 comfort:h-11 flex items-center justify-center text-[#A8A8B8] hover:text-white cursor-pointer"
+              className="absolute right-3 comfort:right-1.5 w-6 h-6 comfort:w-10 comfort:h-10 flex items-center justify-center text-[#A8A8B8] hover:text-white cursor-pointer"
               aria-label="Clear search"
             >
               <X className="w-3.5 h-3.5" />
@@ -84,24 +84,24 @@ export const TopSearchBar: React.FC<TopSearchBarProps> = ({
           {/* Recent searches: shown when the (empty) search bar is focused */}
           {showHistory && (
             <div className="absolute top-[calc(100%+4px)] left-0 right-0 bg-[#0e0e1a] border-[1.5px] border-[#47106B] rounded-[4px] shadow-xl z-40 overflow-hidden">
-              <div className="px-3 py-1.5 text-[9px] comfort:text-[11px] font-sans font-bold uppercase tracking-widest text-[#A8A8B8] border-b border-[#47106B]/40">
+              <div className="px-3 py-1.5 text-[9px] comfort:text-[10.5px] font-sans font-bold uppercase tracking-widest text-[#A8A8B8] border-b border-[#47106B]/40">
                 Recent Searches
               </div>
               {history.map((query) => (
                 <div
                   key={query}
                   onClick={() => onSelectHistory(query)}
-                  className="flex items-center gap-2 px-3 py-2 comfort:min-h-[48px] hover:bg-[#1a1a2e] cursor-pointer"
+                  className="flex items-center gap-2 px-3 py-2 comfort:min-h-[44px] hover:bg-[#1a1a2e] cursor-pointer"
                 >
                   <Clock className="w-3.5 h-3.5 text-[#A8A8B8] shrink-0" />
-                  <span className="flex-1 min-w-0 truncate text-[12px] comfort:text-[14px] text-white font-sans">{query}</span>
+                  <span className="flex-1 min-w-0 truncate text-[12px] comfort:text-[13px] text-white font-sans">{query}</span>
                   <button
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       removeSearch(query);
                     }}
-                    className="shrink-0 w-5 h-5 comfort:w-11 comfort:h-11 flex items-center justify-center text-[#A8A8B8]/60 hover:text-white cursor-pointer"
+                    className="shrink-0 w-5 h-5 comfort:w-10 comfort:h-10 flex items-center justify-center text-[#A8A8B8]/60 hover:text-white cursor-pointer"
                     aria-label={`Remove "${query}" from recent searches`}
                   >
                     <X className="w-3 h-3" />

@@ -57,7 +57,7 @@ export const TodaysPick: React.FC<TodaysPickProps> = ({
       {/* The cat perches on the toast's top edge, its name beside it */}
       <div className="absolute top-0 left-3 flex items-end gap-2 h-[17px]">
         <img src="/kit/cat-peek.svg" alt="" className="h-[17px] w-[29px] shrink-0" />
-        <span className="text-[9px] comfort:text-[11px] leading-none pb-px font-sans font-black uppercase tracking-[0.18em] text-[#A8A8B8]">Mahta's pick</span>
+        <span className="text-[9px] comfort:text-[10.5px] leading-none pb-px font-sans font-black uppercase tracking-[0.18em] text-[#A8A8B8]">Mahta's pick</span>
       </div>
 
       <div
@@ -71,7 +71,7 @@ export const TodaysPick: React.FC<TodaysPickProps> = ({
         <div className="flex items-center gap-3 px-3 py-2">
           <div
             onClick={(e) => { e.stopPropagation(); if (hasPreview) onToggleAudition(track); }}
-            className={cn('relative w-10 h-10 comfort:w-11 comfort:h-11 rounded-[3px] overflow-hidden bg-[#0e0e1a] border-[1.5px] border-[#47106B] shrink-0 flex items-center justify-center', hasPreview ? 'cursor-pointer' : 'cursor-default')}
+            className={cn('relative w-10 h-10 comfort:w-10 comfort:h-10 rounded-[3px] overflow-hidden bg-[#0e0e1a] border-[1.5px] border-[#47106B] shrink-0 flex items-center justify-center', hasPreview ? 'cursor-pointer' : 'cursor-default')}
             title={!hasPreview ? 'No preview available for this track' : isPlaying ? 'Pause audition' : 'Audition full track'}
           >
             {track.coverArt
@@ -95,13 +95,13 @@ export const TodaysPick: React.FC<TodaysPickProps> = ({
           <button
             type="button"
             onClick={(e) => { e.stopPropagation(); if (item) toggleSaved(item); }}
-            className="shrink-0 w-8 comfort:w-11 py-2 -my-2 flex flex-col items-center gap-0.5 text-crate-pink cursor-pointer hover:opacity-80 transition-opacity"
+            className="shrink-0 w-8 comfort:w-10 py-2 -my-2 flex flex-col items-center gap-0.5 text-crate-pink cursor-pointer hover:opacity-80 transition-opacity"
             title={saved ? 'Saved' : 'Save track'}
             aria-label={saved ? 'Remove from Saved' : 'Save track'}
             aria-pressed={saved}
           >
             {saved ? <KitHeartFilled className="w-5 h-5" /> : <KitHeart className="w-5 h-5" />}
-            <span data-home="pick-likes" className="text-[10px] comfort:text-[12px] leading-none font-sans font-semibold tabular-nums text-[#A8A8B8]/80">{count}</span>
+            <span data-home="pick-likes" className="text-[10px] comfort:text-[11.5px] leading-none font-sans font-semibold tabular-nums text-[#A8A8B8]/80">{count}</span>
           </button>
         </div>
 

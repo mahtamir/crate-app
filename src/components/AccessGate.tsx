@@ -159,7 +159,7 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
             </div>
           ) : step === 'welcome' ? (
             <>
-              <div className="self-center px-3 py-1.5 rounded-[3px] bg-[#7424A9] border border-[#9b39df] text-white text-[10px] comfort:text-[12px] font-black uppercase tracking-[3px]">
+              <div className="self-center px-3 py-1.5 rounded-[3px] bg-[#7424A9] border border-[#9b39df] text-white text-[10px] comfort:text-[11.5px] font-black uppercase tracking-[3px]">
                 You're Invited
               </div>
               <h1 className="text-center text-[26px] font-black uppercase tracking-tight leading-[1.15]">
@@ -185,7 +185,7 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
                 <button
                   type="button"
                   onClick={() => { setPitchAlreadyShown(true); setStep('code'); }}
-                  className="w-full h-[46px] comfort:h-[52px] border-[1.5px] border-[#47106B] rounded-[4px] text-[#A8A8B8] hover:text-white text-[12px] comfort:text-[14px] font-extrabold uppercase tracking-[2px]"
+                  className="w-full h-[46px] comfort:h-[52px] border-[1.5px] border-[#47106B] rounded-[4px] text-[#A8A8B8] hover:text-white text-[12px] comfort:text-[13px] font-extrabold uppercase tracking-[2px]"
                 >
                   I Have An Invite Code
                 </button>
@@ -193,7 +193,7 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
             </>
           ) : step === 'code' ? (
             <>
-              <div className="self-center px-3 py-1.5 rounded-[3px] bg-[#7424A9] border border-[#9b39df] text-white text-[10px] comfort:text-[12px] font-black uppercase tracking-[3px]">
+              <div className="self-center px-3 py-1.5 rounded-[3px] bg-[#7424A9] border border-[#9b39df] text-white text-[10px] comfort:text-[11.5px] font-black uppercase tracking-[3px]">
                 You're Invited
               </div>
               {!pitchAlreadyShown && (
@@ -212,7 +212,7 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
               <div className="h-px bg-[#47106B]/40 max-w-[300px] w-full mx-auto" />
 
               <form onSubmit={handleCheckCode} className="flex flex-col items-center gap-3">
-                <span className="text-[10px] comfort:text-[12px] font-black uppercase tracking-[3px] text-[#A8A8B8]">Your Access Code</span>
+                <span className="text-[10px] comfort:text-[11.5px] font-black uppercase tracking-[3px] text-[#A8A8B8]">Your Access Code</span>
                 <input
                   type="text"
                   value={code}
@@ -238,14 +238,14 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
               <button
                 type="button"
                 onClick={() => { setPitchAlreadyShown(true); setStep('pass'); setError(null); }}
-                className="text-[11.5px] comfort:text-[12px] text-[#A8A8B8] hover:text-white underline decoration-dotted self-center comfort:min-h-[44px] comfort:px-3"
+                className="text-[11.5px] comfort:text-[12px] text-[#A8A8B8] hover:text-white underline decoration-dotted self-center comfort:min-h-[40px] comfort:px-3"
               >
                 Already in the beta? Use your pass
               </button>
             </>
           ) : step === 'confirm' ? (
             <>
-              <div className="self-center px-3 py-1.5 rounded-[3px] bg-[#7424A9] border border-[#9b39df] text-white text-[10px] comfort:text-[12px] font-black uppercase tracking-[3px]">
+              <div className="self-center px-3 py-1.5 rounded-[3px] bg-[#7424A9] border border-[#9b39df] text-white text-[10px] comfort:text-[11.5px] font-black uppercase tracking-[3px]">
                 You're Invited
               </div>
               {!pitchAlreadyShown && (
@@ -284,7 +284,7 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
             </>
           ) : step === 'pass' ? (
             <>
-              <div className="self-center px-3 py-1.5 rounded-[3px] bg-[#7424A9] border border-[#9b39df] text-white text-[10px] comfort:text-[12px] font-black uppercase tracking-[3px]">
+              <div className="self-center px-3 py-1.5 rounded-[3px] bg-[#7424A9] border border-[#9b39df] text-white text-[10px] comfort:text-[11.5px] font-black uppercase tracking-[3px]">
                 Welcome Back
               </div>
               <h1 className="text-center text-[26px] font-black uppercase tracking-tight leading-[1.15]">
@@ -299,7 +299,7 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
               <div className="h-px bg-[#47106B]/40 max-w-[300px] w-full mx-auto" />
 
               <form onSubmit={handlePassLogin} className="flex flex-col items-center gap-3">
-                <span className="text-[10px] comfort:text-[12px] font-black uppercase tracking-[3px] text-[#A8A8B8]">Your Beta Pass</span>
+                <span className="text-[10px] comfort:text-[11.5px] font-black uppercase tracking-[3px] text-[#A8A8B8]">Your Beta Pass</span>
                 <input
                   type="text"
                   inputMode="numeric"
@@ -328,7 +328,7 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
               <button
                 type="button"
                 onClick={() => { setStep('code'); setError(null); }}
-                className="text-[11.5px] comfort:text-[12px] text-[#A8A8B8] hover:text-white underline decoration-dotted self-center comfort:min-h-[44px] comfort:px-3"
+                className="text-[11.5px] comfort:text-[12px] text-[#A8A8B8] hover:text-white underline decoration-dotted self-center comfort:min-h-[40px] comfort:px-3"
               >
                 Use an invite code instead
               </button>
@@ -336,7 +336,7 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
           ) : (
             <>
               <div className="self-center inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[3px] bg-[#7424A9]/20 border border-[#7424A9]/60">
-                <span className="text-[10px] comfort:text-[12px] font-extrabold uppercase tracking-wider text-[#c99ee8]">Code accepted</span>
+                <span className="text-[10px] comfort:text-[11.5px] font-extrabold uppercase tracking-wider text-[#c99ee8]">Code accepted</span>
               </div>
               <div className="flex flex-col gap-2.5 text-center">
                 <h1 className="text-[22px] font-black uppercase tracking-tighter">One Quick Thing</h1>
@@ -370,7 +370,7 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
           )}
 
           {error && (
-            <p className="text-[12px] comfort:text-[14px] text-center text-[#C96470] leading-snug">{error}</p>
+            <p className="text-[12px] comfort:text-[13px] text-center text-[#C96470] leading-snug">{error}</p>
           )}
         </div>
 

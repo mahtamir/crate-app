@@ -51,7 +51,7 @@ export const LabelsDoor: React.FC = () => {
               ) : (
                 <span className="text-[13px] comfort:text-[14px] font-black uppercase">Labels</span>
               )}
-              <button type="button" onClick={() => setOpen(false)} className="w-7 h-7 comfort:w-11 comfort:h-11 flex items-center justify-center text-[#A8A8B8] hover:text-white" aria-label="Close">
+              <button type="button" onClick={() => setOpen(false)} className="w-7 h-7 comfort:w-10 comfort:h-10 flex items-center justify-center text-[#A8A8B8] hover:text-white" aria-label="Close">
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -60,9 +60,9 @@ export const LabelsDoor: React.FC = () => {
             ) : (
             <div className="flex-1 overflow-y-auto px-4 py-3">
               {labels === null ? (
-                <p className="text-[12px] comfort:text-[14px] text-[#A8A8B8] py-6 text-center font-sans">Loading…</p>
+                <p className="text-[12px] comfort:text-[13px] text-[#A8A8B8] py-6 text-center font-sans">Loading…</p>
               ) : labels.length === 0 ? (
-                <p className="text-[12px] comfort:text-[14px] text-[#A8A8B8] py-6 text-center font-sans">No labels deep enough to browse yet.</p>
+                <p className="text-[12px] comfort:text-[13px] text-[#A8A8B8] py-6 text-center font-sans">No labels deep enough to browse yet.</p>
               ) : (
                 <div className="flex flex-col gap-1.5 pb-4">
                   {labels.map((l) => (
@@ -70,10 +70,10 @@ export const LabelsDoor: React.FC = () => {
                       key={l.label}
                       type="button"
                       onClick={() => { openLabelPage(l.label); setOpen(false); }}
-                      className="p-2.5 comfort:min-h-[48px] rounded-[4px] bg-[#1a1a2e] border-[1.5px] border-[#47106B] hover:border-[#1F6131] hover:bg-[#1F6131]/10 text-left transition-colors cursor-pointer flex items-center justify-between"
+                      className="p-2.5 comfort:min-h-[44px] rounded-[4px] bg-[#1a1a2e] border-[1.5px] border-[#47106B] hover:border-[#1F6131] hover:bg-[#1F6131]/10 text-left transition-colors cursor-pointer flex items-center justify-between"
                     >
-                      <span className="text-[12.5px] comfort:text-[14px] font-sans font-bold text-white truncate">{l.label}</span>
-                      <span className="text-[10px] comfort:text-[12px] font-mono text-[#A8A8B8] shrink-0 ml-2">{l.artists} artists</span>
+                      <span className="text-[12.5px] comfort:text-[13px] font-sans font-bold text-white truncate">{l.label}</span>
+                      <span className="text-[10px] comfort:text-[11.5px] font-mono text-[#A8A8B8] shrink-0 ml-2">{l.artists} artists</span>
                     </button>
                   ))}
                 </div>

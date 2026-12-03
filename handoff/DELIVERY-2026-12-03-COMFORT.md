@@ -8,8 +8,8 @@ Mahta: text, sizes and paddings are too small and hard to tap on a phone. Audit:
 ## How it works
 - `CRATE_COMFORT=1` on the server -> `/api/ui-config` says `comfort:true` -> the app puts the class `comfort` on `<html>` (and remembers it in localStorage `crate.comfort.v1` so there is no flash of old sizes; the server's answer still decides each open).
 - `src/index.css` defines a Tailwind variant `comfort:`. Every class that changes has a twin next to it, e.g. `text-[10.5px] comfort:text-[12px]`, `h-7 comfort:h-11`. No `comfort` class on the page = the twins do nothing = identical to before.
-- Rules: text never under 12px except tiny uppercase captions (11px); body 14px; titles 16px; every tappable thing at least 44px tall with at least 8px between neighbours. Text mapping: <=9.5 -> 11, 10-11.5 -> 12, 12-13.5 -> 14, 14-15 -> 16, 16+ unchanged.
-- Where bigger text would squeeze the song title, the layout changes only in comfort mode: a match card's BPM / key / match score drop to their own line under the title; the filter tabs stack label over value; the sound panel's bars drop under their label and value.
+- Rules (middle setting, after Mahta found the first version too big): text one half-step up from today (small captions 10.5-11.5px, small text 12px, body 13-14px, titles 15px); every tappable thing at least 40px tall (the first version used 44px and made cards messy). Original-to-comfort map: <=9.5 -> 10.5, 10-10.5 -> 11.5, 11-11.5 -> 12, 12-12.5 -> 13, 13-13.5 -> 14, 14+ -> 15.
+- Where bigger text would squeeze the song title, the layout changes only in comfort mode: the match score on a card becomes a small column like BPM and key (value on top, "MATCH" under it); the filter tabs stack label over value; the sound panel bars drop under their label and value.
 
 ## Round 1 covered (24 files)
 Top bar and tabs, filter bar, home, match cards, searched-track header, track page and mini player, Saved and playlists, sign-in, "which did you mean" picker, label door, tags, shared buttons (copy / save / not-a-match), artist and label links.
@@ -17,7 +17,7 @@ Top bar and tabs, filter bar, home, match cards, searched-track header, track pa
 
 ## Checked
 - Typecheck and build pass.
-- Browser at 390px against the real server with made-up tracks (search answered with a fixed fake list), switch off vs on, five screens (home, results, track page, Saved, Playlists): buttons/links smaller than 44px: **off 7/24/30/27/9 -> on 0/0/0/0/0**; no sideways overflow in either. The "off" run is the known-answer control (it must report many small ones, and does).
+- Browser at 390px against the real server with made-up tracks (search answered with a fixed fake list), switch off vs on, five screens (home, results, track page, Saved, Playlists): buttons/links smaller than 40px (measured at the 44px first version: off 7/24/30/27/9 -> on 0; re-measured at 40px after the middle setting: on 0 on all five); no sideways overflow in either. The "off" run is the known-answer control (it must report many small ones, and does).
 - **Not checked:** `CRATE_HIDE_SCORES` layout (match card with scores hidden), a phone narrower than 390px, a real phone, the sign-in screens in a browser, the label/artist pages (Round 2). Text sizes were set by rule, not measured per element in the browser.
 
 ## Try it

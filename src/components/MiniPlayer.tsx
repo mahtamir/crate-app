@@ -86,10 +86,10 @@ export const MiniPlayer: React.FC<MiniPlayerProps> = ({
       {/* Title & Artist & Mini Waveform */}
       <div className="flex-1 min-w-0 flex flex-col justify-center">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[12.5px] comfort:text-[14px] font-bold text-white tracking-tight truncate block font-sans">
+          <span className="text-[12.5px] comfort:text-[13px] font-bold text-white tracking-tight truncate block font-sans">
             {track.title}
           </span>
-          <span className="text-[10px] comfort:text-[12px] font-sans text-[#A8A8B8] tabular-nums shrink-0 font-bold">
+          <span className="text-[10px] comfort:text-[11.5px] font-sans text-[#A8A8B8] tabular-nums shrink-0 font-bold">
             {track.bpm} BPM
           </span>
         </div>
@@ -130,7 +130,7 @@ export const MiniPlayer: React.FC<MiniPlayerProps> = ({
 
       {/* Expand Chevron Icon */}
       <div
-        className="w-7 h-7 comfort:w-11 comfort:h-11 flex items-center justify-center text-[#A8A8B8] hover:text-white shrink-0"
+        className="w-7 h-7 comfort:w-10 comfort:h-10 flex items-center justify-center text-[#A8A8B8] hover:text-white shrink-0"
         title="Expand full player"
       >
         <ChevronUp className="w-4 h-4" />

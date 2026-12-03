@@ -110,7 +110,7 @@ export const TrackCard: React.FC<TrackCardProps> = ({
       )}
     >
       {/* Top Main Row: Artwork + Title/Artist/Label + Right BPM & Minimal Confidence Radar */}
-      <div className="flex items-center gap-2.5 comfort:flex-wrap comfort:gap-y-2">
+      <div className="flex items-center gap-2.5">
         {/* Album Art with Play/Pause Audition Trigger */}
         <div
           onClick={(e) => {
@@ -175,7 +175,7 @@ export const TrackCard: React.FC<TrackCardProps> = ({
 
           {/* Confident AI-Inferred Genre Tags (Only displayed if high confidence) */}
           {confidentGenreTags && (
-            <p className="text-[9.5px] comfort:text-[11px] text-[#A8A8B8]/90 font-mono truncate mt-1 tracking-tight">
+            <p className="text-[9.5px] comfort:text-[10.5px] text-[#A8A8B8]/90 font-mono truncate mt-1 tracking-tight">
               {confidentGenreTags.join(', ')}
             </p>
           )}
@@ -184,31 +184,31 @@ export const TrackCard: React.FC<TrackCardProps> = ({
               with the record label on the right of that line. A key or label that was not measured is left out, not shown as a dash. */}
           {hideScores && (
             <div className="flex items-center gap-x-2.5 mt-1.5 min-h-[15px] min-w-0 font-sans tabular-nums whitespace-nowrap">
-              <span className="text-[12px] comfort:text-[14px] font-black text-white leading-none">
+              <span className="text-[12px] comfort:text-[13px] font-black text-white leading-none">
                 {track.bpm}
-                <span className="ml-1 text-[8px] comfort:text-[11px] font-bold uppercase tracking-wider text-[#A8A8B8]">BPM</span>
-                {gap && gap.pct !== 0 && <span className="ml-1 text-[9.5px] comfort:text-[11px] font-semibold text-[#A8A8B8]" title={`${gap.text} than your track`}>{gap.short}</span>}
+                <span className="ml-1 text-[8px] comfort:text-[10.5px] font-bold uppercase tracking-wider text-[#A8A8B8]">BPM</span>
+                {gap && gap.pct !== 0 && <span className="ml-1 text-[9.5px] comfort:text-[10.5px] font-semibold text-[#A8A8B8]" title={`${gap.text} than your track`}>{gap.short}</span>}
               </span>
               {(track.tempo_relation === 'half' || track.tempo_relation === 'double') && (
                 <span
-                  className="text-[8px] comfort:text-[11px] font-bold uppercase tracking-wider text-[#c99ee8]"
+                  className="text-[8px] comfort:text-[10.5px] font-bold uppercase tracking-wider text-[#c99ee8]"
                   title={`Mixes at ${track.tempo_relation === 'half' ? 'half' : 'double'} time, not at the same tempo`}
                 >
                   {track.tempo_relation === 'half' ? '½ time' : '2× time'}
                 </span>
               )}
               {track.key && (
-                <span className="text-[12px] comfort:text-[14px] font-black text-white leading-none" title={keyRel ? `Key: ${keyRel.label}` : undefined}>
+                <span className="text-[12px] comfort:text-[13px] font-black text-white leading-none" title={keyRel ? `Key: ${keyRel.label}` : undefined}>
                   {/* Only a key that is risky or clashes gets a dot: on page one about nine in ten mix with yours, so a dot on those said little. */}
                   {keyRel && keyRel.tone !== 'good' && <span className={`inline-block w-1.5 h-1.5 rounded-full mr-1 align-middle ${TONE_DOT[keyRel.tone]}`} aria-hidden="true" />}
                   {track.key}
-                  <span className="ml-1 text-[8px] comfort:text-[11px] font-bold uppercase tracking-wider text-[#A8A8B8]">Key</span>
+                  <span className="ml-1 text-[8px] comfort:text-[10.5px] font-bold uppercase tracking-wider text-[#A8A8B8]">Key</span>
                 </span>
               )}
               {/* The record label, right side of the same line so the card does not grow. A long name is cut with "…"
                   (the full name is the hover title). Nothing is drawn when the label is not known. */}
               {track.label && track.label.trim() && (
-                <LabelLink label={track.label} hit="py-3 -my-3 pl-3 pr-2 -mr-2" className="ml-auto min-w-0 text-[10px] comfort:text-[12px] font-mono uppercase tracking-wide text-[#2ebd54]" />
+                <LabelLink label={track.label} hit="py-3 -my-3 pl-3 pr-2 -mr-2" className="ml-auto min-w-0 text-[10px] comfort:text-[11.5px] font-mono uppercase tracking-wide text-[#2ebd54]" />
               )}
             </div>
           )}
@@ -216,22 +216,22 @@ export const TrackCard: React.FC<TrackCardProps> = ({
 
         {/* Right Stats: BPM, Key & Match Score. With scores hidden they moved under the title and this block is gone. */}
         {!hideScores && (
-        <div className="flex items-center gap-2 shrink-0 comfort:basis-full comfort:justify-between comfort:shrink">
+        <div className="flex items-center gap-2 shrink-0">
           {/* BPM. A half/double-time match is still a real mix, but not a straight beatmatch - the
               label under the number says which, so no chip means "just beatmatch it". */}
-          <div className="flex flex-col items-center justify-center min-w-[34px] comfort:min-w-[40px] text-right">
+          <div className="flex flex-col items-center justify-center min-w-[34px] comfort:min-w-[36px] text-right">
             <span className="text-[13.5px] comfort:text-[14px] font-sans font-black text-white leading-none tabular-nums">
               {track.bpm}
             </span>
             {track.tempo_relation === 'half' || track.tempo_relation === 'double' ? (
               <span
-                className="text-[8px] comfort:text-[11px] font-sans font-bold uppercase tracking-wider text-[#c99ee8] mt-1 whitespace-nowrap"
+                className="text-[8px] comfort:text-[10.5px] font-sans font-bold uppercase tracking-wider text-[#c99ee8] mt-1 whitespace-nowrap"
                 title={`Mixes at ${track.tempo_relation === 'half' ? 'half' : 'double'} time, not at the same tempo`}
               >
                 {track.tempo_relation === 'half' ? '½ time' : '2× time'}
               </span>
             ) : (
-              <span className="text-[8px] comfort:text-[11px] font-sans font-bold uppercase tracking-wider text-[#A8A8B8] mt-1">
+              <span className="text-[8px] comfort:text-[10.5px] font-sans font-bold uppercase tracking-wider text-[#A8A8B8] mt-1">
                 BPM
               </span>
             )}
@@ -239,11 +239,11 @@ export const TrackCard: React.FC<TrackCardProps> = ({
 
           {/* Key, same visual weight as BPM (absent when the key wasn't measured) */}
           {track.key && (
-            <div className="flex flex-col items-center justify-center min-w-[34px] comfort:min-w-[40px] text-right">
+            <div className="flex flex-col items-center justify-center min-w-[34px] comfort:min-w-[36px] text-right">
               <span className="text-[13.5px] comfort:text-[14px] font-sans font-black text-white leading-none tabular-nums">
                 {track.key}
               </span>
-              <span className="text-[8px] comfort:text-[11px] font-sans font-bold uppercase tracking-wider text-[#A8A8B8] mt-1">
+              <span className="text-[8px] comfort:text-[10.5px] font-sans font-bold uppercase tracking-wider text-[#A8A8B8] mt-1">
                 Key
               </span>
             </div>
