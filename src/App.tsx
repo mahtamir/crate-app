@@ -9,6 +9,7 @@ import { DiggingRadar } from './components/DiggingRadar';
 import { MiniPlayer } from './components/MiniPlayer';
 import { FullScreenPlayer } from './components/FullScreenPlayer';
 import { ToastContainer, ToastMessage } from './components/Toast';
+import { SaveOfferBar } from './components/SaveOfferBar';
 import { InstallBanner } from './components/InstallBanner';
 import { ViewTabs, MainView } from './components/ViewTabs';
 import { SavedView } from './components/SavedView';
@@ -924,6 +925,8 @@ function MainApp({ device }: { device: DeviceInfo }) {
             />
           );
         })}
+
+        <SaveOfferBar hasDockedPlayer={!!currentTrack} />
 
         <FeedbackBubble deviceId={device.deviceId} hasDockedPlayer={!!currentTrack} />
       </div>

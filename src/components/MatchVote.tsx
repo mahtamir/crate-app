@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Bookmark, Flag } from 'lucide-react';
 import { toggleSaved, useIsSaved, SavedTrackItem } from '../lib/collections';
 import { logTrackEvent } from '../lib/tracking';
+import { noteSaveToggle } from '../lib/saveOffer';
 import { setDisliked, useIsDisliked, voteKey } from '../lib/votes';
 import { cn } from '../lib/utils';
 
@@ -71,7 +72,7 @@ export const MatchVote: React.FC<MatchVoteProps> = ({ item, query, artist, title
 
   const onSave = (e: React.MouseEvent) => {
     e.stopPropagation();
-    toggleSaved(item);
+    noteSaveToggle(item, toggleSaved(item));
     logTrackEvent(liked ? 'unlike' : 'like', detail);
   };
 

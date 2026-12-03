@@ -2,6 +2,7 @@ import React from 'react';
 import { Bookmark } from 'lucide-react';
 import { toggleSaved, useIsSaved, SavedTrackItem } from '../lib/collections';
 import { cn } from '../lib/utils';
+import { noteSaveToggle } from '../lib/saveOffer';
 
 interface BookmarkButtonProps {
   item: SavedTrackItem | null;
@@ -19,7 +20,8 @@ export const BookmarkButton: React.FC<BookmarkButtonProps> = ({ item, size = 'sm
       type="button"
       onClick={(e) => {
         e.stopPropagation();
-        toggleSaved(item);
+        // Playlists on: after a save, a playlist is offered for a few seconds (the save itself is unchanged)
+        noteSaveToggle(item, toggleSaved(item));
       }}
       className={cn(
         'flex items-center justify-center rounded-[4px] border-[1.5px] transition-colors cursor-pointer shrink-0',

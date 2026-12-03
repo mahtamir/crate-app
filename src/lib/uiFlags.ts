@@ -47,6 +47,11 @@ export function setPlaylists(value: boolean): void {
   listeners.forEach((fn) => fn());
 }
 
+/** Same answer as usePlaylistsOn, for code that is not a component. */
+export function playlistsEnabled(): boolean {
+  return playlists;
+}
+
 /** True when Saved has playlists (the server was started with CRATE_PLAYLISTS=1). Off, Saved is the plain list it always was. */
 export function usePlaylistsOn(): boolean {
   return useSyncExternalStore(subscribe, () => playlists, () => false);

@@ -5,6 +5,7 @@ import type { Track } from '../types';
 import { displayArtist } from '../lib/trackDisplay';
 import { trackToSavedItem, toggleSaved, useIsSaved } from '../lib/collections';
 import { currentDeviceId } from '../lib/savedPush';
+import { noteSaveToggle } from '../lib/saveOffer';
 import { KitHeart, KitHeartFilled } from './KitIcons';
 import { cn } from '../lib/utils';
 
@@ -94,7 +95,7 @@ export const TodaysPick: React.FC<TodaysPickProps> = ({
 
           <button
             type="button"
-            onClick={(e) => { e.stopPropagation(); if (item) toggleSaved(item); }}
+            onClick={(e) => { e.stopPropagation(); if (item) noteSaveToggle(item, toggleSaved(item)); }}
             className="shrink-0 w-8 comfort:w-10 py-2 -my-2 flex flex-col items-center gap-0.5 text-crate-pink cursor-pointer hover:opacity-80 transition-opacity"
             title={saved ? 'Saved' : 'Save track'}
             aria-label={saved ? 'Remove from Saved' : 'Save track'}

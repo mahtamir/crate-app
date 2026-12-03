@@ -298,7 +298,7 @@ export const PlaylistDetail: React.FC<{
 // ---- "add to playlist" sheet ----------------------------------------------------------------------------------------------
 
 /** Opens from the + on a saved track. Tap a playlist to put the track in it (a tick shows it is there) or tap again to take it out. */
-export const AddToPlaylistSheet: React.FC<{ item: SavedTrackItem; onClose: () => void }> = ({ item, onClose }) => {
+export const AddToPlaylistSheet: React.FC<{ item: SavedTrackItem; onClose: () => void; /** Stacking class; the save bar passes a higher one so the list shows above the full-screen player. */ layer?: string }> = ({ item, onClose, layer = 'z-[55]' }) => {
   const lists = usePlaylists();
   const [creating, setCreating] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -311,7 +311,7 @@ export const AddToPlaylistSheet: React.FC<{ item: SavedTrackItem; onClose: () =>
   };
 
   return (
-    <div className="fixed inset-0 z-[55] flex items-end justify-center bg-black/60" onClick={onClose} role="dialog" aria-modal="true" aria-label="Add to playlist">
+    <div className={cn('fixed inset-0 flex items-end justify-center bg-black/60', layer)} onClick={onClose} role="dialog" aria-modal="true" aria-label="Add to playlist">
       <div
         className="w-full max-w-md max-h-[75vh] flex flex-col rounded-t-[8px] border-[1.5px] border-b-0 border-[#47106B] bg-[#0b1a10] p-3.5"
         onClick={(e) => e.stopPropagation()}
