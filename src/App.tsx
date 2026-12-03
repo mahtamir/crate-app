@@ -25,9 +25,10 @@ import { SignOutDialog } from './components/SignOutDialog';
 import { hasUnreadNews } from './lib/whatsNew';
 import { getStoredDevice, pingDevice, fetchMyPass, DeviceInfo } from './lib/access';
 import { syncSavedWithServer } from './lib/savedSync';
+import { syncPlaylistsWithServer, useOpenPlaylistId, setOpenPlaylistId } from './lib/playlists';
 import { seedTrackToTrack } from './lib/trackDisplay';
 import { logTrackEvent } from './lib/tracking';
-import { loadUiFlags, useArtistPages } from './lib/uiFlags';
+import { loadUiFlags, useArtistPages, usePlaylistsOn } from './lib/uiFlags';
 import { useSheetStack, closeTopSheet, closeAllSheets, openArtistPage } from './lib/browse';
 import { LabelSheet } from './components/LabelSheet';
 import { ArtistSheet } from './components/ArtistSheet';
@@ -114,6 +115,13 @@ function MainApp({ device }: { device: DeviceInfo }) {
     // Saved tracks live on the server under this login, so they show up on any browser
     void syncSavedWithServer(device.deviceId);
   }, [device.deviceId]);
+
+  // Playlists (only when the server has them switched on): copied to and from the server the same way, once the switch is known.
+  const playlistsOn = usePlaylistsOn();
+  const openPlaylistId = useOpenPlaylistId();
+  useEffect(() => {
+    if (playlistsOn) void syncPlaylistsWithServer(device.deviceId);
+  }, [playlistsOn, device.deviceId]);
 
   // Core Search & Match State - starts empty to show curated genre starting points
   const [vibe, setVibe] = useState('');
@@ -292,6 +300,8 @@ function MainApp({ device }: { device: DeviceInfo }) {
   // One layer per stored search, so Back walks the dig backwards before it reaches the start screen.
   for (let i = 0; i < backSteps; i++) backLayers.push(popSearchSnapshot);
   if (activeView !== 'search') backLayers.push(() => setActiveView('search'));
+  // An open playlist closes before the Saved tab does
+  if (activeView === 'saved' && playlistsOn && openPlaylistId) backLayers.push(() => setOpenPlaylistId(null));
   if (isInvitePanelOpen) backLayers.push(() => setIsInvitePanelOpen(false));
   if (isWhatsNewOpen) backLayers.push(() => setIsWhatsNewOpen(false));
   if (isSignOutOpen) backLayers.push(() => setIsSignOutOpen(false));

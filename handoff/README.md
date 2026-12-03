@@ -10,6 +10,8 @@ people, so every file says where its facts came from and marks what is uncertain
 **Starting the scoring and ranking session? Read [NEXT-SESSION-SCORING.md](NEXT-SESSION-SCORING.md) first** (2026-10-22): reading list,
 what is done, what is unknown, the research helpers to build, and the phased plan.
 
+**Built, OFF, not live (2026-12-03): playlists inside Saved** (`CRATE_PLAYLISTS`) - see [DELIVERY-2026-12-03-PLAYLISTS.md](DELIVERY-2026-12-03-PLAYLISTS.md). Branch `claude/switches-clean`.
+
 **NEWEST (2026-11-12): read [DELIVERY-2026-11-12.md](DELIVERY-2026-11-12.md) first** - what is live, everything shipped that day (label and artist pages,
 size titles, filter chips, label facts from MusicBrainz), the jobs run and how to undo them, what is NOT finished or tested, the questions for Mahta, and a
 read-only check to paste on the server. It does not know whether fingerprint batches after 2026-10-28 were made or loaded

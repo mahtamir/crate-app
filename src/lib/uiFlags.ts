@@ -8,6 +8,7 @@ let hideScores = false;
 let labelPages = false;
 let artistPages = false;
 let newHome = false;
+let playlists = false;
 const listeners = new Set<() => void>();
 
 function subscribe(fn: () => void): () => void {
@@ -39,6 +40,17 @@ export function setNewHome(value: boolean): void {
   listeners.forEach((fn) => fn());
 }
 
+export function setPlaylists(value: boolean): void {
+  if (playlists === value) return;
+  playlists = value;
+  listeners.forEach((fn) => fn());
+}
+
+/** True when Saved has playlists (the server was started with CRATE_PLAYLISTS=1). Off, Saved is the plain list it always was. */
+export function usePlaylistsOn(): boolean {
+  return useSyncExternalStore(subscribe, () => playlists, () => false);
+}
+
 /** True when artist names are tappable and open the artist page (the server was started with CRATE_ARTIST_PAGES=1). */
 export function useArtistPages(): boolean {
   return useSyncExternalStore(subscribe, () => artistPages, () => false);
@@ -67,6 +79,7 @@ export async function loadUiFlags(): Promise<void> {
     setLabelPages(res.data?.labelPages === true);
     setArtistPages(res.data?.artistPages === true);
     setNewHome(res.data?.newHome === true);
+    setPlaylists(res.data?.playlists === true);
   } catch {
     // Keep the default: show everything.
   }

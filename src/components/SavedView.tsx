@@ -1,8 +1,12 @@
-import React from 'react';
-import { Bookmark, Disc } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { Bookmark, Disc, ListPlus } from 'lucide-react';
 import { useSavedItems, toggleSaved, savedItemToTrack, SavedTrackItem } from '../lib/collections';
 import { displayArtist } from '../lib/trackDisplay';
 import { ArtistLink } from './ArtistLink';
+import { usePlaylistsOn } from '../lib/uiFlags';
+import { setOpenPlaylistId, useOpenPlaylistId, usePlaylists } from '../lib/playlists';
+import { AddToPlaylistSheet, PlaylistDetail, PlaylistsTab } from './PlaylistsPanel';
+import { cn } from '../lib/utils';
 import type { Track } from '../types';
 
 interface SavedViewProps {
@@ -15,6 +19,13 @@ interface SavedViewProps {
  */
 export const SavedView: React.FC<SavedViewProps> = ({ onOpenTrack }) => {
   const items = useSavedItems();
+  // Playlists (CRATE_PLAYLISTS=1). Off, none of the below shows and this screen is exactly the plain list it was.
+  const playlistsOn = usePlaylistsOn();
+  const lists = usePlaylists();
+  const openPlaylistId = useOpenPlaylistId();
+  const [tab, setTab] = useState<'all' | 'playlists'>('all');
+  const [adding, setAdding] = useState<SavedTrackItem | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
 
   if (items.length === 0) {
     return (
@@ -32,27 +43,66 @@ export const SavedView: React.FC<SavedViewProps> = ({ onOpenTrack }) => {
     );
   }
 
-  return (
-    <div className="flex-1 flex flex-col h-full bg-[#041208] overflow-y-auto px-3.5 py-2.5 select-none">
-      <div className="flex items-center justify-between px-1 mb-1.5">
-        <span className="text-[10.5px] font-sans font-black uppercase tracking-widest text-white">
-          Saved
-        </span>
-        <span className="px-2 py-0.5 rounded-[2px] bg-[#1F6131]/20 border border-[#1F6131] text-[9.5px] font-mono font-bold text-[#2ebd54]">
-          {items.length}
-        </span>
+  // An open playlist replaces the whole screen, with its own back button
+  if (playlistsOn && openPlaylistId) {
+    return (
+      <div ref={scrollRef} className="flex-1 flex flex-col h-full bg-[#041208] overflow-y-auto px-3.5 py-2.5 select-none">
+        <PlaylistDetail playlistId={openPlaylistId} onOpenTrack={onOpenTrack} scrollRef={scrollRef} />
       </div>
+    );
+  }
 
-      <div className="flex flex-col gap-1.5 pb-24">
-        {items.map((item) => (
-          <SavedRow key={item.id} item={item} onOpen={() => onOpenTrack(savedItemToTrack(item))} />
-        ))}
-      </div>
+  const tabClass = (on: boolean) =>
+    cn(
+      'flex items-center gap-1.5 px-2.5 h-7 rounded-[4px] text-[10.5px] font-sans font-bold uppercase tracking-wider cursor-pointer border-[1.5px]',
+      on ? 'bg-[#7424A9]/20 border-[#7424A9] text-white' : 'bg-transparent border-transparent text-[#A8A8B8] hover:text-white',
+    );
+
+  return (
+    <div ref={scrollRef} className="flex-1 flex flex-col h-full bg-[#041208] overflow-y-auto px-3.5 py-2.5 select-none">
+      {playlistsOn ? (
+        <div className="flex items-center gap-1.5 px-0.5 mb-2">
+          <button type="button" onClick={() => setTab('all')} className={tabClass(tab === 'all')}>
+            All saved
+            <span className="font-mono text-[9.5px] text-[#2ebd54]">{items.length}</span>
+          </button>
+          <button type="button" onClick={() => { setOpenPlaylistId(null); setTab('playlists'); }} className={tabClass(tab === 'playlists')}>
+            Playlists
+            <span className="font-mono text-[9.5px] text-[#c99ee8]">{lists.length}</span>
+          </button>
+        </div>
+      ) : (
+        <div className="flex items-center justify-between px-1 mb-1.5">
+          <span className="text-[10.5px] font-sans font-black uppercase tracking-widest text-white">
+            Saved
+          </span>
+          <span className="px-2 py-0.5 rounded-[2px] bg-[#1F6131]/20 border border-[#1F6131] text-[9.5px] font-mono font-bold text-[#2ebd54]">
+            {items.length}
+          </span>
+        </div>
+      )}
+
+      {playlistsOn && tab === 'playlists' ? (
+        <PlaylistsTab />
+      ) : (
+        <div className="flex flex-col gap-1.5 pb-24">
+          {items.map((item) => (
+            <SavedRow
+              key={item.id}
+              item={item}
+              onOpen={() => onOpenTrack(savedItemToTrack(item))}
+              onAddToPlaylist={playlistsOn ? () => setAdding(item) : undefined}
+            />
+          ))}
+        </div>
+      )}
+
+      {playlistsOn && adding && <AddToPlaylistSheet item={adding} onClose={() => setAdding(null)} />}
     </div>
   );
 };
 
-const SavedRow: React.FC<{ item: SavedTrackItem; onOpen: () => void }> = ({ item, onOpen }) => {
+const SavedRow: React.FC<{ item: SavedTrackItem; onOpen: () => void; onAddToPlaylist?: () => void }> = ({ item, onOpen, onAddToPlaylist }) => {
   const artist = displayArtist(item.artist, item.title);
   return (
   <div
@@ -90,6 +140,20 @@ const SavedRow: React.FC<{ item: SavedTrackItem; onOpen: () => void }> = ({ item
           <span className="text-[11px] font-black text-white tabular-nums leading-none">{item.key}</span>
           <span className="text-[7px] font-bold uppercase tracking-wider text-[#A8A8B8] mt-0.5">Key</span>
         </div>
+      )}
+      {onAddToPlaylist && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onAddToPlaylist();
+          }}
+          className="w-7 h-7 flex items-center justify-center rounded-[4px] border-[1.5px] border-[#47106B]/60 bg-[#041208] text-[#c99ee8] cursor-pointer hover:text-white hover:border-[#7424A9] transition-colors"
+          title="Add to a playlist"
+          aria-label="Add to a playlist"
+        >
+          <ListPlus className="w-3.5 h-3.5" />
+        </button>
       )}
       <button
         type="button"
