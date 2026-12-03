@@ -9,6 +9,7 @@ let labelPages = false;
 let artistPages = false;
 let newHome = false;
 let playlists = false;
+let comfort = false;
 const listeners = new Set<() => void>();
 
 function subscribe(fn: () => void): () => void {
@@ -51,6 +52,31 @@ export function usePlaylistsOn(): boolean {
   return useSyncExternalStore(subscribe, () => playlists, () => false);
 }
 
+const COMFORT_KEY = 'crate.comfort.v1';
+
+// The server's answer arrives after the first paint, so the last answer is remembered here and applied at once: otherwise every open would
+// flash the old sizes and then jump. The server's answer still decides, every time (see loadUiFlags).
+try {
+  if (typeof document !== 'undefined' && localStorage.getItem(COMFORT_KEY) === '1') {
+    comfort = true;
+    document.documentElement.classList.add('comfort');
+  }
+} catch { /* storage unavailable: the class is applied when the server answers */ }
+
+export function setComfort(value: boolean): void {
+  try { localStorage.setItem(COMFORT_KEY, value ? '1' : '0'); } catch { /* not remembered, only a flash on the next open */ }
+  // The "comfort" class on the page is what switches every comfort: size on (see index.css)
+  try { document.documentElement.classList.toggle('comfort', value); } catch { /* no page to mark */ }
+  if (comfort === value) return;
+  comfort = value;
+  listeners.forEach((fn) => fn());
+}
+
+/** True when the bigger-text, bigger-tap-target look is on (the server was started with CRATE_COMFORT=1). */
+export function useComfort(): boolean {
+  return useSyncExternalStore(subscribe, () => comfort, () => false);
+}
+
 /** True when artist names are tappable and open the artist page (the server was started with CRATE_ARTIST_PAGES=1). */
 export function useArtistPages(): boolean {
   return useSyncExternalStore(subscribe, () => artistPages, () => false);
@@ -80,6 +106,7 @@ export async function loadUiFlags(): Promise<void> {
     setArtistPages(res.data?.artistPages === true);
     setNewHome(res.data?.newHome === true);
     setPlaylists(res.data?.playlists === true);
+    setComfort(res.data?.comfort === true);
   } catch {
     // Keep the default: show everything.
   }

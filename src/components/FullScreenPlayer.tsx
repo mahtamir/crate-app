@@ -225,7 +225,7 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
             <button
               type="button"
               onClick={() => onFindMatches(track)}
-              className="flex items-center gap-1.5 px-2 py-1 rounded-[2px] bg-[#7424A9] text-white text-[9px] font-sans font-black uppercase tracking-widest border border-[#9b39df] hover:bg-[#9b39df] transition-colors"
+              className="flex items-center gap-1.5 px-2 py-1 comfort:min-h-[44px] comfort:px-3 rounded-[2px] bg-[#7424A9] text-white text-[9px] comfort:text-[11px] font-sans font-black uppercase tracking-widest border border-[#9b39df] hover:bg-[#9b39df] transition-colors"
               aria-label="Search for matches based on this track"
               title="Search for matches based on this track"
             >
@@ -286,7 +286,7 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
 
           {/* Phase Badge on Cover */}
           {isPlaying && auditionPhase && (
-            <div className="absolute bottom-2.5 left-2.5 bg-[#041208]/95 px-2.5 py-1 rounded-[3px] border-[1.5px] border-[#47106B] flex items-center gap-1.5 text-[10px] font-sans font-bold uppercase tracking-wider text-white">
+            <div className="absolute bottom-2.5 left-2.5 bg-[#041208]/95 px-2.5 py-1 rounded-[3px] border-[1.5px] border-[#47106B] flex items-center gap-1.5 text-[10px] comfort:text-[12px] font-sans font-bold uppercase tracking-wider text-white">
               <Volume2 className="w-3.5 h-3.5 text-[#1F6131]" />
               <span>{auditionPhase} phase</span>
             </div>
@@ -300,7 +300,7 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
           <h2 className="text-lg font-black text-white tracking-tight font-sans uppercase leading-snug break-words">
             {track.title}
           </h2>
-          <p className="mt-0.5 text-[14px] text-[#A8A8B8] font-medium font-sans leading-snug break-words">
+          <p className="mt-0.5 text-[14px] comfort:text-[16px] text-[#A8A8B8] font-medium font-sans leading-snug break-words">
             <ArtistLink name={artist.name} trackId={isActiveSeed ? saveId : track.id} wrap />
           </p>
           {track.label && track.label.trim() && (
@@ -308,16 +308,16 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
               {/* "Label: name". With the label pages on the whole badge is a button to that label's page, and the arrow says so. */}
               <LabelLink
                 label={track.label} variant="chip"
-                className="inline-flex items-center gap-1.5 min-h-[32px] max-w-full rounded-[4px] border-[1.5px] border-[#1F6131] bg-[#1F6131]/15 px-2.5 py-1 text-[11px] font-mono uppercase tracking-wide text-white text-left"
+                className="inline-flex items-center gap-1.5 min-h-[32px] comfort:min-h-[44px] max-w-full rounded-[4px] border-[1.5px] border-[#1F6131] bg-[#1F6131]/15 px-2.5 py-1 text-[11px] comfort:text-[12px] font-mono uppercase tracking-wide text-white text-left"
               >
                 <span className="min-w-0 break-words"><span className="text-[#A8A8B8]">Label:</span> {track.label.trim()}</span>
                 {labelPagesOn && <ChevronRight className="w-3.5 h-3.5 shrink-0 text-[#2ebd54]" />}
               </LabelLink>
-              {track.catalog_number && <span className="text-[11px] font-mono uppercase tracking-wide text-[#A8A8B8]/70">{track.catalog_number}</span>}
+              {track.catalog_number && <span className="text-[11px] comfort:text-[12px] font-mono uppercase tracking-wide text-[#A8A8B8]/70">{track.catalog_number}</span>}
             </div>
           )}
           {confidentGenreTags && (
-            <p className="text-[11px] text-[#A8A8B8] font-mono mt-1.5 tracking-tight">
+            <p className="text-[11px] comfort:text-[12px] text-[#A8A8B8] font-mono mt-1.5 tracking-tight">
               {confidentGenreTags.join(', ')}
             </p>
           )}
@@ -332,7 +332,7 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => logTrackEvent('spotify_exit', track.id)}
-            className="h-9 rounded-[4px] border-[1.5px] border-[#47106B]/70 px-3.5 text-[11px] font-sans font-bold uppercase tracking-wider text-[#A8A8B8] flex items-center justify-center hover:text-[#2ebd54] hover:border-[#1F6131] transition-colors"
+            className="h-9 comfort:h-11 rounded-[4px] border-[1.5px] border-[#47106B]/70 px-3.5 text-[11px] comfort:text-[12px] font-sans font-bold uppercase tracking-wider text-[#A8A8B8] flex items-center justify-center hover:text-[#2ebd54] hover:border-[#1F6131] transition-colors"
             title={visitLabel}
             aria-label={visitLabel}
           >
@@ -355,7 +355,7 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
             aria-label={!hasPreview ? 'No preview available' : isPlaying ? 'Pause' : 'Play'}
             title={!hasPreview ? 'No preview available for this track' : isPlaying ? 'Pause' : 'Play the preview'}
             className={cn(
-              'h-10 w-10 shrink-0 rounded-full border-[1.5px] flex items-center justify-center transition-colors',
+              'h-10 w-10 comfort:h-11 comfort:w-11 shrink-0 rounded-full border-[1.5px] flex items-center justify-center transition-colors',
               hasPreview
                 ? 'border-[#2ebd54]/70 bg-[#1F6131]/15 text-[#2ebd54] hover:bg-[#2ebd54] hover:text-black cursor-pointer'
                 : 'border-[#47106B]/60 text-[#A8A8B8]/60 cursor-default'
@@ -376,7 +376,7 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
               const activeSection = isPlaying && auditionPhase && analysis ? analysis.sections[auditionPhase] : null;
               const fmt = (s: number) => `0:${String(Math.round(s)).padStart(2, '0')}`;
               return (
-                <div className="flex items-center justify-between gap-2 text-[10px] font-mono text-[#A8A8B8] mb-1 px-0.5">
+                <div className="flex items-center justify-between gap-2 text-[10px] comfort:text-[12px] font-mono text-[#A8A8B8] mb-1 px-0.5">
                   <span>{activeSection ? fmt(activeSection.start) : '0:00'}</span>
                   <span className="text-[#1F6131] font-bold truncate">
                     {activeSection ? `${auditionPhase!.toUpperCase()} ZOOMED` : analysisFailed ? 'AUDIO NOT ANALYZED' : hasPreview ? '' : 'PREVIEW WAVEFORM'}
@@ -406,10 +406,10 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
           </div>
         ) : typeof track.match_score !== 'number' && track.savedFromQuery ? (
           <div className="w-full mt-3 bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] p-2.5 flex flex-col justify-center gap-0.5 min-w-0">
-            <span className="text-[9px] font-bold uppercase tracking-wider text-[#A8A8B8] font-sans">
+            <span className="text-[9px] comfort:text-[11px] font-bold uppercase tracking-wider text-[#A8A8B8] font-sans">
               Saved via search
             </span>
-            <span className="text-[11.5px] text-[#c99ee8] truncate font-sans" title={track.savedFromQuery}>
+            <span className="text-[11.5px] comfort:text-[12px] text-[#c99ee8] truncate font-sans" title={track.savedFromQuery}>
               {track.savedFromQuery}
             </span>
           </div>
@@ -422,12 +422,12 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
         {(track.loudness !== undefined || albumInfo) && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 w-full mt-2 mb-2.5 px-0.5">
             {track.loudness !== undefined && (
-              <span className="text-[10px] font-sans text-[#A8A8B8]">
+              <span className="text-[10px] comfort:text-[12px] font-sans text-[#A8A8B8]">
                 Loudness <strong className="text-white font-bold">{track.loudness.toFixed(1)} dB</strong>
               </span>
             )}
             {albumInfo && (
-              <span className="text-[10px] font-sans text-[#A8A8B8] truncate max-w-full" title={albumInfo}>
+              <span className="text-[10px] comfort:text-[12px] font-sans text-[#A8A8B8] truncate max-w-full" title={albumInfo}>
                 {albumInfo}
               </span>
             )}

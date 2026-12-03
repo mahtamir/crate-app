@@ -24,7 +24,7 @@ export const ArtistLink: React.FC<{ name: string; trackId?: string; artistId?: n
     <button
       type="button"
       onClick={(e) => { e.stopPropagation(); e.preventDefault(); openArtistPage({ name, trackId, artistId }); }}
-      className={cn(base, 'py-3 -my-3 px-2 -mx-2 cursor-pointer', wrap ? 'text-center' : 'text-left', 'underline decoration-dotted decoration-[#A8A8B8]/40 underline-offset-[3px] hover:decoration-white hover:text-white', className)}
+      className={cn(base, 'py-3 -my-3 comfort:py-3.5 comfort:-my-3.5 px-2 -mx-2 cursor-pointer', wrap ? 'text-center' : 'text-left', 'underline decoration-dotted decoration-[#A8A8B8]/40 underline-offset-[3px] hover:decoration-white hover:text-white', className)}
       title={`See ${name}'s tracks`}
       aria-label={`See ${name}'s tracks`}
     >

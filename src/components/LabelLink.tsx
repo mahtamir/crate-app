@@ -21,7 +21,7 @@ export const LabelLink: React.FC<{ label: string; className?: string; children?:
     <button
       type="button"
       onClick={(e) => { e.stopPropagation(); e.preventDefault(); openLabelPage(name); }}
-      className={cn(base, variant === 'text' && (hit ?? 'py-3 -my-3 px-2 -mx-2'), className, 'cursor-pointer text-left', variant === 'text' && 'underline decoration-dotted decoration-[#2ebd54]/50 underline-offset-[3px] hover:decoration-[#2ebd54]')}
+      className={cn(base, variant === 'text' && (hit ?? 'py-3 -my-3 comfort:py-3.5 comfort:-my-3.5 px-2 -mx-2'), className, 'cursor-pointer text-left', variant === 'text' && 'underline decoration-dotted decoration-[#2ebd54]/50 underline-offset-[3px] hover:decoration-[#2ebd54]')}
       title={`See the artists on ${name}`}
       aria-label={`See the artists on ${name}`}
     >

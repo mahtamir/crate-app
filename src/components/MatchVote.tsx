@@ -106,7 +106,7 @@ export const MatchVote: React.FC<MatchVoteProps> = ({ item, query, artist, title
     window.setTimeout(() => setPanel(null), 450);
   };
 
-  const box = size === 'sm' ? 'w-7 h-7' : size === 'icon' ? 'w-9 h-9' : 'w-11 h-11 min-w-[44px] min-h-[44px]';
+  const box = size === 'sm' ? 'w-7 h-7 comfort:w-11 comfort:h-11' : size === 'icon' ? 'w-9 h-9 comfort:w-11 comfort:h-11' : 'w-11 h-11 min-w-[44px] min-h-[44px]';
   const icon = size === 'sm' ? 'w-3.5 h-3.5' : size === 'icon' ? 'w-4 h-4' : 'w-5 h-5';
   const btn = 'flex items-center justify-center rounded-[4px] border-[1.5px] transition-colors cursor-pointer shrink-0';
   const idle = 'bg-[#041208] border-[#47106B]/60 text-[#A8A8B8] hover:text-white hover:border-[#7424A9]';
@@ -143,7 +143,7 @@ export const MatchVote: React.FC<MatchVoteProps> = ({ item, query, artist, title
             style={{ left: panel.left, top: panel.top, bottom: panel.bottom, width: panel.width }}
             onClick={(e) => e.stopPropagation()}
           >
-            <p className="text-[11px] font-sans text-[#f0d0d4] mb-2">
+            <p className="text-[11px] comfort:text-[12px] font-sans text-[#f0d0d4] mb-2">
               {picked ? 'Thanks - noted.' : 'Marked not a match. What was off?'}
             </p>
             <div className="flex flex-wrap gap-1.5">
@@ -153,7 +153,7 @@ export const MatchVote: React.FC<MatchVoteProps> = ({ item, query, artist, title
                   type="button"
                   onClick={(e) => onReason(e, r)}
                   className={cn(
-                    'text-[10.5px] font-sans font-bold rounded-full px-2.5 py-1.5 border-[1.5px] transition-colors cursor-pointer',
+                    'text-[10.5px] comfort:text-[12px] font-sans font-bold rounded-full px-2.5 py-1.5 comfort:min-h-[44px] border-[1.5px] transition-colors cursor-pointer',
                     picked === r ? 'bg-[#C96470]/30 border-[#C96470] text-white' : 'border-[#C96470]/50 text-[#f0d0d4] hover:bg-[#C96470]/15'
                   )}
                 >

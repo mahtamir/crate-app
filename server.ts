@@ -120,9 +120,11 @@ async function startServer() {
     // CRATE_LABEL_PAGES=1 turns on tappable label names and the label page (artists on a label). Off, nothing is tappable
     // and the page's route answers 404.
     // CRATE_ARTIST_PAGES=1 turns on tappable artist names and the artist page (their tracks in Crate's library).
+    // CRATE_COMFORT=1 turns on the bigger-text, bigger-tap-target look (a "comfort" class on the page; every comfort: size in the app starts to apply).
+    // Off, the app looks exactly as before.
     // CRATE_PLAYLISTS=1 turns on playlists inside Saved (named, ordered lists of saved tracks). Off, Saved looks and works exactly as before
     // and the playlist routes answer 404.
-    res.json({ hideScores: process.env.CRATE_HIDE_SCORES === "1", labelPages: process.env.CRATE_LABEL_PAGES === "1", artistPages: process.env.CRATE_ARTIST_PAGES === "1", newHome: process.env.CRATE_NEW_HOME === "1", playlists: process.env.CRATE_PLAYLISTS === "1" });
+    res.json({ hideScores: process.env.CRATE_HIDE_SCORES === "1", labelPages: process.env.CRATE_LABEL_PAGES === "1", artistPages: process.env.CRATE_ARTIST_PAGES === "1", newHome: process.env.CRATE_NEW_HOME === "1", playlists: process.env.CRATE_PLAYLISTS === "1", comfort: process.env.CRATE_COMFORT === "1" });
   });
 
   // THE DOOR. The invite screen only lives in the browser; these routes used to answer anyone who could

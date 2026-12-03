@@ -70,13 +70,13 @@ export const CompactFilterBar: React.FC<CompactFilterBarProps> = ({
       aria-expanded={open === id}
       aria-controls={`filter-chips-${id}`}
       className={cn(
-        'flex-1 min-w-0 h-8 px-2.5 rounded-[4px] border-[1.5px] flex items-center justify-between gap-1.5 text-left transition-colors cursor-pointer',
+        'flex-1 min-w-0 h-8 comfort:h-11 px-2.5 rounded-[4px] border-[1.5px] flex items-center justify-between gap-1.5 text-left transition-colors cursor-pointer',
         open === id ? 'border-[#7424A9] bg-[#7424A9]/20' : active ? 'border-[#1F6131] bg-[#1F6131]/15' : 'border-[#47106B] bg-[#1a1a2e]'
       )}
     >
-      <span className="min-w-0 truncate text-[11px] font-sans">
-        <span className="font-bold text-[#A8A8B8] uppercase tracking-wider text-[9.5px]">{label}</span>
-        <span className="ml-1.5 font-bold text-white">{value}</span>
+      <span className="min-w-0 truncate text-[11px] comfort:text-[12px] comfort:flex comfort:flex-col comfort:leading-tight font-sans">
+        <span className="font-bold text-[#A8A8B8] uppercase tracking-wider text-[9.5px] comfort:text-[11px]">{label}</span>
+        <span className="ml-1.5 comfort:ml-0 comfort:truncate font-bold text-white">{value}</span>
       </span>
       <ChevronDown className={cn('w-3.5 h-3.5 shrink-0 text-[#A8A8B8] transition-transform', open === id && 'rotate-180')} />
     </button>
@@ -90,7 +90,7 @@ export const CompactFilterBar: React.FC<CompactFilterBarProps> = ({
       onClick={onPick}
       aria-pressed={selected}
       className={cn(
-        'h-7 px-2 rounded-full border-[1.5px] text-[10.5px] font-sans font-bold whitespace-nowrap transition-colors cursor-pointer',
+        'h-7 comfort:h-11 px-2 comfort:px-3.5 rounded-full border-[1.5px] text-[10.5px] comfort:text-[12px] font-sans font-bold whitespace-nowrap transition-colors cursor-pointer',
         selected ? 'border-[#2ebd54] bg-[#1F6131]/35 text-white' : 'border-[#47106B]/80 bg-[#041208] text-[#d8d8e4] hover:border-[#7424A9]'
       )}
     >
@@ -113,7 +113,7 @@ export const CompactFilterBar: React.FC<CompactFilterBarProps> = ({
           aria-label={`Order: ${order.chip}`}
           title={`Order: ${order.chip}`}
           className={cn(
-            'w-8 h-8 shrink-0 rounded-[4px] border-[1.5px] flex items-center justify-center transition-colors cursor-pointer',
+            'w-8 h-8 comfort:w-11 comfort:h-11 shrink-0 rounded-[4px] border-[1.5px] flex items-center justify-center transition-colors cursor-pointer',
             open === 'order' ? 'border-[#7424A9] bg-[#7424A9]/20' : sortBy !== 'match' ? 'border-[#1F6131] bg-[#1F6131]/15' : 'border-[#47106B] bg-[#1a1a2e]'
           )}
         >
@@ -123,10 +123,10 @@ export const CompactFilterBar: React.FC<CompactFilterBarProps> = ({
 
       {open === 'size' && (
         <div id="filter-chips-size" className="mt-2" role="group" aria-label="Popularity: how many fans the artist has">
-          <div className="flex flex-wrap gap-1">
+          <div className="flex flex-wrap gap-1 comfort:gap-2">
             {SIZES.map((s) => chip(followerFilter === s.value, () => { setFollowerFilter(s.value); setOpen(null); }, s.chip, s.range))}
           </div>
-          <p className="mt-1.5 text-[10.5px] font-sans text-[#A8A8B8]">How many fans the artist has on Deezer</p>
+          <p className="mt-1.5 text-[10.5px] comfort:text-[12px] font-sans text-[#A8A8B8]">How many fans the artist has on Deezer</p>
         </div>
       )}
       {open === 'match' && (
@@ -134,7 +134,7 @@ export const CompactFilterBar: React.FC<CompactFilterBarProps> = ({
           <div className="flex flex-wrap gap-1.5">
             {MATCHES.map((m) => chip(matchPriority === m.value, () => { setMatchPriority(m.value); setOpen(null); }, m.chip))}
           </div>
-          <p className="mt-1.5 text-[10.5px] font-sans text-[#A8A8B8]">{match.how}</p>
+          <p className="mt-1.5 text-[10.5px] comfort:text-[12px] font-sans text-[#A8A8B8]">{match.how}</p>
         </div>
       )}
       {open === 'order' && (
@@ -142,7 +142,7 @@ export const CompactFilterBar: React.FC<CompactFilterBarProps> = ({
           <div className="flex flex-wrap gap-1.5">
             {ORDERS.map((o) => chip(sortBy === o.value, () => { setSortBy(o.value); setOpen(null); }, o.chip))}
           </div>
-          <p className="mt-1.5 text-[10.5px] font-sans text-[#A8A8B8]">{order.how}</p>
+          <p className="mt-1.5 text-[10.5px] comfort:text-[12px] font-sans text-[#A8A8B8]">{order.how}</p>
         </div>
       )}
     </div>

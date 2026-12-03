@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+/* CRATE_COMFORT=1: bigger text and bigger tap targets, written next to the old size as comfort:text-[12px], comfort:min-h-[44px] and so on.
+   The page carries the class "comfort" only when the server switch is on, so with it off none of these rules apply and nothing changes. */
+@custom-variant comfort (&:where(.comfort, .comfort *));
+
 /* Warm retro lemon yellow: the one accent colour added to the green and purple. Used sparingly (a tenth of the design or less):
    small labels, borders and tints, never big fills. Use it as text-lemon, border-lemon/35, bg-lemon/10 and so on. */
 @theme {

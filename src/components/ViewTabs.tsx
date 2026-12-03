@@ -19,12 +19,12 @@ export const ViewTabs: React.FC<ViewTabsProps> = ({ active, onChange, onInvite, 
 
   const tabClass = (isActive: boolean) =>
     cn(
-      'flex items-center gap-1.5 px-2.5 h-7 rounded-[4px] text-[10.5px] font-sans font-bold uppercase tracking-wider transition-colors cursor-pointer border-[1.5px]',
+      'flex items-center gap-1.5 px-2.5 comfort:px-2 h-7 comfort:h-11 rounded-[4px] text-[10.5px] comfort:text-[12px] font-sans font-bold uppercase tracking-wider transition-colors cursor-pointer border-[1.5px]',
       isActive ? 'bg-[#7424A9]/20 border-[#7424A9] text-white' : 'bg-transparent border-transparent text-[#A8A8B8] hover:text-white'
     );
 
   return (
-    <div className="w-full bg-[#041208] px-3.5 pb-2 flex items-center gap-2 shrink-0 select-none border-b-[1.5px] border-[#47106B]/40">
+    <div className="w-full bg-[#041208] px-3.5 pb-2 flex items-center gap-2 comfort:gap-1 shrink-0 select-none border-b-[1.5px] border-[#47106B]/40">
       <button type="button" onClick={() => onChange('search')} className={tabClass(active === 'search')}>
         <Compass className="w-3.5 h-3.5" />
         Digging
@@ -38,7 +38,7 @@ export const ViewTabs: React.FC<ViewTabsProps> = ({ active, onChange, onInvite, 
           type="button"
           onClick={onWhatsNew}
           className={cn(
-            'relative ml-auto w-7 h-7 flex items-center justify-center rounded-[4px] border-[1.5px] border-transparent cursor-pointer',
+            'relative ml-auto w-7 h-7 comfort:w-11 comfort:h-11 comfort:shrink-0 flex items-center justify-center rounded-[4px] border-[1.5px] border-transparent cursor-pointer',
             hasUnreadNews ? 'text-[#2ebd54] hover:text-white hover:border-[#47106B]' : 'text-[#A8A8B8] hover:text-white hover:border-[#47106B]'
           )}
           aria-label="What's new"
@@ -58,7 +58,7 @@ export const ViewTabs: React.FC<ViewTabsProps> = ({ active, onChange, onInvite, 
           type="button"
           onClick={onInvite}
           className={cn(
-            'w-7 h-7 flex items-center justify-center rounded-[4px] border-[1.5px] border-transparent text-[#A8A8B8] hover:text-white hover:border-[#47106B] cursor-pointer',
+            'w-7 h-7 comfort:w-11 comfort:h-11 comfort:shrink-0 flex items-center justify-center rounded-[4px] border-[1.5px] border-transparent text-[#A8A8B8] hover:text-white hover:border-[#47106B] cursor-pointer',
             !onWhatsNew && 'ml-auto'
           )}
           aria-label="Invite a friend"
@@ -72,7 +72,7 @@ export const ViewTabs: React.FC<ViewTabsProps> = ({ active, onChange, onInvite, 
           type="button"
           onClick={onSignOut}
           className={cn(
-            'w-7 h-7 flex items-center justify-center rounded-[4px] border-[1.5px] border-transparent text-[#A8A8B8] hover:text-white hover:border-[#47106B] cursor-pointer',
+            'w-7 h-7 comfort:w-11 comfort:h-11 comfort:shrink-0 flex items-center justify-center rounded-[4px] border-[1.5px] border-transparent text-[#A8A8B8] hover:text-white hover:border-[#47106B] cursor-pointer',
             !onWhatsNew && !onInvite && 'ml-auto'
           )}
           aria-label="Sign out"

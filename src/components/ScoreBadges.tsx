@@ -31,12 +31,12 @@ export const Score: React.FC<ScoreProps> = ({ label, value, title, size = 'sm' }
         tone(value)
       )}
     >
-      <span className={cn('font-bold uppercase tracking-wider text-[#A8A8B8]', size === 'sm' ? 'text-[8px]' : 'text-[10px]')}>
+      <span className={cn('font-bold uppercase tracking-wider text-[#A8A8B8]', size === 'sm' ? 'text-[8px] comfort:text-[11px]' : 'text-[10px] comfort:text-[12px]')}>
         {label}
       </span>
-      <span className={cn('font-black leading-none', size === 'sm' ? 'text-[11px]' : 'text-lg')}>
+      <span className={cn('font-black leading-none', size === 'sm' ? 'text-[11px] comfort:text-[12px]' : 'text-lg')}>
         {format(value)}
-        <span className={cn('font-bold opacity-60', size === 'sm' ? 'text-[8px]' : 'text-[10px]')}>/10</span>
+        <span className={cn('font-bold opacity-60', size === 'sm' ? 'text-[8px] comfort:text-[11px]' : 'text-[10px] comfort:text-[12px]')}>/10</span>
       </span>
     </div>
   );

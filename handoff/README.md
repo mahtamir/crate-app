@@ -11,6 +11,7 @@ people, so every file says where its facts came from and marks what is uncertain
 what is done, what is unknown, the research helpers to build, and the phased plan.
 
 **Built, OFF, not live (2026-12-03): playlists inside Saved** (`CRATE_PLAYLISTS`) - see [DELIVERY-2026-12-03-PLAYLISTS.md](DELIVERY-2026-12-03-PLAYLISTS.md). Branch `claude/switches-clean`.
+**Built, OFF, not live (2026-12-03): comfort mode, bigger text and tap targets, Round 1** (`CRATE_COMFORT`) - see [DELIVERY-2026-12-03-COMFORT.md](DELIVERY-2026-12-03-COMFORT.md). Branch `claude/switches-clean`.
 
 **NEWEST (2026-11-12): read [DELIVERY-2026-11-12.md](DELIVERY-2026-11-12.md) first** - what is live, everything shipped that day (label and artist pages,
 size titles, filter chips, label facts from MusicBrainz), the jobs run and how to undo them, what is NOT finished or tested, the questions for Mahta, and a

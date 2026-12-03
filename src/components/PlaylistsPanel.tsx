@@ -15,8 +15,8 @@ import type { Track } from '../types';
  * Nothing here changes the Saved list or any ranking - a playlist only holds track ids, and removing a track from one leaves it saved.
  */
 
-const label = 'text-[10.5px] font-sans font-black uppercase tracking-widest';
-const inputClass = 'flex-1 min-w-0 h-9 px-2.5 rounded-[4px] bg-[#041208] border-[1.5px] border-[#47106B] text-[12.5px] text-white font-sans placeholder:text-[#A8A8B8]/60 outline-none focus:border-[#7424A9]';
+const label = 'text-[10.5px] comfort:text-[12px] font-sans font-black uppercase tracking-widest';
+const inputClass = 'flex-1 min-w-0 h-9 comfort:h-11 px-2.5 rounded-[4px] bg-[#041208] border-[1.5px] border-[#47106B] text-[12.5px] comfort:text-[14px] text-white font-sans placeholder:text-[#A8A8B8]/60 outline-none focus:border-[#7424A9]';
 
 const trackWord = (n: number) => `${n} ${n === 1 ? 'track' : 'tracks'}`;
 
@@ -42,14 +42,14 @@ const NewPlaylistForm: React.FC<{ onCreate: (name: string) => void; onCancel: ()
       <button
         type="submit"
         disabled={!name.trim()}
-        className="h-9 px-3 rounded-[4px] border-[1.5px] border-[#1F6131] bg-[#1F6131]/20 text-[#2ebd54] text-[10.5px] font-sans font-bold uppercase tracking-wider cursor-pointer disabled:opacity-40 disabled:cursor-default"
+        className="h-9 comfort:h-11 px-3 rounded-[4px] border-[1.5px] border-[#1F6131] bg-[#1F6131]/20 text-[#2ebd54] text-[10.5px] comfort:text-[12px] font-sans font-bold uppercase tracking-wider cursor-pointer disabled:opacity-40 disabled:cursor-default"
       >
         Create
       </button>
       <button
         type="button"
         onClick={onCancel}
-        className="h-9 w-9 flex items-center justify-center rounded-[4px] border-[1.5px] border-[#47106B]/60 text-[#A8A8B8] hover:text-white cursor-pointer"
+        className="h-9 w-9 comfort:h-11 comfort:w-11 flex items-center justify-center rounded-[4px] border-[1.5px] border-[#47106B]/60 text-[#A8A8B8] hover:text-white cursor-pointer"
         aria-label="Cancel"
       >
         <X className="w-4 h-4" />
@@ -77,7 +77,7 @@ export const PlaylistsTab: React.FC = () => {
           type="button"
           onClick={() => setCreating(true)}
           disabled={atLimit}
-          className="flex items-center gap-2 h-11 px-3 rounded-[4px] border-[1.5px] border-dashed border-[#47106B] text-[#c99ee8] hover:border-[#7424A9] hover:text-white text-[11.5px] font-sans font-bold cursor-pointer disabled:opacity-40 disabled:cursor-default"
+          className="flex items-center gap-2 h-11 px-3 rounded-[4px] border-[1.5px] border-dashed border-[#47106B] text-[#c99ee8] hover:border-[#7424A9] hover:text-white text-[11.5px] comfort:text-[12px] font-sans font-bold cursor-pointer disabled:opacity-40 disabled:cursor-default"
         >
           <Plus className="w-4 h-4" />
           {atLimit ? `You have ${MAX_PLAYLISTS} playlists, the most there can be` : 'New playlist'}
@@ -85,7 +85,7 @@ export const PlaylistsTab: React.FC = () => {
       )}
 
       {lists.length === 0 && !creating && (
-        <p className="px-1 pt-3 text-[11.5px] text-[#A8A8B8] leading-relaxed font-sans">
+        <p className="px-1 pt-3 text-[11.5px] comfort:text-[12px] text-[#A8A8B8] leading-relaxed font-sans">
           No playlists yet. Make one, then add saved tracks to it with the <span className="text-white font-bold">+</span> on each saved track.
           Drag the handle on a track to put the playlist in the order you would play it.
         </p>
@@ -102,8 +102,8 @@ export const PlaylistsTab: React.FC = () => {
             <ListMusic className="w-5 h-5" />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-[12.5px] font-bold text-white truncate font-sans leading-tight">{p.name}</p>
-            <p className="text-[11px] text-[#A8A8B8] font-sans mt-0.5">{trackWord(playlistSize(p, saved))}</p>
+            <p className="text-[12.5px] comfort:text-[14px] font-bold text-white truncate font-sans leading-tight">{p.name}</p>
+            <p className="text-[11px] comfort:text-[12px] text-[#A8A8B8] font-sans mt-0.5">{trackWord(playlistSize(p, saved))}</p>
           </div>
           <ChevronRight className="w-4 h-4 text-[#A8A8B8] shrink-0" />
         </button>
@@ -214,7 +214,7 @@ export const PlaylistDetail: React.FC<{
         <button
           type="button"
           onClick={() => setOpenPlaylistId(null)}
-          className="w-8 h-8 shrink-0 flex items-center justify-center rounded-[4px] border-[1.5px] border-[#47106B]/60 text-[#A8A8B8] hover:text-white cursor-pointer"
+          className="w-8 h-8 comfort:w-11 comfort:h-11 shrink-0 flex items-center justify-center rounded-[4px] border-[1.5px] border-[#47106B]/60 text-[#A8A8B8] hover:text-white cursor-pointer"
           aria-label="Back to playlists"
         >
           <ChevronLeft className="w-4 h-4" />
@@ -222,18 +222,18 @@ export const PlaylistDetail: React.FC<{
         {renaming ? (
           <form className="flex-1 min-w-0 flex items-center gap-1.5" onSubmit={(e) => { e.preventDefault(); saveName(); }}>
             <input autoFocus value={draft} maxLength={MAX_NAME_LENGTH} onChange={(e) => setDraft(e.target.value)} aria-label="Playlist name" className={inputClass} />
-            <button type="submit" className="h-9 px-3 rounded-[4px] border-[1.5px] border-[#1F6131] bg-[#1F6131]/20 text-[#2ebd54] text-[10.5px] font-sans font-bold uppercase tracking-wider cursor-pointer">Save</button>
+            <button type="submit" className="h-9 comfort:h-11 px-3 rounded-[4px] border-[1.5px] border-[#1F6131] bg-[#1F6131]/20 text-[#2ebd54] text-[10.5px] comfort:text-[12px] font-sans font-bold uppercase tracking-wider cursor-pointer">Save</button>
           </form>
         ) : (
           <>
             <div className="flex-1 min-w-0">
-              <p className="text-[14px] font-black text-white truncate font-sans leading-tight">{playlist.name}</p>
-              <p className="text-[10.5px] text-[#A8A8B8] font-sans">{trackWord(items.length)}</p>
+              <p className="text-[14px] comfort:text-[16px] font-black text-white truncate font-sans leading-tight">{playlist.name}</p>
+              <p className="text-[10.5px] comfort:text-[12px] text-[#A8A8B8] font-sans">{trackWord(items.length)}</p>
             </div>
             <button
               type="button"
               onClick={() => { setDraft(playlist.name); setRenaming(true); }}
-              className="w-8 h-8 shrink-0 flex items-center justify-center rounded-[4px] border-[1.5px] border-transparent text-[#A8A8B8] hover:text-white hover:border-[#47106B] cursor-pointer"
+              className="w-8 h-8 comfort:w-11 comfort:h-11 shrink-0 flex items-center justify-center rounded-[4px] border-[1.5px] border-transparent text-[#A8A8B8] hover:text-white hover:border-[#47106B] cursor-pointer"
               aria-label="Rename playlist"
               title="Rename"
             >
@@ -242,7 +242,7 @@ export const PlaylistDetail: React.FC<{
             <button
               type="button"
               onClick={() => setConfirmDelete(true)}
-              className="w-8 h-8 shrink-0 flex items-center justify-center rounded-[4px] border-[1.5px] border-transparent text-[#A8A8B8] hover:text-red-300 hover:border-red-500/50 cursor-pointer"
+              className="w-8 h-8 comfort:w-11 comfort:h-11 shrink-0 flex items-center justify-center rounded-[4px] border-[1.5px] border-transparent text-[#A8A8B8] hover:text-red-300 hover:border-red-500/50 cursor-pointer"
               aria-label="Delete playlist"
               title="Delete playlist"
             >
@@ -254,18 +254,18 @@ export const PlaylistDetail: React.FC<{
 
       {confirmDelete && (
         <div className="mb-2 p-2.5 rounded-[4px] border-[1.5px] border-red-500/50 bg-red-950/30 flex items-center gap-2">
-          <p className="flex-1 text-[11px] text-white font-sans leading-snug">Delete this playlist? The tracks stay in Saved.</p>
+          <p className="flex-1 text-[11px] comfort:text-[12px] text-white font-sans leading-snug">Delete this playlist? The tracks stay in Saved.</p>
           <button
             type="button"
             onClick={() => deletePlaylist(playlist.id)}
-            className="h-8 px-3 rounded-[4px] border-[1.5px] border-red-500/60 text-red-300 text-[10.5px] font-sans font-bold uppercase tracking-wider cursor-pointer"
+            className="h-8 comfort:h-11 px-3 rounded-[4px] border-[1.5px] border-red-500/60 text-red-300 text-[10.5px] comfort:text-[12px] font-sans font-bold uppercase tracking-wider cursor-pointer"
           >
             Delete
           </button>
           <button
             type="button"
             onClick={() => setConfirmDelete(false)}
-            className="h-8 px-3 rounded-[4px] border-[1.5px] border-[#47106B]/60 text-[#A8A8B8] text-[10.5px] font-sans font-bold uppercase tracking-wider cursor-pointer"
+            className="h-8 comfort:h-11 px-3 rounded-[4px] border-[1.5px] border-[#47106B]/60 text-[#A8A8B8] text-[10.5px] comfort:text-[12px] font-sans font-bold uppercase tracking-wider cursor-pointer"
           >
             Keep
           </button>
@@ -273,12 +273,12 @@ export const PlaylistDetail: React.FC<{
       )}
 
       {items.length === 0 ? (
-        <p className="px-1 pt-3 text-[11.5px] text-[#A8A8B8] leading-relaxed font-sans">
+        <p className="px-1 pt-3 text-[11.5px] comfort:text-[12px] text-[#A8A8B8] leading-relaxed font-sans">
           Nothing in this playlist yet. Go to All saved and tap the <span className="text-white font-bold">+</span> on a track to add it here.
         </p>
       ) : (
         <>
-          <p className="px-1 mb-1.5 text-[10px] text-[#A8A8B8]/80 font-sans">Hold the handle on the left and drag a track to move it.</p>
+          <p className="px-1 mb-1.5 text-[10px] comfort:text-[12px] text-[#A8A8B8]/80 font-sans">Hold the handle on the left and drag a track to move it.</p>
           <div className="flex flex-col gap-1.5">
             {shown.map((item, index) => {
               const artist = displayArtist(item.artist, item.title);
@@ -302,13 +302,13 @@ export const PlaylistDetail: React.FC<{
                     onClick={(e) => e.stopPropagation()}
                     onKeyDown={(e) => keyMove(e, index)}
                     style={{ touchAction: 'none' }}
-                    className="w-8 h-10 shrink-0 flex items-center justify-center rounded-[3px] text-[#A8A8B8] hover:text-white cursor-grab active:cursor-grabbing"
+                    className="w-8 h-10 comfort:w-10 comfort:h-11 shrink-0 flex items-center justify-center rounded-[3px] text-[#A8A8B8] hover:text-white cursor-grab active:cursor-grabbing"
                     aria-label={`Move ${item.title}. Use the up and down arrow keys, or drag.`}
                     title="Drag to move"
                   >
                     <GripVertical className="w-4 h-4" />
                   </button>
-                  <span className="w-4 shrink-0 text-center text-[10.5px] font-mono font-bold text-[#c99ee8] tabular-nums">{index + 1}</span>
+                  <span className="w-4 comfort:w-5 shrink-0 text-center text-[10.5px] comfort:text-[12px] font-mono font-bold text-[#c99ee8] tabular-nums">{index + 1}</span>
                   <div className="w-10 h-10 rounded-[3px] overflow-hidden bg-[#1a1a2e] border-[1.5px] border-[#47106B] shrink-0 flex items-center justify-center">
                     {item.coverArt ? (
                       <img src={item.coverArt} alt="" className="w-full h-full object-cover" referrerPolicy="no-referrer" loading="lazy" />
@@ -317,24 +317,24 @@ export const PlaylistDetail: React.FC<{
                     )}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-[12px] font-bold text-white truncate font-sans leading-tight">{item.title}</p>
-                    <p className="text-[10.5px] text-[#A8A8B8] font-sans mt-0.5 truncate"><ArtistLink name={artist.name} trackId={item.id} /></p>
+                    <p className="text-[12px] comfort:text-[14px] font-bold text-white truncate font-sans leading-tight">{item.title}</p>
+                    <p className="text-[10.5px] comfort:text-[12px] text-[#A8A8B8] font-sans mt-0.5 truncate"><ArtistLink name={artist.name} trackId={item.id} /></p>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
-                    <div className="flex flex-col items-center min-w-[26px]">
-                      <span className="text-[11px] font-black text-white tabular-nums leading-none">{item.bpm}</span>
-                      <span className="text-[7px] font-bold uppercase tracking-wider text-[#A8A8B8] mt-0.5">BPM</span>
+                    <div className="flex flex-col items-center min-w-[26px] comfort:min-w-[36px]">
+                      <span className="text-[11px] comfort:text-[12px] font-black text-white tabular-nums leading-none">{item.bpm}</span>
+                      <span className="text-[7px] comfort:text-[11px] font-bold uppercase tracking-wider text-[#A8A8B8] mt-0.5">BPM</span>
                     </div>
                     {item.key && (
-                      <div className="flex flex-col items-center min-w-[26px]">
-                        <span className="text-[11px] font-black text-white tabular-nums leading-none">{item.key}</span>
-                        <span className="text-[7px] font-bold uppercase tracking-wider text-[#A8A8B8] mt-0.5">Key</span>
+                      <div className="flex flex-col items-center min-w-[26px] comfort:min-w-[36px]">
+                        <span className="text-[11px] comfort:text-[12px] font-black text-white tabular-nums leading-none">{item.key}</span>
+                        <span className="text-[7px] comfort:text-[11px] font-bold uppercase tracking-wider text-[#A8A8B8] mt-0.5">Key</span>
                       </div>
                     )}
                     <button
                       type="button"
                       onClick={(e) => { e.stopPropagation(); removeFromPlaylist(playlist.id, item.id); }}
-                      className="w-7 h-7 flex items-center justify-center rounded-[4px] border-[1.5px] border-[#47106B]/60 text-[#A8A8B8] hover:text-red-300 hover:border-red-500/50 cursor-pointer"
+                      className="w-7 h-7 comfort:w-11 comfort:h-11 flex items-center justify-center rounded-[4px] border-[1.5px] border-[#47106B]/60 text-[#A8A8B8] hover:text-red-300 hover:border-red-500/50 cursor-pointer"
                       aria-label="Take out of this playlist"
                       title="Take out of this playlist (stays in Saved)"
                     >
@@ -375,9 +375,9 @@ export const AddToPlaylistSheet: React.FC<{ item: SavedTrackItem; onClose: () =>
         <div className="flex items-start gap-2 mb-2.5">
           <div className="flex-1 min-w-0">
             <p className={cn(label, 'text-white')}>Add to playlist</p>
-            <p className="text-[11px] text-[#A8A8B8] font-sans truncate mt-0.5">{item.title}</p>
+            <p className="text-[11px] comfort:text-[12px] text-[#A8A8B8] font-sans truncate mt-0.5">{item.title}</p>
           </div>
-          <button type="button" onClick={onClose} className="h-8 px-3 rounded-[4px] border-[1.5px] border-[#47106B]/60 text-[#A8A8B8] hover:text-white text-[10.5px] font-sans font-bold uppercase tracking-wider cursor-pointer">
+          <button type="button" onClick={onClose} className="h-8 comfort:h-11 px-3 rounded-[4px] border-[1.5px] border-[#47106B]/60 text-[#A8A8B8] hover:text-white text-[10.5px] comfort:text-[12px] font-sans font-bold uppercase tracking-wider cursor-pointer">
             Done
           </button>
         </div>
@@ -395,7 +395,7 @@ export const AddToPlaylistSheet: React.FC<{ item: SavedTrackItem; onClose: () =>
               type="button"
               onClick={() => setCreating(true)}
               disabled={atLimit}
-              className="flex items-center gap-2 h-11 px-3 rounded-[4px] border-[1.5px] border-dashed border-[#47106B] text-[#c99ee8] hover:border-[#7424A9] hover:text-white text-[11.5px] font-sans font-bold cursor-pointer disabled:opacity-40 disabled:cursor-default"
+              className="flex items-center gap-2 h-11 px-3 rounded-[4px] border-[1.5px] border-dashed border-[#47106B] text-[#c99ee8] hover:border-[#7424A9] hover:text-white text-[11.5px] comfort:text-[12px] font-sans font-bold cursor-pointer disabled:opacity-40 disabled:cursor-default"
             >
               <Plus className="w-4 h-4" />
               {atLimit ? `You have ${MAX_PLAYLISTS} playlists, the most there can be` : 'New playlist with this track'}
@@ -416,15 +416,15 @@ export const AddToPlaylistSheet: React.FC<{ item: SavedTrackItem; onClose: () =>
                 )}
               >
                 <ListMusic className="w-4 h-4 text-[#c99ee8] shrink-0" />
-                <span className="flex-1 min-w-0 truncate text-[12.5px] font-bold text-white font-sans">{p.name}</span>
-                <span className="text-[10.5px] text-[#A8A8B8] font-sans shrink-0">{p.itemIds.length}</span>
+                <span className="flex-1 min-w-0 truncate text-[12.5px] comfort:text-[14px] font-bold text-white font-sans">{p.name}</span>
+                <span className="text-[10.5px] comfort:text-[12px] text-[#A8A8B8] font-sans shrink-0">{p.itemIds.length}</span>
                 <span className={cn('w-5 h-5 shrink-0 rounded-full flex items-center justify-center border-[1.5px]', has ? 'bg-[#1F6131] border-[#2ebd54] text-white' : 'border-[#47106B]')}>
                   {has && <Check className="w-3 h-3" />}
                 </span>
               </button>
             );
           })}
-          {note && <p className="text-[11px] text-[#e0b341] font-sans px-1">{note}</p>}
+          {note && <p className="text-[11px] comfort:text-[12px] text-[#e0b341] font-sans px-1">{note}</p>}
         </div>
       </div>
     </div>

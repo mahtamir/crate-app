@@ -159,13 +159,13 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
             </div>
           ) : step === 'welcome' ? (
             <>
-              <div className="self-center px-3 py-1.5 rounded-[3px] bg-[#7424A9] border border-[#9b39df] text-white text-[10px] font-black uppercase tracking-[3px]">
+              <div className="self-center px-3 py-1.5 rounded-[3px] bg-[#7424A9] border border-[#9b39df] text-white text-[10px] comfort:text-[12px] font-black uppercase tracking-[3px]">
                 You're Invited
               </div>
               <h1 className="text-center text-[26px] font-black uppercase tracking-tight leading-[1.15]">
                 A Private AI Beta<br />For DJs Who Dig Deeper
               </h1>
-              <p className="text-center text-[13px] leading-relaxed text-[#A8A8B8] max-w-[300px] mx-auto">
+              <p className="text-center text-[13px] comfort:text-[14px] leading-relaxed text-[#A8A8B8] max-w-[300px] mx-auto">
                 No algorithm pushing the same overplayed tracks. Real sound matching — tempo, key, energy — so the deep cuts find <span className="text-white font-semibold">you</span> first.
               </p>
 
@@ -177,7 +177,7 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
                 <button
                   type="button"
                   onClick={() => { setPitchAlreadyShown(true); setStep('pass'); }}
-                  className="w-full h-[52px] bg-[#1F6131] border-[1.5px] border-[#2ebd54] rounded-[4px] text-white text-[13px] font-extrabold uppercase tracking-[2px] flex items-center justify-center gap-2"
+                  className="w-full h-[52px] bg-[#1F6131] border-[1.5px] border-[#2ebd54] rounded-[4px] text-white text-[13px] comfort:text-[14px] font-extrabold uppercase tracking-[2px] flex items-center justify-center gap-2"
                 >
                   <span>I'm Already In The Beta</span>
                   <ArrowRight className="w-4 h-4" />
@@ -185,7 +185,7 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
                 <button
                   type="button"
                   onClick={() => { setPitchAlreadyShown(true); setStep('code'); }}
-                  className="w-full h-[46px] border-[1.5px] border-[#47106B] rounded-[4px] text-[#A8A8B8] hover:text-white text-[12px] font-extrabold uppercase tracking-[2px]"
+                  className="w-full h-[46px] comfort:h-[52px] border-[1.5px] border-[#47106B] rounded-[4px] text-[#A8A8B8] hover:text-white text-[12px] comfort:text-[14px] font-extrabold uppercase tracking-[2px]"
                 >
                   I Have An Invite Code
                 </button>
@@ -193,7 +193,7 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
             </>
           ) : step === 'code' ? (
             <>
-              <div className="self-center px-3 py-1.5 rounded-[3px] bg-[#7424A9] border border-[#9b39df] text-white text-[10px] font-black uppercase tracking-[3px]">
+              <div className="self-center px-3 py-1.5 rounded-[3px] bg-[#7424A9] border border-[#9b39df] text-white text-[10px] comfort:text-[12px] font-black uppercase tracking-[3px]">
                 You're Invited
               </div>
               {!pitchAlreadyShown && (
@@ -201,7 +201,7 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
                   <h1 className="text-center text-[26px] font-black uppercase tracking-tight leading-[1.15]">
                     A Private AI Beta<br />For DJs Who Dig Deeper
                   </h1>
-                  <p className="text-center text-[13px] leading-relaxed text-[#A8A8B8] max-w-[300px] mx-auto">
+                  <p className="text-center text-[13px] comfort:text-[14px] leading-relaxed text-[#A8A8B8] max-w-[300px] mx-auto">
                     No algorithm pushing the same overplayed tracks. Real sound matching — tempo, key, energy — so the deep cuts find <span className="text-white font-semibold">you</span> first.
                   </p>
                 </>
@@ -212,7 +212,7 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
               <div className="h-px bg-[#47106B]/40 max-w-[300px] w-full mx-auto" />
 
               <form onSubmit={handleCheckCode} className="flex flex-col items-center gap-3">
-                <span className="text-[10px] font-black uppercase tracking-[3px] text-[#A8A8B8]">Your Access Code</span>
+                <span className="text-[10px] comfort:text-[12px] font-black uppercase tracking-[3px] text-[#A8A8B8]">Your Access Code</span>
                 <input
                   type="text"
                   value={code}
@@ -224,7 +224,7 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
                 <button
                   type="submit"
                   disabled={isSubmitting || !code.trim()}
-                  className="w-full h-[52px] bg-[#1F6131] border-[1.5px] border-[#2ebd54] rounded-[4px] text-white text-[13px] font-extrabold uppercase tracking-[2px] disabled:opacity-50 flex items-center justify-center gap-2 mt-1"
+                  className="w-full h-[52px] bg-[#1F6131] border-[1.5px] border-[#2ebd54] rounded-[4px] text-white text-[13px] comfort:text-[14px] font-extrabold uppercase tracking-[2px] disabled:opacity-50 flex items-center justify-center gap-2 mt-1"
                 >
                   {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : (
                     <>
@@ -238,14 +238,14 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
               <button
                 type="button"
                 onClick={() => { setPitchAlreadyShown(true); setStep('pass'); setError(null); }}
-                className="text-[11.5px] text-[#A8A8B8] hover:text-white underline decoration-dotted self-center"
+                className="text-[11.5px] comfort:text-[12px] text-[#A8A8B8] hover:text-white underline decoration-dotted self-center comfort:min-h-[44px] comfort:px-3"
               >
                 Already in the beta? Use your pass
               </button>
             </>
           ) : step === 'confirm' ? (
             <>
-              <div className="self-center px-3 py-1.5 rounded-[3px] bg-[#7424A9] border border-[#9b39df] text-white text-[10px] font-black uppercase tracking-[3px]">
+              <div className="self-center px-3 py-1.5 rounded-[3px] bg-[#7424A9] border border-[#9b39df] text-white text-[10px] comfort:text-[12px] font-black uppercase tracking-[3px]">
                 You're Invited
               </div>
               {!pitchAlreadyShown && (
@@ -253,7 +253,7 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
                   <h1 className="text-center text-[26px] font-black uppercase tracking-tight leading-[1.15]">
                     A Private AI Beta<br />For DJs Who Dig Deeper
                   </h1>
-                  <p className="text-center text-[13px] leading-relaxed text-[#A8A8B8] max-w-[300px] mx-auto">
+                  <p className="text-center text-[13px] comfort:text-[14px] leading-relaxed text-[#A8A8B8] max-w-[300px] mx-auto">
                     No algorithm pushing the same overplayed tracks. Real sound matching — tempo, key, energy — so the deep cuts find <span className="text-white font-semibold">you</span> first.
                   </p>
                 </>
@@ -264,14 +264,14 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
               <div className="h-px bg-[#47106B]/40 max-w-[300px] w-full mx-auto" />
 
               <div className="flex flex-col items-center gap-3">
-                <p className="text-[13.5px] text-center text-[#A8A8B8]">
+                <p className="text-[13.5px] comfort:text-[14px] text-center text-[#A8A8B8]">
                   <span className="text-white font-bold">{knownName}</span>, you're in.
                 </p>
                 <button
                   type="button"
                   onClick={handleConfirmEnter}
                   disabled={isSubmitting}
-                  className="w-full h-[52px] bg-[#1F6131] border-[1.5px] border-[#2ebd54] rounded-[4px] text-white text-[13px] font-extrabold uppercase tracking-[2px] disabled:opacity-50 flex items-center justify-center gap-2"
+                  className="w-full h-[52px] bg-[#1F6131] border-[1.5px] border-[#2ebd54] rounded-[4px] text-white text-[13px] comfort:text-[14px] font-extrabold uppercase tracking-[2px] disabled:opacity-50 flex items-center justify-center gap-2"
                 >
                   {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : (
                     <>
@@ -284,13 +284,13 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
             </>
           ) : step === 'pass' ? (
             <>
-              <div className="self-center px-3 py-1.5 rounded-[3px] bg-[#7424A9] border border-[#9b39df] text-white text-[10px] font-black uppercase tracking-[3px]">
+              <div className="self-center px-3 py-1.5 rounded-[3px] bg-[#7424A9] border border-[#9b39df] text-white text-[10px] comfort:text-[12px] font-black uppercase tracking-[3px]">
                 Welcome Back
               </div>
               <h1 className="text-center text-[26px] font-black uppercase tracking-tight leading-[1.15]">
                 Enter Your<br />Beta Pass
               </h1>
-              <p className="text-center text-[13px] leading-relaxed text-[#A8A8B8] max-w-[300px] mx-auto">
+              <p className="text-center text-[13px] comfort:text-[14px] leading-relaxed text-[#A8A8B8] max-w-[300px] mx-auto">
                 The 4–6 digits you picked when you joined. Gets you back into your crate on this device.
               </p>
 
@@ -299,7 +299,7 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
               <div className="h-px bg-[#47106B]/40 max-w-[300px] w-full mx-auto" />
 
               <form onSubmit={handlePassLogin} className="flex flex-col items-center gap-3">
-                <span className="text-[10px] font-black uppercase tracking-[3px] text-[#A8A8B8]">Your Beta Pass</span>
+                <span className="text-[10px] comfort:text-[12px] font-black uppercase tracking-[3px] text-[#A8A8B8]">Your Beta Pass</span>
                 <input
                   type="text"
                   inputMode="numeric"
@@ -314,7 +314,7 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
                 <button
                   type="submit"
                   disabled={isSubmitting || pass.length < 4}
-                  className="w-full h-[52px] bg-[#1F6131] border-[1.5px] border-[#2ebd54] rounded-[4px] text-white text-[13px] font-extrabold uppercase tracking-[2px] disabled:opacity-50 flex items-center justify-center gap-2 mt-1"
+                  className="w-full h-[52px] bg-[#1F6131] border-[1.5px] border-[#2ebd54] rounded-[4px] text-white text-[13px] comfort:text-[14px] font-extrabold uppercase tracking-[2px] disabled:opacity-50 flex items-center justify-center gap-2 mt-1"
                 >
                   {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : (
                     <>
@@ -328,7 +328,7 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
               <button
                 type="button"
                 onClick={() => { setStep('code'); setError(null); }}
-                className="text-[11.5px] text-[#A8A8B8] hover:text-white underline decoration-dotted self-center"
+                className="text-[11.5px] comfort:text-[12px] text-[#A8A8B8] hover:text-white underline decoration-dotted self-center comfort:min-h-[44px] comfort:px-3"
               >
                 Use an invite code instead
               </button>
@@ -336,11 +336,11 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
           ) : (
             <>
               <div className="self-center inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[3px] bg-[#7424A9]/20 border border-[#7424A9]/60">
-                <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#c99ee8]">Code accepted</span>
+                <span className="text-[10px] comfort:text-[12px] font-extrabold uppercase tracking-wider text-[#c99ee8]">Code accepted</span>
               </div>
               <div className="flex flex-col gap-2.5 text-center">
                 <h1 className="text-[22px] font-black uppercase tracking-tighter">One Quick Thing</h1>
-                <p className="text-[13.5px] leading-relaxed text-[#A8A8B8]">
+                <p className="text-[13.5px] comfort:text-[14px] leading-relaxed text-[#A8A8B8]">
                   So we know who's who in the beta.<br />Just a first name - no email, no password.
                 </p>
               </div>
@@ -356,7 +356,7 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
                 <button
                   type="submit"
                   disabled={isSubmitting || !name.trim()}
-                  className="w-full h-[52px] bg-[#1F6131] border-[1.5px] border-[#2ebd54] rounded-[4px] text-white text-[13px] font-extrabold uppercase tracking-[2px] disabled:opacity-50 flex items-center justify-center gap-2"
+                  className="w-full h-[52px] bg-[#1F6131] border-[1.5px] border-[#2ebd54] rounded-[4px] text-white text-[13px] comfort:text-[14px] font-extrabold uppercase tracking-[2px] disabled:opacity-50 flex items-center justify-center gap-2"
                 >
                   {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : (
                     <>
@@ -370,11 +370,11 @@ export const AccessGate: React.FC<AccessGateProps> = ({ onDone }) => {
           )}
 
           {error && (
-            <p className="text-[12px] text-center text-[#C96470] leading-snug">{error}</p>
+            <p className="text-[12px] comfort:text-[14px] text-center text-[#C96470] leading-snug">{error}</p>
           )}
         </div>
 
-        <p className="relative z-10 text-[11px] text-center text-[#A8A8B8]/70 leading-relaxed mt-4">
+        <p className="relative z-10 text-[11px] comfort:text-[12px] text-center text-[#A8A8B8]/70 leading-relaxed mt-4">
           {step === 'welcome' || step === 'code' || step === 'confirm'
             ? "Private beta · invite-only · one tester per code"
             : step === 'pass'

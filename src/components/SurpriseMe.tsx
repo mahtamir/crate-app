@@ -58,7 +58,7 @@ export const SurpriseMe: React.FC<SurpriseMeProps> = ({
         className="w-full rounded-[4px] border-[1.5px] border-[#1F6131] bg-[#1F6131]/10 hover:bg-[#1F6131]/20 px-4 h-11 flex items-center justify-center gap-2.5 transition-colors cursor-pointer disabled:opacity-60"
       >
         <Sparkles className={`w-[18px] h-[18px] text-[#2ebd54] ${state === 'loading' ? 'animate-pulse' : ''}`} />
-        <span className="font-sans font-black uppercase text-[12px] tracking-wider text-white">
+        <span className="font-sans font-black uppercase text-[12px] comfort:text-[14px] tracking-wider text-white">
           {state === 'loading' ? 'Digging…' : 'Surprise Me'}
         </span>
       </button>
@@ -68,10 +68,10 @@ export const SurpriseMe: React.FC<SurpriseMeProps> = ({
   if (state === 'empty' || state === 'error') {
     return (
       <div className="w-full rounded-[4px] border-[1.5px] border-[#47106B]/60 px-4 py-3.5 text-center">
-        <p className="text-[11.5px] text-[#A8A8B8] font-sans">
+        <p className="text-[11.5px] comfort:text-[12px] text-[#A8A8B8] font-sans">
           {state === 'empty' ? "Nothing new to surprise you with right now — check back soon." : "Couldn't reach Crate — try again 🤷‍♀️"}
         </p>
-        <button type="button" onClick={() => reveal(seenIds)} className="mt-2 text-[10.5px] font-sans font-bold uppercase text-[#2ebd54]">
+        <button type="button" onClick={() => reveal(seenIds)} className="mt-2 comfort:min-h-[44px] comfort:px-4 text-[10.5px] comfort:text-[12px] font-sans font-bold uppercase text-[#2ebd54]">
           Try again
         </button>
       </div>
@@ -97,10 +97,10 @@ export const SurpriseMe: React.FC<SurpriseMeProps> = ({
         type="button"
         onClick={() => reveal(seenIds)}
         disabled={state === 'loading'}
-        className="w-full rounded-[4px] border-[1.5px] border-[#47106B] hover:border-[#7424A9] px-3 py-2 flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
+        className="w-full rounded-[4px] border-[1.5px] border-[#47106B] hover:border-[#7424A9] px-3 py-2 comfort:min-h-[44px] flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
       >
         <Shuffle className="w-3.5 h-3.5 text-[#A8A8B8]" />
-        <span className="font-sans font-bold uppercase text-[11px] tracking-wide text-[#A8A8B8]">Shuffle</span>
+        <span className="font-sans font-bold uppercase text-[11px] comfort:text-[12px] tracking-wide text-[#A8A8B8]">Shuffle</span>
       </button>
     </div>
   );
