@@ -162,3 +162,10 @@ labels like drop/outro. She wants a quiet hint that it is tappable, not a loud o
 
 **On testing before deploy:** she wants to see a change herself before testers do. A second copy on
 the server's port 3001 worked well for that (see STATE.md section 1).
+
+---
+
+## 2026-12-04 - a door that is closed
+
+Mahta, about a "get this track" style deep-link button (search links out to stores): **it is out. Never propose it, never list it as
+a fallback or an option, never mention it again.** If a plan needs a fallback, leave the fallback empty or ask her.

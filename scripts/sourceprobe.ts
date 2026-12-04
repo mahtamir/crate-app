@@ -10,7 +10,7 @@
 // The question and the verdict table were agreed BEFORE any result (handoff brief, 2026-12-04):
 //   exact-file hit rate >= 40%  -> build the gateway with Archive.org + Jamendo resolvers
 //   10% to 40%                  -> build the gateway as paste-your-own-link only
-//   < 10%                       -> stop; build the cheap "Get this track" deep-link button instead
+//   < 10%                       -> stop; do not build the gateway
 //
 // Four buckets, exactly one per track - a failed request is NEVER a zero:
 //   EXACT           a file whose title matches this track, credited to this artist, in usable audio (FLAC, OGG, MP3 >= 192 kbps; Jamendo: a download it allows)
@@ -271,7 +271,7 @@ function wilson(k: number, n: number): [number, number] {
 function verdictFor(ratePct: number): string {
   if (ratePct >= 40) return 'EXACT-file hit rate >= 40%: "Build the gateway with Archive.org + Jamendo resolvers wired in."';
   if (ratePct >= 10) return 'EXACT-file hit rate 10-40%: "Build the gateway as paste-your-own-link only. No resolvers."';
-  return 'EXACT-file hit rate < 10%: "Stop. Build the cheap \'Get this track\' deep-link button instead (Beatport / Bandcamp / Discogs search links; no files, no storage, no TTL)."';
+  return 'EXACT-file hit rate < 10%: "Stop. Do not build the gateway."';
 }
 
 // ---- main -------------------------------------------------------------------------------------------------------------------
