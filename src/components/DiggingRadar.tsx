@@ -11,7 +11,7 @@ import { LabelsDoor } from './LabelsDoor';
 import { FollowerFilterOption, SortOption } from './CompactFilterBar';
 import { seedTrackToTrack } from '../lib/trackDisplay';
 import { artistSize, SIZE_RANGE } from '../lib/artistSize';
-import { useHideScores, useNewHome, useLabelPages, useArtistPages } from '../lib/uiFlags';
+import { useHideScores, useNewHome, useLabelPages, useArtistPages, useComfort } from '../lib/uiFlags';
 import { TONE_DOT, pitchGap } from '../lib/mix';
 
 interface DiggingRadarProps {
@@ -173,6 +173,8 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
 
   const hideScores = useHideScores();
   const newHome = useNewHome();
+  // Comfort mode draws the searched track as the same card a match is (see TrackCard's `seed`); off, it is the reference header it always was.
+  const comfort = useComfort();
   // The doors only work if their destination is also on - no point pointing at a page that 404s.
   const labelPagesOn = useLabelPages();
   const artistPagesOn = useArtistPages();
@@ -189,7 +191,7 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
     <div className="flex-1 flex flex-col h-full bg-[#041208] overflow-y-auto overscroll-contain px-3.5 py-2.5 select-none">
       {/* Search error notification */}
       {searchError && !disambiguation && (
-        <div className="p-3 bg-[#2A0F14] border-[1.5px] border-[#7A2E38] text-white/90 rounded-[4px] text-xs flex items-center gap-2 mb-3 font-sans">
+        <div className="p-3 bg-[#2A0F14] border-[1.5px] border-[#7A2E38] text-white/90 rounded-[4px] text-xs comfort:text-[13px] flex items-center gap-2 mb-3 font-sans">
           <AlertCircle className="w-4 h-4 shrink-0 text-[#C96470]" />
           <p className="leading-snug">{searchError}</p>
         </div>
@@ -217,7 +219,7 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
 
             {/* The search, with Surprise Me under it (full width, as before). What Surprise Me reveals opens under its button. */}
             <div data-home="search" className="w-full flex flex-col gap-2">
-              <form onSubmit={submitHomeSearch} className="w-full flex items-center gap-2.5 bg-[#1a1a2e]/70 border-[1.5px] border-[#7424A9] rounded-[4px] px-4 py-3.5">
+              <form onSubmit={submitHomeSearch} className="w-full flex items-center gap-2.5 bg-[#1a1a2e]/70 border-[1.5px] border-[#7424A9] rounded-[4px] px-4 py-3.5 comfort:py-1.5">
                 <Search className="w-5 h-5 text-[#2ebd54] shrink-0" />
                 <input
                   type="text"
@@ -225,7 +227,7 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
                   onChange={(e) => setHomeSearch(e.target.value)}
                   placeholder="Artist and track title…"
                   // 16px so a phone does not zoom the page when this is tapped (anything smaller makes iOS zoom in)
-                  className="flex-1 min-w-0 bg-transparent outline-none text-[16px] font-sans text-white placeholder:text-[#6f7f75]"
+                  className="flex-1 min-w-0 comfort:min-h-[40px] bg-transparent outline-none text-[16px] font-sans text-white placeholder:text-[#6f7f75]"
                 />
               </form>
               <div data-home="surprise" className="w-full">
@@ -257,7 +259,7 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
             <div className="w-12 h-12 rounded-[4px] bg-[#1a1a2e] border-[1.5px] border-[#47106B] flex items-center justify-center text-[#1F6131] mx-auto mb-2.5 shadow-md">
               <Disc className="w-6 h-6 stroke-[2.5]" />
             </div>
-            <p className="text-[11.5px] text-[#A8A8B8] leading-relaxed max-w-xs mx-auto font-sans mt-0.5">
+            <p className="text-[11.5px] comfort:text-[12px] text-[#A8A8B8] leading-relaxed max-w-xs mx-auto font-sans mt-0.5">
               Search an artist and song to find its most related vibe — underground gems, hidden picks, and tracks that'll mix right in.
             </p>
           </div>
@@ -265,7 +267,7 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
           {/* Curated Starting Options Grid */}
           <div className="flex flex-col gap-2 w-full max-w-sm mx-auto">
             <div className="flex items-center justify-between px-1 mb-0.5">
-              <span className="text-[10px] font-sans font-black uppercase tracking-wider text-[#A8A8B8]">
+              <span className="text-[10px] comfort:text-[11.5px] font-sans font-black uppercase tracking-wider text-[#A8A8B8]">
                 Curated Starting Crates
               </span>
             </div>
@@ -278,10 +280,10 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
                 className="group p-3 rounded-[4px] bg-[#1a1a2e] border-[1.5px] border-[#47106B] hover:border-[#1F6131] hover:bg-[#1F6131]/10 text-left transition-all cursor-pointer flex items-center justify-between shadow-sm active:scale-[0.99]"
               >
                 <div className="flex flex-col min-w-0 pr-2">
-                  <span className="text-xs font-sans font-black uppercase text-white group-hover:text-[#2ebd54] transition-colors truncate">
+                  <span className="text-xs comfort:text-[13px] font-sans font-black uppercase text-white group-hover:text-[#2ebd54] transition-colors truncate">
                     {option.title}
                   </span>
-                  <span className="text-[10.5px] font-sans text-[#A8A8B8] truncate mt-0.5">
+                  <span className="text-[10.5px] comfort:text-[11.5px] font-sans text-[#A8A8B8] truncate mt-0.5">
                     {option.artist} — {option.track}
                   </span>
                 </div>
@@ -301,7 +303,24 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
       {!isSearching && (tracks.length > 0 || seedTrack) && (
         <div className="flex flex-col gap-2 pb-24">
           {/* SEED TRACK CARD: Distinct Reference Display with Audio Preview */}
-          {seedTrack && (
+          {seedTrack && comfort && (() => {
+            const seedAsTrack = seedTrackToTrack(seedTrack);
+            return (
+              <TrackCard
+                track={seedAsTrack}
+                seed={seedTrack}
+                searchQuery={searchQuery}
+                isPlaying={isSeedPlaying}
+                isLoading={isSeedLoading}
+                auditionPhase={isSeedPlaying ? auditionPhase : null}
+                auditionProgress={isSeedPlaying ? auditionProgress : 0}
+                onTapAudition={() => onToggleSeedAudition?.(seedTrack)}
+                onCardTap={() => onOpenFullScreen(seedAsTrack)}
+                onSeek={onSeekTrack ? (ratio) => onSeekTrack(seedAsTrack, ratio) : undefined}
+              />
+            );
+          })()}
+          {seedTrack && !comfort && (
             <SeedTrackHeader
               seedTrack={seedTrack}
               isPlaying={isSeedPlaying}
@@ -315,10 +334,10 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
           {/* Section Divider / Matches Header */}
           {tracks.length > 0 && (
             <div className="flex items-center justify-between px-1 my-1">
-              <span className="text-[10.5px] font-sans font-black uppercase tracking-widest text-white">
+              <span className="text-[10.5px] comfort:text-[11.5px] font-sans font-black uppercase tracking-widest text-white">
                 Matched Tracks
               </span>
-              <span className="px-2 py-0.5 rounded-[2px] bg-[#1F6131]/20 border border-[#1F6131] text-[9.5px] font-mono font-bold text-[#2ebd54]">
+              <span className="px-2 py-0.5 rounded-[2px] bg-[#1F6131]/20 border border-[#1F6131] text-[9.5px] comfort:text-[10.5px] font-mono font-bold text-[#2ebd54]">
                 {sortedTracks.length > pageSize
                   ? `${firstShown}-${lastShown} OF ${totalFound && totalFound > sortedTracks.length ? totalFound : sortedTracks.length}`
                   : `${sortedTracks.length} MATCHES`}
@@ -328,7 +347,7 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
 
           {/* What the small marks on the cards mean. Shown only where the cards carry them: scores hidden, and a searched track to compare with. */}
           {tracks.length > 0 && seedTrack && hideScores && (
-            <p className="px-1 -mt-1 mb-0.5 text-[10.5px] font-sans text-[#A8A8B8] leading-snug flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+            <p className="px-1 -mt-1 mb-0.5 text-[10.5px] comfort:text-[11.5px] font-sans text-[#A8A8B8] leading-snug flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
               <span>Dot on the key:</span>
               <span className="inline-flex items-center gap-1"><i className={`inline-block w-1.5 h-1.5 rounded-full ${TONE_DOT.ok}`} />risky with yours</span>
               <span className="inline-flex items-center gap-1"><i className={`inline-block w-1.5 h-1.5 rounded-full ${TONE_DOT.bad}`} />clash</span>
@@ -363,7 +382,7 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
                 <button
                   onClick={() => setPage(Math.max(0, safePage - 1))}
                   disabled={safePage === 0}
-                  className={`flex-1 py-3 rounded-[4px] text-[11px] font-sans font-black uppercase tracking-widest transition-colors ${
+                  className={`flex-1 py-3 comfort:min-h-[44px] rounded-[4px] text-[11px] comfort:text-[12px] font-sans font-black uppercase tracking-widest transition-colors ${
                     safePage === 0
                       ? 'bg-[#1a1a2e] text-[#5b5b6e] border border-[#47106B]/50 cursor-default'
                       : 'bg-[#1a1a2e] text-[#c99ee8] border border-[#47106B] active:bg-[#47106B]/40'
@@ -374,7 +393,7 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
                 <button
                   onClick={digDeeper}
                   disabled={!canDigDeeper || isLoadingMore}
-                  className={`flex-[1.4] py-3 rounded-[4px] text-[11px] font-sans font-black uppercase tracking-widest text-white transition-opacity ${
+                  className={`flex-[1.4] py-3 comfort:min-h-[44px] rounded-[4px] text-[11px] comfort:text-[12px] font-sans font-black uppercase tracking-widest text-white transition-opacity ${
                     canDigDeeper && !isLoadingMore
                       ? 'bg-gradient-to-r from-[#47106B] to-[#7424A9] active:opacity-80'
                       : 'bg-[#1a1a2e] text-[#5b5b6e] border border-[#47106B]/50 cursor-default'
@@ -383,7 +402,7 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
                   {isLoadingMore ? 'Digging…' : canDigDeeper ? 'Dig deeper ▶' : 'That\u2019s the lot'}
                 </button>
               </div>
-              <p className="text-center text-[9.5px] font-sans text-[#A8A8B8] pt-2 tracking-wide">
+              <p className="text-center text-[9.5px] comfort:text-[10.5px] font-sans text-[#A8A8B8] pt-2 tracking-wide">
                 Page {safePage + 1} of {pageCount}
                 {typeof totalFound === 'number' && totalFound > lastShown
                   ? ` · ${totalFound - lastShown} more matches below this one`
@@ -395,10 +414,10 @@ export const DiggingRadar: React.FC<DiggingRadarProps> = ({
           {/* Empty filtered results indicator */}
           {sortedTracks.length === 0 && tracks.length > 0 && (
             <div className="text-center py-8 px-4 bg-[#1a1a2e]/60 rounded-[4px] border border-[#47106B]/50 my-2">
-              <p className="text-xs text-white font-sans font-bold uppercase">
+              <p className="text-xs comfort:text-[13px] text-white font-sans font-bold uppercase">
                 No {followerFilter === 'underground' ? 'hidden gems' : followerFilter === 'emerging' ? 'rising artists' : 'established artists'} in these matches
               </p>
-              <p className="text-[11px] text-[#A8A8B8] mt-1 font-sans">
+              <p className="text-[11px] comfort:text-[12px] text-[#A8A8B8] mt-1 font-sans">
                 Of these {tracks.length} matches: {tierCounts.underground} by hidden gems ({SIZE_RANGE.hidden_gem}),{' '}
                 {tierCounts.emerging} by rising artists ({SIZE_RANGE.rising}), {tierCounts.established} by established ones ({SIZE_RANGE.established})
                 {tierCounts.unknown > 0 ? `, ${tierCounts.unknown} where the artist's size is not known` : ''}.
@@ -427,14 +446,14 @@ const SearchingIndicator: React.FC = () => {
         <div className="absolute inset-0 rounded-full border-[2px] border-[#47106B] border-t-[#1F6131] animate-spin" />
         <div className="absolute inset-2 rounded-full border-[1.5px] border-[#1F6131] border-b-transparent animate-spin-slow" />
       </div>
-      <p className="text-xs font-sans font-bold uppercase tracking-widest text-white">
+      <p className="text-xs comfort:text-[13px] font-sans font-bold uppercase tracking-widest text-white">
         Digging For Matches
       </p>
-      <p className="text-[10.5px] font-mono text-[#A8A8B8] mt-1">
+      <p className="text-[10.5px] comfort:text-[11.5px] font-mono text-[#A8A8B8] mt-1">
         Analyzing BPM, Key, Energy &amp; Danceability
       </p>
       {showReassurance && (
-        <p className="text-[10.5px] font-sans text-[#A8A8B8]/70 mt-3 px-8 text-center leading-relaxed">
+        <p className="text-[10.5px] comfort:text-[11.5px] font-sans text-[#A8A8B8]/70 mt-3 px-8 text-center leading-relaxed">
           Still working — a track we haven't seen before takes a bit longer to analyze.
         </p>
       )}

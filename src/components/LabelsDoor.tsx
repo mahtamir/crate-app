@@ -30,7 +30,7 @@ export const LabelsDoor: React.FC = () => {
       >
         <div className="flex items-center gap-2">
           <Tag className="w-4 h-4 text-[#9b39df]" />
-          <span className="text-[13.5px] font-sans font-bold text-white">Label Hunting</span>
+          <span className="text-[13.5px] comfort:text-[14px] font-sans font-bold text-white">Label Hunting</span>
         </div>
         <ChevronRight className="w-4 h-4 text-[#A8A8B8]" />
       </button>
@@ -45,13 +45,13 @@ export const LabelsDoor: React.FC = () => {
             <div className="flex items-center justify-between px-4 py-3.5 border-b-[1.5px] border-[#47106B]/40 shrink-0">
               {browser ? (
                 <span>
-                  <span className="block text-[13px] font-black uppercase">Label Hunting</span>
-                  <span className="block text-[11px] text-[#A8A8B8]">{browser.total.toLocaleString()} labels in Crate</span>
+                  <span className="block text-[13px] comfort:text-[14px] font-black uppercase">Label Hunting</span>
+                  <span className="block text-[11px] comfort:text-[12px] text-[#A8A8B8]">{browser.total.toLocaleString()} labels in Crate</span>
                 </span>
               ) : (
-                <span className="text-[13px] font-black uppercase">Labels</span>
+                <span className="text-[13px] comfort:text-[14px] font-black uppercase">Labels</span>
               )}
-              <button type="button" onClick={() => setOpen(false)} className="w-7 h-7 flex items-center justify-center text-[#A8A8B8] hover:text-white" aria-label="Close">
+              <button type="button" onClick={() => setOpen(false)} className="w-7 h-7 comfort:w-10 comfort:h-10 flex items-center justify-center text-[#A8A8B8] hover:text-white" aria-label="Close">
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -60,9 +60,9 @@ export const LabelsDoor: React.FC = () => {
             ) : (
             <div className="flex-1 overflow-y-auto px-4 py-3">
               {labels === null ? (
-                <p className="text-[12px] text-[#A8A8B8] py-6 text-center font-sans">Loading…</p>
+                <p className="text-[12px] comfort:text-[13px] text-[#A8A8B8] py-6 text-center font-sans">Loading…</p>
               ) : labels.length === 0 ? (
-                <p className="text-[12px] text-[#A8A8B8] py-6 text-center font-sans">No labels deep enough to browse yet.</p>
+                <p className="text-[12px] comfort:text-[13px] text-[#A8A8B8] py-6 text-center font-sans">No labels deep enough to browse yet.</p>
               ) : (
                 <div className="flex flex-col gap-1.5 pb-4">
                   {labels.map((l) => (
@@ -70,10 +70,10 @@ export const LabelsDoor: React.FC = () => {
                       key={l.label}
                       type="button"
                       onClick={() => { openLabelPage(l.label); setOpen(false); }}
-                      className="p-2.5 rounded-[4px] bg-[#1a1a2e] border-[1.5px] border-[#47106B] hover:border-[#1F6131] hover:bg-[#1F6131]/10 text-left transition-colors cursor-pointer flex items-center justify-between"
+                      className="p-2.5 comfort:min-h-[44px] rounded-[4px] bg-[#1a1a2e] border-[1.5px] border-[#47106B] hover:border-[#1F6131] hover:bg-[#1F6131]/10 text-left transition-colors cursor-pointer flex items-center justify-between"
                     >
-                      <span className="text-[12.5px] font-sans font-bold text-white truncate">{l.label}</span>
-                      <span className="text-[10px] font-mono text-[#A8A8B8] shrink-0 ml-2">{l.artists} artists</span>
+                      <span className="text-[12.5px] comfort:text-[13px] font-sans font-bold text-white truncate">{l.label}</span>
+                      <span className="text-[10px] comfort:text-[11.5px] font-mono text-[#A8A8B8] shrink-0 ml-2">{l.artists} artists</span>
                     </button>
                   ))}
                 </div>

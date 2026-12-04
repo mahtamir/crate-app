@@ -2,6 +2,7 @@
 // plus thin wrappers around the /api/access/* endpoints.
 import axios from 'axios';
 import { clearAllSaved } from './collections';
+import { clearAllPlaylists } from './playlists';
 import { clearAllVotes } from './votes';
 import { clearSyncState, readSyncState } from './savedPush';
 import { syncSavedWithServer } from './savedSync';
@@ -42,6 +43,7 @@ function wipeIfDifferentPerson(next: DeviceInfo): void {
   const previous = getStoredDevice();
   if (!previous || previous.deviceId !== next.deviceId) {
     clearAllSaved();
+    clearAllPlaylists();
     clearAllVotes();
     clearSyncState();
   }
@@ -78,7 +80,7 @@ export async function redeemInviteCode(code: string, name: string): Promise<Devi
   storeDevice(device);
   // Only wipe for a genuinely first-time redemption, so a fresh tester doesn't inherit whatever a
   // previous one saved on a shared browser. Someone re-entering their own code keeps their saves.
-  if (!res.data.returning) clearAllSaved();
+  if (!res.data.returning) { clearAllSaved(); clearAllPlaylists(); }
   return device;
 }
 
@@ -159,6 +161,7 @@ export function signOut(): void {
     // Storage unavailable - the reload that follows starts from the sign-in screen anyway
   }
   clearAllSaved();
+  clearAllPlaylists();
   clearAllVotes();
   clearSyncState();
 }

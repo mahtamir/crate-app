@@ -49,15 +49,15 @@ export const SeedTrackHeader: React.FC<SeedTrackHeaderProps> = ({
       {/* Top Banner Row: Small "YOUR SEARCH" Tag */}
       <div className="flex items-center justify-between mb-2 relative z-10">
         <div className="flex items-center gap-1.5">
-          <span className="px-1.5 py-0.5 rounded-[2px] bg-[#7424A9] text-white text-[9px] font-sans font-black uppercase tracking-widest border border-[#9b39df]">
+          <span className="px-1.5 py-0.5 rounded-[2px] bg-[#7424A9] text-white text-[9px] comfort:text-[10.5px] font-sans font-black uppercase tracking-widest border border-[#9b39df]">
             Your Search
           </span>
-          <span className="text-[10px] font-mono font-bold text-[#A8A8B8] uppercase tracking-wider">
+          <span className="text-[10px] comfort:text-[11.5px] font-mono font-bold text-[#A8A8B8] uppercase tracking-wider">
             Reference Point
           </span>
         </div>
         {seedTrack.genre_inferred && (
-          <span className="text-[9.5px] font-mono text-[#2ebd54] font-bold uppercase truncate max-w-[160px]">
+          <span className="text-[9.5px] comfort:text-[10.5px] font-mono text-[#2ebd54] font-bold uppercase truncate max-w-[160px]">
             {seedTrack.genre_inferred}
           </span>
         )}
@@ -105,15 +105,15 @@ export const SeedTrackHeader: React.FC<SeedTrackHeaderProps> = ({
 
         {/* Artist Name & Track Title */}
         <div className="flex-1 min-w-0 pr-1">
-          <h3 className="text-[14px] font-black text-white tracking-tight truncate uppercase font-sans">
+          <h3 className="text-[14px] comfort:text-[15px] font-black text-white tracking-tight truncate uppercase font-sans">
             {seedTrack.title}
           </h3>
-          <p className="text-[12px] text-[#A8A8B8] font-medium font-sans min-w-0">
+          <p className="text-[12px] comfort:text-[13px] text-[#A8A8B8] font-medium font-sans min-w-0">
             <ArtistLink name={seedTrack.artist} trackId={seedTrack.id} />
           </p>
           {/* The record label, in the same purple as on the match cards. Nothing is drawn when it is not known. */}
           {seedTrack.label && seedTrack.label.trim() && (
-            <p className="text-[10.5px] font-mono uppercase tracking-wide text-[#c99ee8] mt-0.5 min-w-0">
+            <p className="text-[10.5px] comfort:text-[11.5px] font-mono uppercase tracking-wide text-[#c99ee8] mt-0.5 min-w-0">
               <LabelLink label={seedTrack.label} />
             </p>
           )}
@@ -121,7 +121,7 @@ export const SeedTrackHeader: React.FC<SeedTrackHeaderProps> = ({
           {/* Sonic Dimensions: BPM, Key & Copy */}
           <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
             {/* BPM */}
-            <div className="flex items-center gap-1 px-1.5 py-0.5 rounded-[2px] bg-[#041208] border border-[#47106B] text-[10px] font-mono font-bold text-white">
+            <div className="flex items-center gap-1 px-1.5 py-0.5 rounded-[2px] bg-[#041208] border border-[#47106B] text-[10px] comfort:text-[11.5px] font-mono font-bold text-white">
               <Activity className="w-3 h-3 text-[#1F6131]" />
               <span>{seedTrack.bpm} BPM</span>
             </div>
@@ -129,7 +129,7 @@ export const SeedTrackHeader: React.FC<SeedTrackHeaderProps> = ({
             {/* Key - shown even when it isn't known, because a search with no key can't be
                 checked for harmonic compatibility at all, and silently omitting it made a blind
                 search look the same as a fully measured one. */}
-            <div className="flex items-center gap-1 px-1.5 py-0.5 rounded-[2px] bg-[#041208] border border-[#47106B] text-[10px] font-mono font-bold text-[#A8A8B8]">
+            <div className="flex items-center gap-1 px-1.5 py-0.5 rounded-[2px] bg-[#041208] border border-[#47106B] text-[10px] comfort:text-[11.5px] font-mono font-bold text-[#A8A8B8]">
               {seedTrack.key ? (
                 <span>KEY: <strong className="text-white">{seedTrack.key}</strong></span>
               ) : (

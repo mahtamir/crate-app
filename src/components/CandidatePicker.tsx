@@ -84,13 +84,13 @@ export const CandidatePicker: React.FC<Props> = ({ candidates, artistOptions = [
   const hidden = list.length - previewCount;
 
   const chip = (on: boolean) =>
-    `text-[10.5px] font-sans font-bold uppercase tracking-wider px-2.5 py-1.5 rounded-[4px] border-[1.5px] transition-colors ${
+    `text-[10.5px] comfort:text-[11.5px] font-sans font-bold uppercase tracking-wider px-2.5 py-1.5 comfort:min-h-[40px] comfort:px-3.5 rounded-[4px] border-[1.5px] transition-colors ${
       on ? 'border-[#7424A9] bg-[#2a0f45] text-white' : 'border-[#47106B] text-[#A8A8B8] hover:text-white'
     }`;
 
   return (
     <div className="mb-3">
-      <div className="p-3 bg-[#1a1a2e] border-[1.5px] border-[#7424A9]/50 text-white/90 rounded-[4px] text-xs flex items-center gap-2 mb-2 font-sans">
+      <div className="p-3 bg-[#1a1a2e] border-[1.5px] border-[#7424A9]/50 text-white/90 rounded-[4px] text-xs comfort:text-[13px] flex items-center gap-2 mb-2 font-sans">
         <AlertCircle className="w-4 h-4 shrink-0 text-[#9b39df]" />
         <p className="leading-snug">
           {singleArtist && notFoundFallback ? (
@@ -107,7 +107,7 @@ export const CandidatePicker: React.FC<Props> = ({ candidates, artistOptions = [
 
       {artistOptions.length > 0 && (
         <div className="mb-3">
-          <p className="text-[10px] font-sans font-bold uppercase tracking-widest text-[#6f7f75] mb-1.5">Artists</p>
+          <p className="text-[10px] comfort:text-[11.5px] font-sans font-bold uppercase tracking-widest text-[#6f7f75] mb-1.5">Artists</p>
           <div className="flex flex-col gap-1.5">
             {artistOptions.map((a) => (
               <button
@@ -124,8 +124,8 @@ export const CandidatePicker: React.FC<Props> = ({ candidates, artistOptions = [
                   )}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs font-sans font-bold text-white group-hover:text-[#2ebd54] transition-colors truncate">{a.name}</p>
-                  <p className="text-[10.5px] font-sans text-[#A8A8B8] truncate">
+                  <p className="text-xs comfort:text-[13px] font-sans font-bold text-white group-hover:text-[#2ebd54] transition-colors truncate">{a.name}</p>
+                  <p className="text-[10.5px] comfort:text-[11.5px] font-sans text-[#A8A8B8] truncate">
                     {[artistSize(a.fans) ? SIZE_TEXT[artistSize(a.fans) as ArtistSize] : null, a.albums ? `${a.albums} albums` : null].filter(Boolean).join(' · ')}
                   </p>
                 </div>
@@ -133,7 +133,7 @@ export const CandidatePicker: React.FC<Props> = ({ candidates, artistOptions = [
             ))}
           </div>
           {candidates.length > 0 && (
-            <p className="text-[10px] font-sans font-bold uppercase tracking-widest text-[#6f7f75] mt-3 -mb-0.5">Songs with this name</p>
+            <p className="text-[10px] comfort:text-[11.5px] font-sans font-bold uppercase tracking-widest text-[#6f7f75] mt-3 -mb-0.5">Songs with this name</p>
           )}
         </div>
       )}
@@ -155,7 +155,7 @@ export const CandidatePicker: React.FC<Props> = ({ candidates, artistOptions = [
               key={key}
               className="relative group rounded-[4px] bg-[#1a1a2e] border-[1.5px] border-[#47106B] hover:border-[#1F6131] hover:bg-[#1F6131]/10 transition-all flex items-center gap-2.5 p-2.5 shadow-sm"
             >
-              <div className="relative w-10 h-10 rounded-[3px] overflow-hidden bg-[#041208] border-[1.5px] border-[#47106B] shrink-0 flex items-center justify-center">
+              <div className="relative w-10 h-10 comfort:w-10 comfort:h-10 rounded-[3px] overflow-hidden bg-[#041208] border-[1.5px] border-[#47106B] shrink-0 flex items-center justify-center">
                 {candidate.coverArt ? (
                   <img src={candidate.coverArt} alt="" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
                 ) : (
@@ -177,12 +177,12 @@ export const CandidatePicker: React.FC<Props> = ({ candidates, artistOptions = [
                 onClick={() => onSelect(candidate)}
                 className="min-w-0 flex-1 text-left cursor-pointer active:scale-[0.99]"
               >
-                <p className="text-xs font-sans font-bold text-white group-hover:text-[#2ebd54] transition-colors truncate">
+                <p className="text-xs comfort:text-[13px] font-sans font-bold text-white group-hover:text-[#2ebd54] transition-colors truncate">
                   {candidate.title}
                 </p>
-                <p className="text-[11px] font-sans text-white/80 truncate">{candidate.artist}</p>
+                <p className="text-[11px] comfort:text-[12px] font-sans text-white/80 truncate">{candidate.artist}</p>
                 {(candidate.album || candidate.year) && (
-                  <p className="text-[10px] font-sans text-[#A8A8B8] truncate">
+                  <p className="text-[10px] comfort:text-[11.5px] font-sans text-[#A8A8B8] truncate">
                     {candidate.album}{candidate.album && candidate.year ? ' · ' : ''}{candidate.year ? `released ${candidate.year}` : ''}
                   </p>
                 )}
@@ -201,7 +201,7 @@ export const CandidatePicker: React.FC<Props> = ({ candidates, artistOptions = [
         <button
           type="button"
           onClick={() => setShowAll(true)}
-          className="w-full mt-1.5 py-2 rounded-[4px] border-[1.5px] border-dashed border-[#47106B] text-[11px] font-sans font-bold uppercase tracking-wider text-[#A8A8B8] hover:text-white hover:border-[#7424A9] transition-colors"
+          className="w-full mt-1.5 py-2 comfort:min-h-[40px] rounded-[4px] border-[1.5px] border-dashed border-[#47106B] text-[11px] comfort:text-[12px] font-sans font-bold uppercase tracking-wider text-[#A8A8B8] hover:text-white hover:border-[#7424A9] transition-colors"
         >
           Show {hidden} more
         </button>

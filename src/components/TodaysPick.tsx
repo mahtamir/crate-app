@@ -5,6 +5,7 @@ import type { Track } from '../types';
 import { displayArtist } from '../lib/trackDisplay';
 import { trackToSavedItem, toggleSaved, useIsSaved } from '../lib/collections';
 import { currentDeviceId } from '../lib/savedPush';
+import { noteSaveToggle } from '../lib/saveOffer';
 import { KitHeart, KitHeartFilled } from './KitIcons';
 import { cn } from '../lib/utils';
 
@@ -57,7 +58,7 @@ export const TodaysPick: React.FC<TodaysPickProps> = ({
       {/* The cat perches on the toast's top edge, its name beside it */}
       <div className="absolute top-0 left-3 flex items-end gap-2 h-[17px]">
         <img src="/kit/cat-peek.svg" alt="" className="h-[17px] w-[29px] shrink-0" />
-        <span className="text-[9px] leading-none pb-px font-sans font-black uppercase tracking-[0.18em] text-[#A8A8B8]">Mahta's pick</span>
+        <span className="text-[9px] comfort:text-[10.5px] leading-none pb-px font-sans font-black uppercase tracking-[0.18em] text-[#A8A8B8]">Mahta's pick</span>
       </div>
 
       <div
@@ -71,7 +72,7 @@ export const TodaysPick: React.FC<TodaysPickProps> = ({
         <div className="flex items-center gap-3 px-3 py-2">
           <div
             onClick={(e) => { e.stopPropagation(); if (hasPreview) onToggleAudition(track); }}
-            className={cn('relative w-10 h-10 rounded-[3px] overflow-hidden bg-[#0e0e1a] border-[1.5px] border-[#47106B] shrink-0 flex items-center justify-center', hasPreview ? 'cursor-pointer' : 'cursor-default')}
+            className={cn('relative w-10 h-10 comfort:w-10 comfort:h-10 rounded-[3px] overflow-hidden bg-[#0e0e1a] border-[1.5px] border-[#47106B] shrink-0 flex items-center justify-center', hasPreview ? 'cursor-pointer' : 'cursor-default')}
             title={!hasPreview ? 'No preview available for this track' : isPlaying ? 'Pause audition' : 'Audition full track'}
           >
             {track.coverArt
@@ -86,22 +87,22 @@ export const TodaysPick: React.FC<TodaysPickProps> = ({
           </div>
 
           <div className="flex-1 min-w-0">
-            <h4 className="text-[13px] font-bold text-white tracking-tight leading-tight font-sans truncate">
+            <h4 className="text-[13px] comfort:text-[14px] font-bold text-white tracking-tight leading-tight font-sans truncate">
               {artist.name} <span className="text-[#A8A8B8] font-medium">–</span> {track.title}
             </h4>
-            {note && <p className="mt-0.5 text-[11.5px] leading-snug font-sans italic text-white/65 truncate" title={note}>{note}</p>}
+            {note && <p className="mt-0.5 text-[11.5px] comfort:text-[12px] leading-snug font-sans italic text-white/65 truncate" title={note}>{note}</p>}
           </div>
 
           <button
             type="button"
-            onClick={(e) => { e.stopPropagation(); if (item) toggleSaved(item); }}
-            className="shrink-0 w-8 py-2 -my-2 flex flex-col items-center gap-0.5 text-crate-pink cursor-pointer hover:opacity-80 transition-opacity"
+            onClick={(e) => { e.stopPropagation(); if (item) noteSaveToggle(item, toggleSaved(item)); }}
+            className="shrink-0 w-8 comfort:w-10 py-2 -my-2 flex flex-col items-center gap-0.5 text-crate-pink cursor-pointer hover:opacity-80 transition-opacity"
             title={saved ? 'Saved' : 'Save track'}
             aria-label={saved ? 'Remove from Saved' : 'Save track'}
             aria-pressed={saved}
           >
             {saved ? <KitHeartFilled className="w-5 h-5" /> : <KitHeart className="w-5 h-5" />}
-            <span data-home="pick-likes" className="text-[10px] leading-none font-sans font-semibold tabular-nums text-[#A8A8B8]/80">{count}</span>
+            <span data-home="pick-likes" className="text-[10px] comfort:text-[11.5px] leading-none font-sans font-semibold tabular-nums text-[#A8A8B8]/80">{count}</span>
           </button>
         </div>
 

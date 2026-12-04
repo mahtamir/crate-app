@@ -4,7 +4,7 @@
 import { useSyncExternalStore } from 'react';
 import type { Track } from '../types';
 import { logTrackEvent } from './tracking';
-import { pushSave, pushUnsave } from './savedPush';
+import { pushSave, pushUnsave, pushSavedOrder } from './savedPush';
 
 export interface SavedTrackItem {
   id: string;                  // stable identity (a Track's id); used to dedupe within a collection
@@ -151,6 +151,22 @@ export function replaceSavedFromServer(items: SavedTrackItem[]): void {
   store.items = nextItems;
   saved.itemIds = items.map((i) => i.id);
   commit();
+}
+
+/**
+ * Puts the Saved list in the order the tester dragged it to (CRATE_PLAYLISTS only). `orderedIds` is the whole list as dragged; any saved
+ * track it leaves out keeps its place after the others, and an id that is not saved is ignored, so nothing can be added or lost here.
+ */
+export function setSavedOrder(orderedIds: string[]): void {
+  const saved = store.collections[SAVED_COLLECTION_ID];
+  const have = new Set(saved.itemIds);
+  const listed = orderedIds.filter((id, i) => have.has(id) && orderedIds.indexOf(id) === i);
+  const listedSet = new Set(listed);
+  const next = [...listed, ...saved.itemIds.filter((id) => !listedSet.has(id))];
+  if (next.length === saved.itemIds.length && next.every((v, i) => v === saved.itemIds[i])) return;
+  saved.itemIds = next;
+  commit();
+  pushSavedOrder(next);
 }
 
 export function isSaved(id: string, collectionId: string = SAVED_COLLECTION_ID): boolean {

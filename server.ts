@@ -15,6 +15,7 @@ import * as deezer from "./engine/deezer";
 import * as access from "./engine/access";
 import * as feedback from "./engine/feedback";
 import * as saved from "./engine/saved";
+import * as playlists from "./engine/playlists";
 import { likeCount } from "./engine/pickLikes";
 import * as pickHearts from "./engine/pickHearts";
 import * as artistList from "./engine/artistList";
@@ -119,7 +120,11 @@ async function startServer() {
     // CRATE_LABEL_PAGES=1 turns on tappable label names and the label page (artists on a label). Off, nothing is tappable
     // and the page's route answers 404.
     // CRATE_ARTIST_PAGES=1 turns on tappable artist names and the artist page (their tracks in Crate's library).
-    res.json({ hideScores: process.env.CRATE_HIDE_SCORES === "1", labelPages: process.env.CRATE_LABEL_PAGES === "1", artistPages: process.env.CRATE_ARTIST_PAGES === "1", newHome: process.env.CRATE_NEW_HOME === "1" });
+    // CRATE_COMFORT=1 turns on the bigger-text, bigger-tap-target look (a "comfort" class on the page; every comfort: size in the app starts to apply).
+    // Off, the app looks exactly as before.
+    // CRATE_PLAYLISTS=1 turns on playlists inside Saved (named, ordered lists of saved tracks). Off, Saved looks and works exactly as before
+    // and the playlist routes answer 404.
+    res.json({ hideScores: process.env.CRATE_HIDE_SCORES === "1", labelPages: process.env.CRATE_LABEL_PAGES === "1", artistPages: process.env.CRATE_ARTIST_PAGES === "1", newHome: process.env.CRATE_NEW_HOME === "1", playlists: process.env.CRATE_PLAYLISTS === "1", comfort: process.env.CRATE_COMFORT === "1" });
   });
 
   // THE DOOR. The invite screen only lives in the browser; these routes used to answer anyone who could
@@ -545,7 +550,9 @@ async function startServer() {
   app.get("/api/saved", (req, res) => {
     const deviceId = savedDevice(req, res);
     if (!deviceId) return;
-    res.json({ items: saved.fillLabels(saved.listSaved(deviceId), db.labelsByTrackIds), dislikes: saved.listDislikes(deviceId) });
+    // CRATE_PLAYLISTS=1 only: the order the tester dragged their Saved list into. Off, the list comes back newest first, exactly as before.
+    const list = process.env.CRATE_PLAYLISTS === "1" ? saved.applySavedOrder(deviceId, saved.listSaved(deviceId)) : saved.listSaved(deviceId);
+    res.json({ items: saved.fillLabels(list, db.labelsByTrackIds), dislikes: saved.listDislikes(deviceId) });
   });
 
   // Upload-and-union: used the first time a browser syncs, and to recover from changes that never arrived.
@@ -555,7 +562,18 @@ async function startServer() {
     const items = Array.isArray(req.body?.items) ? req.body.items : [];
     const dislikes = Array.isArray(req.body?.dislikes) ? req.body.dislikes : [];
     const merged = saved.mergeFromClient(deviceId, items, dislikes);
-    res.json({ ...merged, items: saved.fillLabels(merged.items, db.labelsByTrackIds) });
+    const ordered = process.env.CRATE_PLAYLISTS === "1" ? saved.applySavedOrder(deviceId, merged.items) : merged.items;
+    res.json({ ...merged, items: saved.fillLabels(ordered, db.labelsByTrackIds) });
+  });
+
+  // CRATE_PLAYLISTS=1 only (404 otherwise): the order a tester dragged their Saved list into. Stored apart from the saved rows, which are not touched.
+  app.post("/api/saved/order", (req, res) => {
+    if (process.env.CRATE_PLAYLISTS !== "1") return res.status(404).json({ error: "Not available." });
+    const deviceId = savedDevice(req, res);
+    if (!deviceId) return;
+    const result = saved.setSavedOrder(deviceId, req.body?.itemIds, req.body?.updatedAt);
+    if (result === "invalid") return res.status(400).json({ error: "That isn't an order." });
+    res.json({ ok: true, ignored: result === "stale" });
   });
 
   app.post("/api/saved/add", (req, res) => {
@@ -585,6 +603,48 @@ async function startServer() {
     if (typeof req.body?.key !== "string") return res.status(400).json({ error: "Key required." });
     saved.setDislike(deviceId, req.body.key, req.body?.on === true);
     res.json({ ok: true });
+  });
+
+  // PLAYLISTS - CRATE_PLAYLISTS=1 only (then 404, as if the routes did not exist). A playlist is a name and the ids of saved tracks in order;
+  // the app sends a whole playlist each time and the server replaces its copy. Nothing here touches the Saved list.
+  const playlistsOn = (res: express.Response): boolean => {
+    if (process.env.CRATE_PLAYLISTS === "1") return true;
+    res.status(404).json({ error: "Not available." });
+    return false;
+  };
+
+  app.get("/api/playlists", (req, res) => {
+    if (!playlistsOn(res)) return;
+    const deviceId = savedDevice(req, res);
+    if (!deviceId) return;
+    res.json({ playlists: playlists.listPlaylists(deviceId) });
+  });
+
+  app.post("/api/playlists/save", (req, res) => {
+    if (!playlistsOn(res)) return;
+    const deviceId = savedDevice(req, res);
+    if (!deviceId) return;
+    const result = playlists.savePlaylist(deviceId, req.body?.playlist);
+    if (result === "invalid") return res.status(400).json({ error: "That isn't a playlist." });
+    if (result === "full") return res.status(409).json({ error: "Too many playlists." });
+    res.json({ ok: true, stale: result === "stale" });
+  });
+
+  app.post("/api/playlists/delete", (req, res) => {
+    if (!playlistsOn(res)) return;
+    const deviceId = savedDevice(req, res);
+    if (!deviceId) return;
+    if (typeof req.body?.id !== "string") return res.status(400).json({ error: "Playlist id required." });
+    playlists.deletePlaylist(deviceId, req.body.id);
+    res.json({ ok: true });
+  });
+
+  // Upload-and-union, like /api/saved/merge: used the first time a browser syncs, and after a change that never arrived.
+  app.post("/api/playlists/merge", (req, res) => {
+    if (!playlistsOn(res)) return;
+    const deviceId = savedDevice(req, res);
+    if (!deviceId) return;
+    res.json({ playlists: playlists.mergeFromClient(deviceId, Array.isArray(req.body?.playlists) ? req.body.playlists : []) });
   });
 
   // ADMIN: a single shared password (env var), never the invite codes - kept fully separate so a

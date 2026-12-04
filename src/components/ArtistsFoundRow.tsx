@@ -32,7 +32,7 @@ export const ArtistsFoundRow: React.FC = () => {
   return (
     <div data-home="artists" className="w-full">
       <div className="flex items-center justify-between mb-2">
-        <span className="text-[10px] font-sans font-black uppercase tracking-wider text-[#A8A8B8]">
+        <span className="text-[10px] comfort:text-[11.5px] font-sans font-black uppercase tracking-wider text-[#A8A8B8]">
           Artists in Rotation
         </span>
       </div>
@@ -42,9 +42,9 @@ export const ArtistsFoundRow: React.FC = () => {
             key={name}
             type="button"
             onClick={() => openArtistPage({ name })}
-            className="flex flex-col items-center gap-1.5 w-16 shrink-0 cursor-pointer group"
+            className="flex flex-col items-center gap-1.5 w-16 comfort:w-20 shrink-0 cursor-pointer group"
           >
-            <div className="w-14 h-14 rounded-[4px] overflow-hidden bg-[#1a1a2e] border-[1.5px] border-[#47106B] group-hover:border-[#1F6131] flex items-center justify-center transition-colors">
+            <div className="w-14 h-14 comfort:w-16 comfort:h-16 rounded-[4px] overflow-hidden bg-[#1a1a2e] border-[1.5px] border-[#47106B] group-hover:border-[#1F6131] flex items-center justify-center transition-colors">
               {coverUrl && !broken.has(name) ? (
                 <img
                   src={coverUrl}
@@ -58,7 +58,7 @@ export const ArtistsFoundRow: React.FC = () => {
                 <Disc className="w-5 h-5 text-[#A8A8B8] group-hover:text-[#2ebd54] transition-colors" />
               )}
             </div>
-            <span className="text-[10.5px] font-sans font-semibold text-white truncate w-full text-center">{name}</span>
+            <span className="text-[10.5px] comfort:text-[11.5px] font-sans font-semibold text-white truncate w-full text-center">{name}</span>
           </button>
         ))}
       </div>
