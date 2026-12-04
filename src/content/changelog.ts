@@ -15,6 +15,41 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-04-label-personality',
+    date: '2026-12-04',
+    icon: 'Tag',
+    tag: 'Added',
+    title: 'Labels Got Personality',
+    body: 'Himan kept getting lost: so many labels, no idea which is which. Now you can search labels and filter by style. Every one has a style tag, a country and an artist count, and tap it for its BPM range. No more getting lost \u{1F3F7}\uFE0F',
+    credit: 'Asked by Himan',
+  },
+  {
+    id: '2026-12-04-artists-upgraded',
+    date: '2026-12-04',
+    icon: 'UserCircle',
+    tag: 'Improved',
+    title: 'Artists, Upgraded',
+    body: 'Artist pages are so much better now. Follower counts, the labels they’ve released on, every track in a list, and a search for the big catalogues so digging is actually easy. Go lose an hour \u{1F440}',
+  },
+  {
+    id: '2026-12-04-playlists',
+    date: '2026-12-04',
+    icon: 'ListMusic',
+    tag: 'Added',
+    title: 'Playlists, Finally',
+    body: 'Nima said \u201Cit would be nice to make playlists from my saves.\u201D Done. Make one, add songs, drag them into whatever order you want. Tap save on a match and I’ll even ask if it should go in a playlist \u{1F3B6}',
+    credit: 'Idea by Nima',
+  },
+  {
+    id: '2026-12-04-bigger-buttons',
+    date: '2026-12-04',
+    icon: 'Hand',
+    tag: 'Improved',
+    title: 'Big Fingers, Approved',
+    body: 'Some boys said the buttons are too small for our big fingers \u{1F603} So the text and the buttons are bigger now. Tap away, no more rage-tapping.',
+    credit: 'Asked by the boys',
+  },
+  {
     id: '2026-11-18-desktop',
     date: '2026-11-18',
     icon: 'Laptop',
