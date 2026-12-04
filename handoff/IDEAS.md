@@ -134,6 +134,49 @@ the code ramps linearly, so the middle of the blend would dip in loudness.
 rough version, then a round of listening.** Method that has worked here: fix the pass mark first, DJs judge
 by ear, a control with a known answer. **Unbuilt.**
 
+## Added 2026-12-04 (Mahta - to be built one by one, in an order she picks)
+
+All four are **UNBUILT and not yet agreed**. When she says go on one, it moves to QUEUE.md first. The rule that still
+holds for all of them: **Crate suggests, the DJ decides** (manual, never auto-reordering anything).
+
+### 1. Artist styles
+Labels have a style tag, country and artist count (from the Discogs dump, merged Nov 19-25, live). **Artists have no style tag yet**; the
+artist page shows follower size, "Released on" labels, the track list and a track search, nothing about style.
+
+What exists: `artist_tags` (MusicBrainz artist tags, used by the genre guard) - the older notes above say built and running, but
+**coverage was never read** (QUEUE item 17). Another source could be the styles of the labels an artist releases on.
+**Open questions:** which source; how many artists would get a tag at all (run the count on the live server first, not
+from the local copy); what to show when there is none (nothing, not a guess).
+
+### 2. Start track, end track, and suggestions for the middle
+Pick an opening track and a closing track; Crate suggests tracks that bridge between them (tempo and key stepping
+smoothly), and the DJ picks. Plain words: a **bridge** = a short chain of tracks where each jump in tempo and key is small.
+
+What exists: key and tempo maths in `engine/match.ts` (`camelotCompatibility`, `tempoMatch`; per IDEAS.md, not re-read
+today); saved items carry BPM and key (key can be missing); playlists and drag-to-reorder are live. **Open questions:**
+suggestions drawn from the whole pool or only from Saved; tracks with no key; how many suggestions per gap. Close
+cousin of "Order my set" above.
+
+### 3. A neighbours-and-order layer on Saved and playlists
+On Saved and inside a playlist: for any two tracks next to each other, show how well they follow (tempo change in %, key
+relation), suggest a matchable neighbour for a gap, and offer a "tidy the order for prep" that the DJ can undo or pin.
+
+What exists: Saved and playlist rows (drag order is stored; Saved order is per device in `saved_order`); the match engine.
+Same family as "Order my set", "Show the pitch nudge on a match" (above) and QUEUE 12. **Open questions:** does the
+suggestion pass the same quality gates as normal matches; what happens to a track with no preview clip.
+**Natural order if both are wanted: build this (3) first, then 2, since 2 reuses it.** (My suggestion, not decided.)
+
+### 4. A feedback loop after a few searches or saves ("how is it?"), maybe a "buy me a coffee" later
+A gentle one-time question after a few searches or saves ("how is Crate going?"), plus - later, her call - a "buy me a
+coffee" link.
+
+What exists: a feedback bubble (round button, bottom right) that testers can use any time. This idea is a **prompt**, not
+a new channel. **Open questions:** how many searches or saves before asking; ask once and then stay quiet for weeks;
+where answers go (the admin Feedback tab exists). The coffee link is an outside link, no payment code in the app, and
+whether Crate should ask for money at all is hers to decide, not built into any plan.
+
+---
+
 ## Not scoped at all
 
 - **Full tracks instead of 30-second previews.** Asked about, never scoped. Changes what Crate is.
