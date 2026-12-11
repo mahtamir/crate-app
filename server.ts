@@ -1296,6 +1296,18 @@ async function startServer() {
     // a new filename. index.html is not hashed, so it must never be cached: a stale cached copy
     // would keep pointing at an old, since-deleted asset filename forever, showing an old build
     // that never updates no matter how many times the server is redeployed.
+    //
+    // This folder is the build folder, so it also holds the server's own program (server.cjs) and its source map
+    // (server.cjs.map), which carries the original TypeScript and every comment in it. Only the browser's files are
+    // meant to be public. The address is decoded before it is tested because the static handler below decodes it too:
+    // "/server.cjs.m%61p" is the map. Answering 404 here (not calling next) matters: next would reach the home-page
+    // catch-all below and answer 200. A bad encoding is passed on and refused further down with a 400, as before.
+    app.use((req, res, next) => {
+      let decoded: string;
+      try { decoded = decodeURIComponent(req.path); } catch { return next(); }
+      if (/\.(cjs|map)$/i.test(decoded)) return res.status(404).end();
+      next();
+    });
     app.use(express.static(__dirname, {
       setHeaders: (res, filePath) => {
         if (filePath.endsWith("index.html")) {
