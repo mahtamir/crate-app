@@ -12,6 +12,8 @@ const DEVICE_KEY = 'crate.device.v1';
 export interface DeviceInfo {
   deviceId: string;
   name: string;
+  /** A visitor from the portfolio link (/try). No pass, no invites. See engine/guest.ts. */
+  guest?: boolean;
 }
 
 export function getStoredDevice(): DeviceInfo | null {
@@ -84,6 +86,23 @@ export async function redeemInviteCode(code: string, name: string): Promise<Devi
   return device;
 }
 
+/** True on the portfolio link's address, /try. */
+export function isGuestLinkUrl(): boolean {
+  return window.location.pathname === '/try';
+}
+
+/**
+ * Lets a visitor from the portfolio link straight in as their own guest. Throws when the server has the link
+ * switched off (404) or is busy (429); the caller then shows the normal invite screen.
+ */
+export async function startGuest(): Promise<DeviceInfo> {
+  const res = await axios.post('/api/access/guest');
+  const device: DeviceInfo = { deviceId: res.data.deviceId, name: res.data.name, guest: true };
+  wipeIfDifferentPerson(device);
+  storeDevice(device);
+  return device;
+}
+
 /** Sets the short numeric pass this tester will use to get back in on any other browser. */
 export async function setDevicePass(deviceId: string, pass: string): Promise<void> {
   await axios.post('/api/access/set-pass', { deviceId, pass });
@@ -99,8 +118,13 @@ export async function loginWithPass(pass: string): Promise<DeviceInfo> {
 }
 
 export async function fetchMyPass(deviceId: string): Promise<string | null> {
+  return (await fetchPassStatus(deviceId)).pass;
+}
+
+/** The pass, and whether this device is a guest from the portfolio link (who is never asked for one). */
+export async function fetchPassStatus(deviceId: string): Promise<{ pass: string | null; guest: boolean }> {
   const res = await axios.get('/api/access/my-pass', { params: { deviceId } });
-  return res.data.pass ?? null;
+  return { pass: res.data.pass ?? null, guest: res.data.guest === true };
 }
 
 export function pingDevice(deviceId: string): void {
