@@ -10,6 +10,11 @@ people, so every file says where its facts came from and marks what is uncertain
 **Starting the scoring and ranking session? Read [NEXT-SESSION-SCORING.md](NEXT-SESSION-SCORING.md) first** (2026-10-22): reading list,
 what is done, what is unknown, the research helpers to build, and the phased plan.
 
+**Built, OFF, not live (2026-12-19): the portfolio link `/try`** (`CRATE_GUEST_LINK=1`) - anyone gets in as their own "Guest" with no code, name or pass.
+Guests: no invites, no pass screen, no sign-out button, searches never grow the library or run backfills, kept out of every tester number on /admin
+(a separate "Portfolio guests" line) and out of the votes. Marked by `devices.invite_code = '~guest'`; everything is in `engine/guest.ts`. At most 30 new
+guests an hour across everyone (one cap, not per address, because behind a proxy everyone can share one). Not yet counted apart in `npm run shape` / `npm run engagement`.
+
 **Built, OFF, not live (2026-12-03): playlists inside Saved** (`CRATE_PLAYLISTS`) - see [DELIVERY-2026-12-03-PLAYLISTS.md](DELIVERY-2026-12-03-PLAYLISTS.md). Branch `claude/switches-clean`.
 **Built, OFF, not live (2026-12-03): comfort mode, bigger text and tap targets, Round 1** (`CRATE_COMFORT`) - see [DELIVERY-2026-12-03-COMFORT.md](DELIVERY-2026-12-03-COMFORT.md). Branch `claude/switches-clean`.
 

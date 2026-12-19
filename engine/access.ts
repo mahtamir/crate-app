@@ -5,6 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
+import { GUEST_MARK, NOT_GUEST_EVENT } from "./guest";
 
 const DB_PATH = process.env.CRATE_DB_PATH || path.resolve(process.cwd(), "data", "crate.sqlite");
 fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
@@ -140,6 +141,25 @@ export function redeemCode(codeInput: string, deviceId: string, name: string): R
      VALUES (?, ?, ?, ?, 0, ?, ?)`
   ).run(deviceId, name, code, INVITE_SLOTS_PER_DEVICE, now, now);
   return { status: "ok", deviceId, name, returning: false };
+}
+
+/**
+ * A visitor from the portfolio link (/try): their own device, with no code, no name and no pass. Zero invite slots,
+ * so they cannot hand out codes. Their saves and flags are kept under this id like anyone else's, so two guests never
+ * see each other's crate. See engine/guest.ts.
+ */
+export function createGuestDevice(): { deviceId: string; name: string } {
+  const deviceId = crypto.randomUUID();
+  const now = new Date().toISOString();
+  db.prepare(
+    `INSERT INTO devices (device_id, name, invite_code, invite_slots_total, invite_slots_used, created_at, last_seen_at)
+     VALUES (?, 'Guest', ?, 0, 0, ?, ?)`
+  ).run(deviceId, GUEST_MARK, now, now);
+  return { deviceId, name: "Guest" };
+}
+
+export function isGuest(deviceId: string): boolean {
+  return !!db.prepare("SELECT 1 FROM devices WHERE device_id = ? AND invite_code = ?").get(deviceId, GUEST_MARK);
 }
 
 export type SetPassResult = "ok" | "taken" | "invalid" | "unknown_device";
@@ -314,7 +334,7 @@ function savedAndFlaggedPairs(): number {
   const standing = (up: string, down: string) => new Set(
     (db.prepare(
       `SELECT device_id, detail, SUM(CASE event_type WHEN ? THEN 1 ELSE -1 END) AS n
-       FROM usage_events WHERE event_type IN (?, ?) AND detail IS NOT NULL
+       FROM usage_events WHERE event_type IN (?, ?) AND detail IS NOT NULL AND ${NOT_GUEST_EVENT}
        GROUP BY device_id, detail HAVING n > 0`
     ).all(up, up, down) as { device_id: string; detail: string }[]).map((r) => JSON.stringify([r.device_id, r.detail])),
   );
@@ -325,7 +345,8 @@ function savedAndFlaggedPairs(): number {
 }
 
 /**
- * What testers said about matches. A vote is about a pair - this track as a match for that search -
+ * What testers said about matches. Guests' votes are left out: strangers from the portfolio link are not who matching
+ * is tuned for. A vote is about a pair - this track as a match for that search -
  * so the same track can be right for one seed and wrong for another. Undoing a vote is logged as its
  * own event rather than deleting the first, so a tap-then-untap nets to zero here.
  */
@@ -333,13 +354,13 @@ export function voteSummary(): VoteSummary {
   const net = (up: string, down: string) =>
     (db.prepare(
       `SELECT COALESCE(SUM(CASE event_type WHEN ? THEN 1 ELSE -1 END), 0) AS n
-       FROM usage_events WHERE event_type IN (?, ?)`
+       FROM usage_events WHERE event_type IN (?, ?) AND ${NOT_GUEST_EVENT}`
     ).get(up, up, down) as { n: number }).n;
 
   const top = (up: string, down: string): VotedMatch[] => {
     const rows = db.prepare(
       `SELECT detail, SUM(CASE event_type WHEN ? THEN 1 ELSE -1 END) AS n
-       FROM usage_events WHERE event_type IN (?, ?) AND detail IS NOT NULL
+       FROM usage_events WHERE event_type IN (?, ?) AND detail IS NOT NULL AND ${NOT_GUEST_EVENT}
        GROUP BY detail HAVING n > 0 ORDER BY n DESC, MAX(id) DESC LIMIT 15`
     ).all(up, up, down) as { detail: string; n: number }[];
     const out: VotedMatch[] = [];
@@ -354,7 +375,7 @@ export function voteSummary(): VoteSummary {
 
   // The reason a tester picked after flagging, per search + track, so the list can say why as well as how often
   const reasonRows = db.prepare(
-    `SELECT detail FROM usage_events WHERE event_type = 'dislike_reason' AND detail IS NOT NULL ORDER BY id DESC LIMIT 2000`
+    `SELECT detail FROM usage_events WHERE event_type = 'dislike_reason' AND detail IS NOT NULL AND ${NOT_GUEST_EVENT} ORDER BY id DESC LIMIT 2000`
   ).all() as { detail: string }[];
   const reasonsBy = new Map<string, Map<string, number>>();
   for (const r of reasonRows) {
@@ -426,6 +447,14 @@ export interface AdminTrend {
   daily: { day: string; searches: number; plays: number; saves: number }[];
 }
 
+/** Visitors from the portfolio link, counted apart from testers. */
+export interface GuestStats {
+  total: number;
+  /** Guests who did anything in the last 7 days. */
+  activeThisWeek: number;
+  searchesThisWeek: number;
+}
+
 export interface AdminOverview {
   /** Which window the per-tester counts in `rows` cover: everything, or the last 7 days. */
   range: OverviewRange;
@@ -435,20 +464,33 @@ export interface AdminOverview {
   totalSaves: number;
   trend: AdminTrend;
   rows: AdminCodeRow[];
+  guests: GuestStats;
+}
+
+function guestStats(weekAgo: string): GuestStats {
+  const one = (sql: string, ...args: string[]) => (db.prepare(sql).get(...args) as { n: number }).n;
+  return {
+    total: one("SELECT COUNT(*) AS n FROM devices WHERE invite_code = ?", GUEST_MARK),
+    activeThisWeek: one("SELECT COUNT(*) AS n FROM devices WHERE invite_code = ? AND last_seen_at >= ?", GUEST_MARK, weekAgo),
+    searchesThisWeek: one(
+      `SELECT COUNT(*) AS n FROM usage_events WHERE event_type = 'search' AND created_at >= ? AND NOT (${NOT_GUEST_EVENT})`,
+      weekAgo,
+    ),
+  };
 }
 
 /** Counts for events and devices between two ISO times (`from` inclusive, `to` exclusive; null = open). */
 function periodStats(from: string | null, to: string | null): PeriodStats {
   const clause = (col: string) => [from ? `${col} >= ?` : null, to ? `${col} < ?` : null].filter(Boolean).join(" AND ");
   const args = [from, to].filter((x): x is string => x !== null);
-  const evWhere = clause("created_at");
+  const evWhere = [clause("created_at"), NOT_GUEST_EVENT].filter(Boolean).join(" AND ");
   const byType = new Map<string, number>();
   for (const r of db.prepare(
     `SELECT event_type, COUNT(*) AS n FROM usage_events WHERE event_type IN ('search','play','save','unsave','copy_link','spotify_exit')${evWhere ? ` AND ${evWhere}` : ""} GROUP BY event_type`,
   ).all(...args) as { event_type: string; n: number }[]) byType.set(r.event_type, r.n);
   const n = (t: string) => byType.get(t) ?? 0;
   const active = (db.prepare(`SELECT COUNT(DISTINCT device_id) AS n FROM usage_events${evWhere ? ` WHERE ${evWhere}` : ""}`).get(...args) as { n: number }).n;
-  const devWhere = clause("created_at");
+  const devWhere = [clause("created_at"), `invite_code != '${GUEST_MARK}'`].filter(Boolean).join(" AND ");
   const fresh = (db.prepare(`SELECT COUNT(*) AS n FROM devices${devWhere ? ` WHERE ${devWhere}` : ""}`).get(...args) as { n: number }).n;
   return {
     searches: n("search"), plays: n("play"), saves: Math.max(0, n("save") - n("unsave")),
@@ -468,7 +510,7 @@ function adminTrend(now = Date.now()): AdminTrend {
   const days = Array.from({ length: 7 }, (_, i) => new Date(todayStart - (6 - i) * DAY).toISOString().slice(0, 10));
   const rows = db.prepare(
     `SELECT substr(created_at, 1, 10) AS day, event_type, COUNT(*) AS n FROM usage_events
-     WHERE created_at >= ? AND event_type IN ('search','play','save','unsave') GROUP BY day, event_type`,
+     WHERE created_at >= ? AND event_type IN ('search','play','save','unsave') AND ${NOT_GUEST_EVENT} GROUP BY day, event_type`,
   ).all(`${days[0]}T00:00:00.000Z`) as { day: string; event_type: string; n: number }[];
   const daily = days.map((day) => {
     const get = (t: string) => rows.find((r) => r.day === day && r.event_type === t)?.n ?? 0;
@@ -483,7 +525,8 @@ function adminTrend(now = Date.now()): AdminTrend {
  */
 export function adminOverview(range: OverviewRange = "total"): AdminOverview {
   const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-  const allDevices = db.prepare("SELECT * FROM devices ORDER BY created_at ASC").all() as {
+  // Guests (the portfolio link) are left out of every tester number here and counted on their own in `guests`.
+  const allDevices = db.prepare("SELECT * FROM devices WHERE invite_code != ? ORDER BY created_at ASC").all(GUEST_MARK) as {
     device_id: string;
     name: string;
     invite_code: string;
@@ -497,13 +540,13 @@ export function adminOverview(range: OverviewRange = "total"): AdminOverview {
   const totalDevices = allDevices.length;
   const activeThisWeek = allDevices.filter((d) => d.last_seen_at >= weekAgo).length;
   const searchesThisWeek = (
-    db.prepare("SELECT COUNT(*) as n FROM usage_events WHERE event_type = 'search' AND created_at >= ?").get(weekAgo) as { n: number }
+    db.prepare(`SELECT COUNT(*) as n FROM usage_events WHERE event_type = 'search' AND created_at >= ? AND ${NOT_GUEST_EVENT}`).get(weekAgo) as { n: number }
   ).n;
 
   // One query for every device's event counts, rather than one query per device per type. Lifetime by
   // default; with range "week" only the last 7 days are counted, so each tester's row reads as that week.
   const eventCounts = db
-    .prepare(`SELECT device_id, event_type, COUNT(*) as n FROM usage_events WHERE event_type IN ('search','save','unsave','play','copy_link','spotify_exit')${range === "week" ? " AND created_at >= ?" : ""} GROUP BY device_id, event_type`)
+    .prepare(`SELECT device_id, event_type, COUNT(*) as n FROM usage_events WHERE event_type IN ('search','save','unsave','play','copy_link','spotify_exit') AND ${NOT_GUEST_EVENT}${range === "week" ? " AND created_at >= ?" : ""} GROUP BY device_id, event_type`)
     .all(...(range === "week" ? [weekAgo] : [])) as { device_id: string; event_type: string; n: number }[];
   const countsByDevice = new Map<string, { search: number; save: number; unsave: number; play: number; copy_link: number; spotify_exit: number }>();
   for (const row of eventCounts) {
@@ -567,5 +610,5 @@ export function adminOverview(range: OverviewRange = "total"): AdminOverview {
   const statusOrder: Record<AdminCodeRow["status"], number> = { not_started: 0, active: 1, inactive: 2 };
   rows.sort((a, b) => statusOrder[a.status] - statusOrder[b.status]);
 
-  return { range, totalDevices, activeThisWeek, searchesThisWeek, totalSaves, trend: adminTrend(), rows };
+  return { range, totalDevices, activeThisWeek, searchesThisWeek, totalSaves, trend: adminTrend(), rows, guests: guestStats(weekAgo) };
 }

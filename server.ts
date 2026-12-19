@@ -27,6 +27,7 @@ import { artistsOverlap } from "./engine/normalize";
 import type { AnalyzedTrack } from "./engine/types";
 import { MAX_QUERY_CHARS, cleanQuery } from "./engine/query";
 import { slidingLimiter } from "./engine/limit";
+import { guestLinkOn } from "./engine/guest";
 
 dotenv.config();
 
@@ -428,6 +429,22 @@ async function startServer() {
     res.json({ valid: true, kind: row.kind, name: row.kind === "personal" ? row.label : undefined });
   });
 
+  // THE PORTFOLIO LINK (/try): lets anyone in with no code, name or pass, as their own "Guest" device. Off unless
+  // CRATE_GUEST_LINK=1 (then 404, and /try shows the normal invite screen). One cap for all guests together, not per
+  // address, because behind a proxy every visitor can share one address: a script can't fill the devices table, and
+  // real portfolio traffic is nowhere near it. See engine/guest.ts for everything a guest can and cannot do.
+  const guestLimiter = slidingLimiter(60 * 60 * 1000, 30);
+  app.post("/api/access/guest", (req, res) => {
+    if (!guestLinkOn()) return res.status(404).json({ error: "Not available." });
+    if (!guestLimiter.allow("all")) {
+      console.log("[GUEST] new guest refused: 30 this hour already");
+      return res.status(429).json({ error: "Lots of visitors right now. Try again in a little while." });
+    }
+    const guest = access.createGuestDevice();
+    console.log(`[GUEST] new guest ${guest.deviceId.slice(0, 8)}`);
+    res.json(guest);
+  });
+
   app.post("/api/access/redeem", (req, res) => {
     const code = typeof req.body?.code === "string" ? req.body.code : "";
     const deviceId = typeof req.body?.deviceId === "string" ? req.body.deviceId : "";
@@ -501,7 +518,8 @@ async function startServer() {
   app.get("/api/access/my-pass", (req, res) => {
     const deviceId = typeof req.query.deviceId === "string" ? req.query.deviceId : "";
     if (!deviceId) return res.status(400).json({ error: "Device id required." });
-    res.json({ pass: access.getDevicePass(deviceId) });
+    // guest: the portfolio link's visitors are never asked to set a pass (see engine/guest.ts).
+    res.json({ pass: access.getDevicePass(deviceId), guest: access.isGuest(deviceId) });
   });
 
   app.post("/api/access/ping", (req, res) => {
@@ -1080,33 +1098,39 @@ async function startServer() {
 
       const seed = outcome.track;
 
-      // Grow the library in the background rather than blocking this response on it - ReccoBeats'
-      // rate limits can make growth take many seconds, and the newly added tracks help future
-      // searches regardless of whether this exact search waits for them.
-      growLibraryAround(seed).then((growth) => {
-        console.log(`   library growth: ${growth.skipped ?? `+${growth.added} new, ${growth.addedPlayable} playable (${growth.tracksSeen} seen from ${growth.artistsScanned} artists, ${growth.alreadyStored} already stored, ${growth.deferred} deferred, ${growth.withoutData} without data)`}`);
-        for (const err of growth.errors) console.log(`   growth error: ${err}`);
-      }).catch((e) => console.log(`   growth error: ${e.message}`));
+      // A guest from the portfolio link searches what the library already holds and changes nothing in it: no growth,
+      // no preview or label backfill (those spend Deezer allowance testers need). Testers' searches are unchanged.
+      const guestSearch = !!deviceId && access.isGuest(deviceId);
+      if (guestSearch) console.log("   guest search: library left as it is (no growth, no backfill)");
+      else {
+        // Grow the library in the background rather than blocking this response on it - ReccoBeats'
+        // rate limits can make growth take many seconds, and the newly added tracks help future
+        // searches regardless of whether this exact search waits for them.
+        growLibraryAround(seed).then((growth) => {
+          console.log(`   library growth: ${growth.skipped ?? `+${growth.added} new, ${growth.addedPlayable} playable (${growth.tracksSeen} seen from ${growth.artistsScanned} artists, ${growth.alreadyStored} already stored, ${growth.deferred} deferred, ${growth.withoutData} without data)`}`);
+          for (const err of growth.errors) console.log(`   growth error: ${err}`);
+        }).catch((e) => console.log(`   growth error: ${e.message}`));
 
-      // Growth stores most tracks without a preview clip, and matching skips those - so without this
-      // the library grows but the matchable share of it does not. Runs after growth, in the
-      // background, a small batch at a time.
-      backfillPreviews().then((pv) => {
-        if (pv.stoppedForQuota && pv.attempted === 0) {
-          console.log(`   previews: skipped, leaving Deezer quota for searches (${deezer.quotaCooldownSecondsLeft()}s left)`);
-        } else if (pv.attempted > 0) {
-          console.log(`   previews: +${pv.attached} playable of ${pv.attempted} tried (${pv.unavailable} none on Deezer, ${pv.mismatched} different recording)${pv.stoppedForQuota ? " - stopped early for quota" : ""}`);
-          for (const err of pv.errors) console.log(`   preview error: ${err}`);
-        }
-      }).catch((e) => console.log(`   preview error: ${e.message}`));
+        // Growth stores most tracks without a preview clip, and matching skips those - so without this
+        // the library grows but the matchable share of it does not. Runs after growth, in the
+        // background, a small batch at a time.
+        backfillPreviews().then((pv) => {
+          if (pv.stoppedForQuota && pv.attempted === 0) {
+            console.log(`   previews: skipped, leaving Deezer quota for searches (${deezer.quotaCooldownSecondsLeft()}s left)`);
+          } else if (pv.attempted > 0) {
+            console.log(`   previews: +${pv.attached} playable of ${pv.attempted} tried (${pv.unavailable} none on Deezer, ${pv.mismatched} different recording)${pv.stoppedForQuota ? " - stopped early for quota" : ""}`);
+            for (const err of pv.errors) console.log(`   preview error: ${err}`);
+          }
+        }).catch((e) => console.log(`   preview error: ${e.message}`));
 
-      // Labels: what lets scoring tell a scene apart from a coincidence of tempo.
-      backfillReleases().then((rl) => {
-        if (rl.attempted > 0) {
-          console.log(`   labels: +${rl.labelled} of ${rl.attempted} tried (${rl.noLabel} no label)${rl.stoppedForQuota ? " - stopped early for quota" : ""}`);
-          for (const err of rl.errors) console.log(`   label error: ${err}`);
-        }
-      }).catch((e) => console.log(`   label error: ${e.message}`));
+        // Labels: what lets scoring tell a scene apart from a coincidence of tempo.
+        backfillReleases().then((rl) => {
+          if (rl.attempted > 0) {
+            console.log(`   labels: +${rl.labelled} of ${rl.attempted} tried (${rl.noLabel} no label)${rl.stoppedForQuota ? " - stopped early for quota" : ""}`);
+            for (const err of rl.errors) console.log(`   label error: ${err}`);
+          }
+        }).catch((e) => console.log(`   label error: ${e.message}`));
+      }
 
       // The whole ranked list, not just the page being shown. The limit only trims findMatches'
       // final loop - scoring costs the same either way - so this is free, and it is the only way to
@@ -1257,7 +1281,7 @@ async function startServer() {
         `$1${escapeAttr(value)}$2`
       );
 
-    const renderIndexHtml = (req: express.Request, rawCode?: string): string => {
+    const renderIndexHtml = (req: express.Request, rawCode?: string, guestLink = false): string => {
       if (cachedIndexHtml === null) {
         cachedIndexHtml = require("fs").readFileSync(path.resolve(__dirname, "index.html"), "utf8");
       }
@@ -1277,18 +1301,29 @@ async function startServer() {
         html = setMeta(html, "twitter:description", description);
         html = setMeta(html, "description", description);
         html = html.replace(/<title>[^<]*<\/title>/, `<title>${escapeAttr(title)}</title>`);
+      } else if (guestLink) {
+        // The portfolio link's preview card says what it is: open to anyone, no invite.
+        const title = "Crate — Try It, No Invite Needed";
+        const description = "Sound matching for DJs who dig deeper. Search a track you love and hear what matches it by tempo, key and energy. No sign-up.";
+        html = setMeta(html, "og:title", title);
+        html = setMeta(html, "twitter:title", title);
+        html = setMeta(html, "og:description", description);
+        html = setMeta(html, "twitter:description", description);
+        html = setMeta(html, "description", description);
+        html = html.replace(/<title>[^<]*<\/title>/, `<title>${escapeAttr(title)}</title>`);
       }
       return html;
     };
 
-    const sendIndexHtml = (req: express.Request, res: express.Response, code?: string) => {
+    const sendIndexHtml = (req: express.Request, res: express.Response, code?: string, guestLink = false) => {
       res.setHeader("Cache-Control", "no-store");
-      res.type("html").send(renderIndexHtml(req, code));
+      res.type("html").send(renderIndexHtml(req, code, guestLink));
     };
 
     // Registered before the static middleware so these win over the plain index.html on disk.
     app.get("/", (req, res) => sendIndexHtml(req, res));
     app.get("/invite/:code", (req, res) => sendIndexHtml(req, res, req.params.code));
+    app.get("/try", (req, res) => sendIndexHtml(req, res, undefined, guestLinkOn()));
 
     // The build bundles this file itself into dist/server.cjs, so __dirname at runtime is
     // already the dist folder (not the project root) - the built frontend sits right beside it.

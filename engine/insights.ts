@@ -17,6 +17,7 @@
 import { DatabaseSync } from "node:sqlite";
 import fs from "fs";
 import path from "path";
+import { GUEST_MARK } from "./guest";
 
 const DB_PATH = process.env.CRATE_DB_PATH || path.resolve(process.cwd(), "data", "crate.sqlite");
 const DAY = 86_400_000, HOUR = 3_600_000, MINUTE = 60_000;
@@ -74,7 +75,9 @@ interface Ev { device: string; type: string; at: number; detail: string | null }
 
 function loadPeople(): Person[] {
   const internal = internalIds();
-  return (conn().prepare("SELECT device_id, name, created_at, last_seen_at FROM devices ORDER BY created_at ASC").all() as { device_id: string; name: string; created_at: string; last_seen_at: string }[])
+  // Guests from the portfolio link are not people in these numbers (see engine/guest.ts). Leaving them out here leaves
+  // their events out too, because load() only keeps events of the people returned.
+  return (conn().prepare("SELECT device_id, name, created_at, last_seen_at FROM devices WHERE invite_code != ? ORDER BY created_at ASC").all(GUEST_MARK) as { device_id: string; name: string; created_at: string; last_seen_at: string }[])
     .map((d) => ({ id: d.device_id, name: d.name, joined: Date.parse(d.created_at), lastSeen: d.last_seen_at, internal: internal.has(d.device_id) }))
     .filter((p) => Number.isFinite(p.joined));
 }

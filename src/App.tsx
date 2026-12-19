@@ -24,7 +24,7 @@ import { FeedbackBubble } from './components/FeedbackBubble';
 import { WhatsNewSheet } from './components/WhatsNewSheet';
 import { SignOutDialog } from './components/SignOutDialog';
 import { hasUnreadNews } from './lib/whatsNew';
-import { getStoredDevice, pingDevice, fetchMyPass, DeviceInfo } from './lib/access';
+import { getStoredDevice, pingDevice, fetchPassStatus, isGuestLinkUrl, startGuest, DeviceInfo } from './lib/access';
 import { syncSavedWithServer } from './lib/savedSync';
 import { syncPlaylistsWithServer, useOpenPlaylistId, setOpenPlaylistId } from './lib/playlists';
 import { seedTrackToTrack } from './lib/trackDisplay';
@@ -56,6 +56,18 @@ function AccessGatedApp() {
   const [showOnboarding, setShowOnboarding] = useState(false);
   // null while unknown - the app waits rather than flashing the pass screen at someone who has one.
   const [needsPass, setNeedsPass] = useState<boolean | null>(null);
+  // The portfolio link (/try): someone with no login there is let straight in as a guest. If the server says no (the
+  // link is switched off, or too busy) the normal invite screen shows instead. Someone already signed in keeps their login.
+  const [guestStarting, setGuestStarting] = useState(() => !device && isGuestLinkUrl());
+
+  useEffect(() => {
+    if (!guestStarting) return;
+    startGuest()
+      .then((guest) => setDevice(guest))
+      .catch(() => {})
+      .finally(() => setGuestStarting(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (device && !hasSeenOnboarding()) setShowOnboarding(true);
@@ -69,8 +81,8 @@ function AccessGatedApp() {
   useEffect(() => {
     if (!device) return;
     let cancelled = false;
-    fetchMyPass(device.deviceId)
-      .then((pass) => { if (!cancelled) setNeedsPass(!pass); })
+    fetchPassStatus(device.deviceId)
+      .then(({ pass, guest }) => { if (!cancelled) setNeedsPass(!pass && !guest); })
       .catch(() => { if (!cancelled) setNeedsPass(false); });
     return () => { cancelled = true; };
   }, [device]);
@@ -78,11 +90,14 @@ function AccessGatedApp() {
   // Once a /invite/CODE link has been read (by AccessGate, or ignored because this device is
   // already in), drop the path back to / - it has no other meaning and shouldn't stick around.
   useEffect(() => {
-    if (/^\/invite\//.test(window.location.pathname)) {
+    if (/^\/invite\//.test(window.location.pathname) || isGuestLinkUrl()) {
       window.history.replaceState(null, '', '/');
     }
   }, []);
 
+  if (!device && guestStarting) {
+    return null;
+  }
   if (!device) {
     return <AccessGate onDone={setDevice} />;
   }
@@ -713,8 +728,9 @@ function MainApp({ device }: { device: DeviceInfo }) {
         <ViewTabs
           active={activeView}
           onChange={setActiveView}
-          onInvite={() => setIsInvitePanelOpen(true)}
-          onSignOut={() => setIsSignOutOpen(true)}
+          onInvite={device.guest ? undefined : () => setIsInvitePanelOpen(true)}
+          // A guest has no pass to come back with, so signing out would only lose their saves: no button for them.
+          onSignOut={device.guest ? undefined : () => setIsSignOutOpen(true)}
           onWhatsNew={() => {
             // Only the star's badge clears here. Marking the entries read is left to the sheet, on
             // close - otherwise they are already "seen" by the time it renders and it can never show

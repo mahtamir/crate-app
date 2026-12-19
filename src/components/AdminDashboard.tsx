@@ -333,6 +333,8 @@ interface Overview {
   totalSaves: number;
   trend?: Trend;
   rows: CodeRow[];
+  /** Visitors from the portfolio link (/try), kept out of every tester number above. */
+  guests?: { total: number; activeThisWeek: number; searchesThisWeek: number };
 }
 
 /** "+12 in the last 7 days" - green up, red down, grey when nothing moved. */
@@ -843,6 +845,13 @@ export const AdminDashboard: React.FC = () => {
                 <StatTile value={overview.searchesThisWeek} label="Searches this week" />
                 <StatTile value={overview.totalSaves} label="Tracks saved" tone="text-[#c99ee8]" />
               </div>
+            )}
+
+            {overview.guests && overview.guests.total > 0 && (
+              <p className="text-[11.5px] text-[#A8A8B8] leading-relaxed">
+                <span className="font-extrabold uppercase tracking-wider text-white">Portfolio guests</span>{' '}
+                (the /try link, not counted above): {overview.guests.total} in total · {overview.guests.activeThisWeek} active this week · {overview.guests.searchesThisWeek} searches this week
+              </p>
             )}
 
             <div className="bg-[#1a1a2e] border-[1.5px] border-[#47106B] rounded-[4px] p-4 flex flex-col gap-3">
